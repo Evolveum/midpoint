@@ -38,6 +38,7 @@ import com.evolveum.midpoint.CacheInvalidationContext;
 import com.evolveum.midpoint.common.LocalizationService;
 import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.prism.PrismObject;
+import com.evolveum.midpoint.prism.util.CloneUtil;
 import com.evolveum.midpoint.prism.crypto.EncryptionException;
 import com.evolveum.midpoint.prism.crypto.Protector;
 import com.evolveum.midpoint.prism.delta.ItemDelta;
@@ -177,6 +178,8 @@ public class NodeRegistrar implements CacheInvalidationListener, CacheDiagnostic
                             nodeInRepo.asObjectable().getUrlOverride(),
                             configuration.getUrl()));
             nodeToBe.setUrl(nodeInRepo.asObjectable().getUrl()); // URL is refreshed later, in cluster manager thread
+            // Preserve the last discovered connector inventory until discovery completes
+            nodeToBe.getLocalConnector().addAll(CloneUtil.cloneCollectionMembers(nodeInRepo.asObjectable().getLocalConnector()));
             if (shouldRenewSecret(nodeInRepo.asObjectable())) {
                 LOGGER.info("Renewing node secret for the current node");
             } else {

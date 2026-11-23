@@ -2246,6 +2246,13 @@
                         </xsd:documentation>
                     </xsd:annotation>
                 </xsd:element>
+                <xsd:element name="connectorAdvisoryRefresh" type="tns:ConnectorAdvisoryRefreshWorkDefinitionType" minOccurs="0">
+                    <xsd:annotation>
+                        <xsd:documentation>
+                            Evaluates connector availability and updates resource connector advisories.
+                        </xsd:documentation>
+                    </xsd:annotation>
+                </xsd:element>
                 <xsd:element name="deletion" type="tns:DeletionWorkDefinitionType" minOccurs="0">
                     <xsd:annotation>
                         <xsd:documentation>
@@ -5689,11 +5696,51 @@
                             </xsd:appinfo>
                         </xsd:annotation>
                     </xsd:element>
+                    <xsd:element name="localConnector" type="tns:NodeLocalConnectorType"
+                            minOccurs="0" maxOccurs="unbounded">
+                        <xsd:annotation>
+                            <xsd:documentation>
+                                A connector present in the last successfully completed local connector discovery
+                                on this node.
+                            </xsd:documentation>
+                            <xsd:appinfo>
+                                <a:operational>true</a:operational>
+                            </xsd:appinfo>
+                        </xsd:annotation>
+                    </xsd:element>
                 </xsd:sequence>
             </xsd:extension>
         </xsd:complexContent>
     </xsd:complexType>
     <xsd:element name="node" type="tns:NodeType" substitutionGroup="c:object"/>
+
+    <xsd:complexType name="NodeLocalConnectorType">
+        <xsd:annotation>
+            <xsd:documentation>
+                An entry in the snapshot of connectors discovered locally on a node.
+            </xsd:documentation>
+            <xsd:appinfo>
+                <a:container/>
+                <a:naturalKey>tns:connectorRef</a:naturalKey>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="connectorRef" type="tns:ObjectReferenceType">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:ConnectorType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="timestamp" type="xsd:dateTime">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        The time when this connector was added to the current node inventory snapshot.
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+        </xsd:sequence>
+    </xsd:complexType>
 
     <xsd:complexType name="TaskExecutionLimitationsType">
         <xsd:annotation>
@@ -8567,6 +8614,24 @@
         </xsd:complexContent>
     </xsd:complexType>
     <xsd:element name="cleanupWorkDefinition" type="tns:CleanupWorkDefinitionType"/>
+
+    <xsd:complexType name="ConnectorAdvisoryRefreshWorkDefinitionType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Evaluates connector availability and updates resource connector advisories.
+            </xsd:documentation>
+            <xsd:appinfo>
+                <a:container>true</a:container>
+                <a:since>4.12</a:since>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:complexContent>
+            <xsd:extension base="tns:AbstractWorkDefinitionType">
+                <xsd:sequence/>
+            </xsd:extension>
+        </xsd:complexContent>
+    </xsd:complexType>
+    <xsd:element name="connectorAdvisoryRefreshWorkDefinition" type="tns:ConnectorAdvisoryRefreshWorkDefinitionType"/>
 
     <xsd:complexType name="DeletionWorkDefinitionType">
         <xsd:annotation>

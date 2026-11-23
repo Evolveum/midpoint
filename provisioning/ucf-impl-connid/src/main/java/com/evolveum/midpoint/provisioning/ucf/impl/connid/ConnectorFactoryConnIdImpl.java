@@ -19,6 +19,7 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.net.MalformedURLException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.security.Key;
 import java.time.Instant;
@@ -269,9 +270,10 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
 
         try {
             if (host == null) {
-                Set<ConnectorType> connectors = listLocalConnectors();
+                LocalConnectorDiscovery discovery = listLocalConnectors();
+                parentResult.addReturn(ConnectorFactory.RETURN_DISCOVERY_COMPLETE, discovery.complete());
                 result.recordSuccess();
-                return connectors;
+                return discovery.connectors();
             } else {
                 // This is necessary as list of the remote connectors is cached locally.
                 // So if any remote connector is added then it will not be discovered unless we
@@ -298,11 +300,17 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
         }
     }
 
-    private Set<ConnectorType> listLocalConnectors() {
+    private LocalConnectorDiscovery listLocalConnectors() {
         Set<ConnectorType> localConnectorTypes = new HashSet<>();
+        boolean complete;
 
-        // Fetch list of local connectors from ICF
-        List<ConnectorInfo> connectorInfos = getLocalConnectorInfoManager().getConnectorInfos();
+        // Include bundle loading failures that are not reflected in the returned connector list
+        DirectoryScanningInfoManager connectorInfoManager = getLocalConnectorInfoManager();
+        List<ConnectorInfo> connectorInfos;
+        synchronized (connectorInfoManager) {
+            connectorInfos = connectorInfoManager.getConnectorInfos();
+            complete = connectorInfoManager.isDiscoveryComplete();
+        }
 
         for (ConnectorInfo connectorInfo : connectorInfos) {
             ConnectorType connectorType;
@@ -311,11 +319,16 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                 localConnectorTypes.add(connectorType);
             } catch (SchemaException e) {
                 LOGGER.error("Schema error while initializing ICF connector {}: {}", getConnectorDesc(connectorInfo), e.getMessage(), e);
+                complete = false;
             } catch (EncryptionException e) {
                 LOGGER.error("Encryption error while initializing ICF connector {}: {}", getConnectorDesc(connectorInfo), e.getMessage(), e);
+                complete = false;
             }
         }
-        return localConnectorTypes;
+        return new LocalConnectorDiscovery(localConnectorTypes, complete);
+    }
+
+    private record LocalConnectorDiscovery(Set<ConnectorType> connectors, boolean complete) {
     }
 
     private Set<ConnectorType> listRemoteConnectors(ConnectorHostType host) {
@@ -660,6 +673,11 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                         }
                     } else {
                         LOGGER.warn("Skip loading ICF bundle {} due error occurred", tmp);
+                        try {
+                            localConnectorInfoManager.uriFailed(tmp.toURI());
+                        } catch (URISyntaxException e) {
+                            LOGGER.error("Couldn't retain failed ICF bundle URI {}", tmp, e);
+                        }
                     }
                 } catch (MalformedURLException e) {
                     LOGGER.error("This never happened we hope. URL:" + u.getPath(), e);
@@ -729,6 +747,8 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                          URL url = dirEntry.toURI().toURL();
                          if (isThisBundleCompatible(url)) {
                              bundleUris.add(dirEntry.toURI());
+                         } else {
+                             localConnectorInfoManager.uriFailed(dirEntry.toURI());
                          }
                      } catch (MalformedURLException e) {
                          throw new SystemException("Malformed URL for bundle directory: " + dirEntry, e);
@@ -749,6 +769,7 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                 bundle.add(uri);
             } else {
                 LOGGER.warn("Skip loading bundle {} due error occurred", uri.toURL());
+                localConnectorInfoManager.uriFailed(uri);
             }
         } catch (MalformedURLException e) {
             throw new SystemException(e);
@@ -1007,7 +1028,7 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
         listeners.add(listener);
     }
 
-    void notifyConnectorAdded() {
+    void notifyConnectorInventoryChanged() {
         for (ConnectorDiscoveryListener listener : listeners) {
             listener.newConnectorDiscovered(null);
         }
@@ -1016,7 +1037,7 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
     public List<ConnectorInfo> addLocalConnector(URI file) {
         var connectors = localConnectorInfoManager.registerConnector(file);
         if (!connectors.isEmpty()) {
-            notifyConnectorAdded();
+            notifyConnectorInventoryChanged();
         }
         return connectors;
     }

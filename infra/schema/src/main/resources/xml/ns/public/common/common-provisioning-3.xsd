@@ -173,6 +173,17 @@
                             </xsd:appinfo>
                         </xsd:annotation>
                     </xsd:element>
+                    <xsd:element name="connectorAdvisory" type="tns:ResourceConnectorAdvisoryType"
+                            minOccurs="0" maxOccurs="unbounded">
+                        <xsd:annotation>
+                            <xsd:documentation>
+                                Connector availability and upgrade information calculated for this resource.
+                            </xsd:documentation>
+                            <xsd:appinfo>
+                                <a:operational>true</a:operational>
+                            </xsd:appinfo>
+                        </xsd:annotation>
+                    </xsd:element>
                     <xsd:element name="schema" type="tns:XmlSchemaType" minOccurs="0">
                         <xsd:annotation>
                             <xsd:documentation>
@@ -249,6 +260,105 @@
         </xsd:complexContent>
     </xsd:complexType>
     <xsd:element name="resource" type="tns:ResourceType" substitutionGroup="c:object"/>
+
+    <xsd:complexType name="ResourceConnectorAdvisoryType">
+        <xsd:annotation>
+            <xsd:appinfo>
+                <a:container/>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="holderRef" type="c:ObjectReferenceType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:ResourceType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="path" type="t:ItemPathType"/>
+            <xsd:element name="kind" type="tns:ConnectorAdvisoryKindType"/>
+            <xsd:element name="severity" type="tns:ConnectorAdvisorySeverityType"/>
+            <xsd:element name="current" type="tns:ConnectorAdvisoryConnectorType"/>
+            <xsd:element name="proposed" type="tns:ConnectorAdvisoryProposalType" minOccurs="0"/>
+            <xsd:element name="timestamp" type="xsd:dateTime"/>
+            <xsd:element name="message" type="c:LocalizableMessageType" minOccurs="0"/>
+            <xsd:element name="caseRef" type="c:ObjectReferenceType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:CaseType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="ignored" type="xsd:boolean" minOccurs="0" default="false"/>
+        </xsd:sequence>
+        <xsd:attribute name="id" type="xsd:long"/>
+    </xsd:complexType>
+
+    <xsd:complexType name="ConnectorAdvisoryConnectorType">
+        <xsd:annotation>
+            <xsd:appinfo>
+                <a:container/>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="connectorRef" type="c:ObjectReferenceType">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:ConnectorType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="version" type="xsd:string" minOccurs="0"/>
+        </xsd:sequence>
+        <xsd:attribute name="id" type="xsd:long"/>
+    </xsd:complexType>
+
+    <xsd:complexType name="ConnectorAdvisoryProposalType">
+        <xsd:annotation>
+            <xsd:appinfo>
+                <a:container/>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="connectorRef" type="c:ObjectReferenceType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:ConnectorType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="version" type="xsd:string"/>
+            <xsd:element name="source" type="tns:ConnectorAdvisorySourceType"/>
+            <xsd:element name="catalogItemUri" type="xsd:anyURI" minOccurs="0"/>
+        </xsd:sequence>
+        <xsd:attribute name="id" type="xsd:long"/>
+    </xsd:complexType>
+
+    <xsd:simpleType name="ConnectorAdvisoryKindType">
+        <xsd:restriction base="xsd:string">
+            <xsd:enumeration value="upgradeAvailable"/>
+            <xsd:enumeration value="connectorUnavailable"/>
+            <xsd:enumeration value="connectorPartiallyAvailable"/>
+            <xsd:enumeration value="catalogVersionAvailable"/>
+            <xsd:enumeration value="connectorLegacy"/>
+            <xsd:enumeration value="securityAdvisory"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="ConnectorAdvisorySeverityType">
+        <xsd:restriction base="xsd:string">
+            <xsd:enumeration value="low"/>
+            <xsd:enumeration value="medium"/>
+            <xsd:enumeration value="high"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="ConnectorAdvisorySourceType">
+        <xsd:restriction base="xsd:string">
+            <xsd:enumeration value="local"/>
+            <xsd:enumeration value="catalog"/>
+        </xsd:restriction>
+    </xsd:simpleType>
 
     <xsd:complexType name="AdministrativeOperationalStateType">
         <xsd:annotation>

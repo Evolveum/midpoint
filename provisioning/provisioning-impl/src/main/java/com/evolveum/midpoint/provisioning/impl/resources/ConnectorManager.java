@@ -21,6 +21,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
 import com.evolveum.midpoint.CacheInvalidationContext;
+import com.evolveum.midpoint.common.Clock;
 import com.evolveum.midpoint.provisioning.ucf.api.*;
 import com.evolveum.midpoint.provisioning.ucf.api.connectors.AbstractManagedConnectorInstance;
 import com.evolveum.midpoint.schema.processor.ResourceSchemaFactory;
@@ -55,8 +56,10 @@ import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.ConnectorTypeUtil;
 import com.evolveum.midpoint.schema.util.ResourceTypeUtil;
 import com.evolveum.midpoint.task.api.Task;
+import com.evolveum.midpoint.task.api.TaskManager;
 import com.evolveum.midpoint.util.DOMUtil;
 import com.evolveum.midpoint.util.DebugUtil;
+import com.evolveum.midpoint.util.logging.LoggingUtils;
 import com.evolveum.midpoint.util.logging.Trace;
 import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.prism.xml.ns._public.types_3.SchemaDefinitionType;
@@ -84,6 +87,8 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
     @Autowired CacheDiagnosticsService cacheDiagnosticsService;
     @Autowired CacheInvalidationDispatcher cacheInvalidationDispatcher;
     @Autowired ConnectorSignatureVerifier connectorSignatureVerifier;
+    @Autowired private TaskManager taskManager;
+    @Autowired private Clock clock;
 
     @PostConstruct
     public void register() {
@@ -102,8 +107,12 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
 
     public static final String CONNECTOR_INSTANCE_CACHE_NAME = ConnectorManager.class.getName() + ".connectorInstanceCache";
     private static final String CONNECTOR_BEAN_CACHE_NAME = ConnectorManager.class.getName() + ".connectorBeanCache";
+    private static final String OP_SCHEDULE_CONNECTOR_ADVISORY_REFRESH = ConnectorManager.class.getName() + ".scheduleConnectorAdvisoryRefresh";
 
     private Collection<ConnectorFactory> connectorFactories;
+
+    /** Serializes complete local discovery batches, including publication of the node inventory snapshot. */
+    private final Object localConnectorDiscoveryLock = new Object();
 
     /**
      * Contains configured and initialized connector instances.
@@ -395,7 +404,7 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
      * over raw resource objects, e.g. during the test connection operation. The resolved OID is stored
      * in the {@link ConnectorSpec} as transient state; the resource {@code connectorRef} is not modified here.
      */
-    private @NotNull String resolveConnectorOidRequired(ConnectorSpec connectorSpec, OperationResult result)
+    @NotNull String resolveConnectorOidRequired(ConnectorSpec connectorSpec, OperationResult result)
             throws SchemaException, ConfigurationException {
         String oid = connectorSpec.getConnectorOid();
         if (oid != null) {
@@ -534,13 +543,13 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
     }
 
     public Set<ConnectorType> discoverLocalConnectors(OperationResult result) {
-        try {
-            // Postpone discovery
-            inactivateLocalConnectors(result);
-            return discoverConnectors(null, result);
-        } catch (CommunicationException e) {
-            // This should never happen as no remote operation is executed -> convert to runtime exception
-            throw new SystemException("Unexpected error: " + e.getMessage(), e);
+        synchronized (localConnectorDiscoveryLock) {
+            try {
+                return discoverConnectorsInternal(null, result);
+            } catch (CommunicationException e) {
+                // This should never happen as no remote operation is executed -> convert to runtime exception
+                throw new SystemException("Unexpected error: " + e.getMessage(), e);
+            }
         }
     }
 
@@ -556,8 +565,20 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
      */
     public Set<ConnectorType> discoverConnectors(ConnectorHostType hostType, OperationResult parentResult)
             throws CommunicationException {
+        if (hostType == null) {
+            synchronized (localConnectorDiscoveryLock) {
+                return discoverConnectorsInternal(null, parentResult);
+            }
+        } else {
+            return discoverConnectorsInternal(hostType, parentResult);
+        }
+    }
+
+    private Set<ConnectorType> discoverConnectorsInternal(ConnectorHostType hostType, OperationResult parentResult) throws CommunicationException {
 
         Set<ConnectorType> discoveredConnectors = new HashSet<>();
+        Set<String> connectorOids = new HashSet<>();
+        boolean completeSnapshot = true;
 
         OperationResult result = parentResult.createSubresult(ConnectorManager.class.getName() + ".discoverConnectors");
         result.addParam("host", hostType);
@@ -573,14 +594,21 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
             for (ConnectorFactory connectorFactory : getConnectorFactories()) {
 
                 Set<ConnectorType> foundConnectors;
+                OperationResult factoryResult = result.createMinorSubresult(ConnectorManager.class.getName() + ".listConnectors");
+                factoryResult.addParam("factory", connectorFactory.getClass().getName());
                 try {
-                    foundConnectors = connectorFactory.listConnectors(hostType, result);
+                    foundConnectors = connectorFactory.listConnectors(hostType, factoryResult);
                 } catch (CommunicationException ex) {
                     throw new CommunicationException("Discovery failed: " + ex.getMessage(), ex);
+                } finally {
+                    factoryResult.close();
                 }
+                completeSnapshot &= !factoryResult.isError() && !Boolean.FALSE.toString().equals(
+                                factoryResult.getReturnSingle(ConnectorFactory.RETURN_DISCOVERY_COMPLETE));
 
                 if (foundConnectors == null) {
-                    LOGGER.trace("Connector factory {} discovered null connectors, skipping", connectorFactory);
+                    completeSnapshot = false;
+                    LOGGER.warn("Connector factory {} returned no discovery result; keeping the previous node inventory", connectorFactory);
                     continue;
                 }
 
@@ -592,6 +620,7 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
                     LOGGER.trace("Examining connector {}", foundConnector);
                     String oid = findRepoOid(foundConnector, hostType, result);
                     if (oid != null) {
+                        connectorOids.add(oid);
                         LOGGER.trace("Connector {} is in the repository, marking active", foundConnector);
                         // mark active
                         updateConnectorStatus(oid, true, result);
@@ -599,12 +628,23 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
                         if (notInRepoConsumer != null) {
                             notInRepoConsumer.accept(foundConnector);
                         }
-                        if (addConnectorToRepo(foundConnector, result, hostType)) {
+                        boolean added = addConnectorToRepo(foundConnector, result, hostType);
+                        if (added) {
                             discoveredConnectors.add(foundConnector);
                             LOGGER.info("Discovered new connector {}", foundConnector);
                         }
+                        String connectorOid = added ? foundConnector.getOid() : findRepoOid(foundConnector, hostType, result);
+                        connectorOids.add(stateNonNull(connectorOid, "No repository OID for discovered connector %s", foundConnector));
                     }
                 }
+            }
+            if (hostType == null && completeSnapshot) {
+                updateLocalConnectorInventory(connectorOids, result);
+            } else if (hostType == null) {
+                LOGGER.warn("Local connector discovery produced an incomplete result; keeping the previous node inventory");
+            }
+            if (completeSnapshot) {
+                scheduleConnectorAdvisoryRefresh();
             }
         } catch (Throwable t) {
             result.recordException(t);
@@ -615,22 +655,63 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
         return discoveredConnectors;
     }
 
-    private void inactivateLocalConnectors(OperationResult result) {
-        // Walk all connectors, mark them inactive
-
-        SearchResultList<PrismObject<ConnectorType>> allConnectors;
+    private void scheduleConnectorAdvisoryRefresh() {
+        OperationResult result = new OperationResult(OP_SCHEDULE_CONNECTOR_ADVISORY_REFRESH);
         try {
-            allConnectors = repositoryService.searchObjects(ConnectorType.class, null, readOnly(), result);
-
-        } catch (SchemaException e) {
-            // FIXME: Fail properly
-            throw new SystemException(e);
-        }
-        for (PrismObject<ConnectorType> connector : allConnectors) {
-            if (connector.asObjectable().getConnectorHostRef() == null) {
-                // Inactivate only if connector is local
-                updateConnectorStatus(connector.getOid(), false, result);
+            taskManager.scheduleTasksNow(List.of(SystemObjectsType.TASK_CONNECTOR_ADVISORY_REFRESH.value()), result);
+            result.close();
+            if (result.isError()) {
+                LOGGER.warn("The connector advisory refresh task was not scheduled after connector discovery: {}",
+                        result.getStatus());
             }
+        } catch (RuntimeException e) {
+            LoggingUtils.logUnexpectedException(
+                    LOGGER, "Couldn't schedule the connector advisory refresh task after connector discovery", e);
+        }
+    }
+
+    private void updateLocalConnectorInventory(Set<String> connectorOids, OperationResult result) {
+        String nodeOid = taskManager.getLocalNodeOid();
+        try {
+            NodeType node = repositoryService
+                    .getObject(NodeType.class, nodeOid, readOnly(), result)
+                    .asObjectable();
+            Map<String, NodeLocalConnectorType> currentInventory = node.getLocalConnector().stream()
+                    .filter(entry -> entry.getConnectorRef() != null && entry.getConnectorRef().getOid() != null)
+                    .collect(Collectors.toMap(
+                            entry -> entry.getConnectorRef().getOid(),
+                            entry -> entry,
+                            (first, second) -> first));
+
+            if (currentInventory.keySet().equals(connectorOids)
+                    && node.getLocalConnector().size() == connectorOids.size()
+                    && node.getLocalConnector().stream().allMatch(entry -> entry.getTimestamp() != null)) {
+                LOGGER.trace("Local connector inventory on node {} is unchanged", nodeOid);
+                return;
+            }
+
+            var timestamp = clock.currentTimeXMLGregorianCalendar();
+            List<NodeLocalConnectorType> inventory = connectorOids.stream()
+                    .sorted()
+                    .map(connectorOid -> {
+                        NodeLocalConnectorType currentEntry = currentInventory.get(connectorOid);
+                        return currentEntry != null && currentEntry.getTimestamp() != null
+                                ? currentEntry.clone()
+                                : new NodeLocalConnectorType()
+                                        .connectorRef(new ObjectReferenceType()
+                                                .oid(connectorOid)
+                                                .type(ConnectorType.COMPLEX_TYPE))
+                                        .timestamp(timestamp);
+                    })
+                    .toList();
+            Collection<? extends ItemDelta<?, ?>> modifications = prismContext.deltaFor(NodeType.class)
+                    .item(NodeType.F_LOCAL_CONNECTOR)
+                    .replaceRealValues(inventory)
+                    .asItemDeltas();
+            repositoryService.modifyObject(NodeType.class, nodeOid, modifications, result);
+            LOGGER.debug("Updated local connector inventory on node {} with {} connectors", nodeOid, inventory.size());
+        } catch (ObjectNotFoundException | SchemaException | ObjectAlreadyExistsException e) {
+            throw new SystemException("Couldn't update local connector inventory on node " + nodeOid, e);
         }
     }
 
@@ -928,7 +1009,7 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
         try {
             discoverConnectors(host, new OperationResult("connectorDiscovered"));
         } catch (CommunicationException e) {
-            LOGGER.error("Error occurred during discovery of connectors");
+            LOGGER.error("Error occurred while reconciling a changed connector inventory", e);
         }
     }
 

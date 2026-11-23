@@ -11,6 +11,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -35,6 +36,10 @@ public class DirectoryScanningInfoManager implements ConnectorInfoManager {
     private final ConnectorInfoManagerFactory factory;
 
     private final Map<URI, ConnectorInfoManager> uriToManager = new ConcurrentHashMap<>();
+    /** Bundles that are currently present and should be included in connector discovery. */
+    private final Set<URI> discoveredConnectorUris = ConcurrentHashMap.newKeySet();
+    /** Bundles that are expected to be present but could not be loaded. */
+    private final Set<URI> failedConnectorUris = ConcurrentHashMap.newKeySet();
     private final List<ConnectorInfoManager> managers  = Lists.newCopyOnWriteArrayList();
     private final FileAlterationMonitor monitor;
     private final FileAlterationListener listener = new Listener();
@@ -65,9 +70,12 @@ public class DirectoryScanningInfoManager implements ConnectorInfoManager {
 
     @Override
     public List<ConnectorInfo> getConnectorInfos() {
+        retryFailedConnectors();
         List<ConnectorInfo> ret = new ArrayList<>();
-        for (ConnectorInfoManager manager : managers) {
-            ret.addAll(manager.getConnectorInfos());
+        for (Map.Entry<URI, ConnectorInfoManager> entry : uriToManager.entrySet()) {
+            if (discoveredConnectorUris.contains(entry.getKey())) {
+                ret.addAll(entry.getValue().getConnectorInfos());
+            }
         }
         return ret;
     }
@@ -79,18 +87,41 @@ public class DirectoryScanningInfoManager implements ConnectorInfoManager {
         return List.of();
     }
 
-    List<ConnectorInfo> registerConnector(URI bundle) {
-        if (isLoaded(bundle)) {
+    synchronized List<ConnectorInfo> registerConnector(URI bundle) {
+        if (isLoaded(bundle) && discoveredConnectorUris.contains(bundle) && !failedConnectorUris.contains(bundle)) {
             return List.of();
+        }
+        if (isLoaded(bundle) || failedConnectorUris.contains(bundle)) {
+            factory.clearLocalCache();
         }
         Optional<ConnectorInfoManager> maybeConnector = connectorFromURL(bundle);
         if (maybeConnector.isPresent()) {
             ConnectorInfoManager connector = maybeConnector.get();
-            uriToManager.put(bundle, connector);
+            ConnectorInfoManager previous = uriToManager.put(bundle, connector);
+            if (previous != null) {
+                managers.remove(previous);
+            }
+            discoveredConnectorUris.add(bundle);
+            failedConnectorUris.remove(bundle);
             managers.add(connector);
             return connector.getConnectorInfos();
         }
+        failedConnectorUris.add(bundle);
         return List.of();
+    }
+
+    private void retryFailedConnectors() {
+        for (URI bundle : List.copyOf(failedConnectorUris)) {
+            registerConnector(bundle);
+        }
+    }
+
+    boolean isDiscoveryComplete() {
+        return failedConnectorUris.isEmpty();
+    }
+
+    synchronized void uriFailed(URI bundle) {
+        failedConnectorUris.add(bundle);
     }
 
     /**
@@ -103,12 +134,19 @@ public class DirectoryScanningInfoManager implements ConnectorInfoManager {
      * calling this, otherwise {@code getLocalManager(url)} would return the stale
      * manager and the reload would be a no-op.
      */
-    List<ConnectorInfo> reloadConnector(URI bundle) {
+    synchronized List<ConnectorInfo> reloadConnector(URI bundle) {
         ConnectorInfoManager existing = uriToManager.remove(bundle);
+        discoveredConnectorUris.remove(bundle);
         if (existing != null) {
             managers.remove(existing);
         }
         return registerConnector(bundle);
+    }
+
+    private synchronized boolean removeFromDiscovery(URI bundle) {
+        boolean removed = discoveredConnectorUris.remove(bundle);
+        boolean failedRemoved = failedConnectorUris.remove(bundle);
+        return removed || failedRemoved;
     }
 
 
@@ -193,15 +231,17 @@ public class DirectoryScanningInfoManager implements ConnectorInfoManager {
 
         @Override
         public void onFileDelete(File file) {
-            if (isLoaded(file.toURI())) {
-                LOGGER.error("Deleted loaded connector: {}, System may become unstable.", file);
+            if (removeFromDiscovery(file.toURI())) {
+                LOGGER.warn("Connector bundle {} was removed from the discovered inventory. "
+                        + "Already loaded connector classes and running instances are not unloaded.", file);
+                ucfFactory.notifyConnectorInventoryChanged();
             }
         }
 
         @Override
         public void onFileCreate(File file) {
             if (!registerConnector(file).isEmpty()) {
-                ucfFactory.notifyConnectorAdded();
+                ucfFactory.notifyConnectorInventoryChanged();
             }
         }
 

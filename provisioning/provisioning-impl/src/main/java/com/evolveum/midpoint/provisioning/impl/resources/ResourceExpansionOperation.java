@@ -18,6 +18,7 @@ import com.evolveum.midpoint.util.exception.SubscriptionComplianceException;
 
 import com.google.common.collect.Sets;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import com.evolveum.midpoint.prism.PrismContainerDefinition;
 import com.evolveum.midpoint.prism.path.ItemPath;
@@ -104,15 +105,21 @@ class ResourceExpansionOperation {
         }
     }
 
-    private void resolveConnectorsOnly(OperationResult result)
-            throws SchemaException, ConfigurationException, ObjectNotFoundException, SubscriptionComplianceException {
+    private void resolveConnectorsOnly(OperationResult result) throws SchemaException, ConfigurationException, ObjectNotFoundException, SubscriptionComplianceException {
+        ResourceType resourceForConnectors = expandConnectorReferences(result);
+        obtainConnectorSchemas(resourceForConnectors, result);
+    }
 
+    /**
+     * Expands only the connector-related parts of the resource, without loading connector schemas or initializing connectors.
+     */
+    @NotNull ResourceType expandConnectorReferences(OperationResult result)
+            throws SchemaException, ConfigurationException, ObjectNotFoundException {
         ResourceType resourceForConnectors = createLimitedCopy(expandedResource);
         new ExpansionPass(resourceForConnectors, true)
                 .execute(result);
-        LOGGER.trace("Resource after connectors resolution:\n{}", resourceForConnectors.debugDumpLazily());
-
-        obtainConnectorSchemas(resourceForConnectors, result);
+        LOGGER.trace("Resource after connector reference expansion:\n{}", resourceForConnectors.debugDumpLazily());
+        return resourceForConnectors;
     }
 
     /**
@@ -184,6 +191,10 @@ class ResourceExpansionOperation {
 
     @NotNull ResourceType getExpandedResource() {
         return expandedResource;
+    }
+
+    @Nullable ResourceType getCachedResource(String oid) {
+        return resourceCache.get(oid);
     }
 
     /**

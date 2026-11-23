@@ -9,12 +9,15 @@ package com.evolveum.midpoint.provisioning.ucf.api;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorHostType;
 
 /**
- * Listener for automatic connector discovery provided by Connector Factory.
+ * Listener for connector inventory changes reported by a connector factory.
  */
 public interface ConnectorDiscoveryListener {
 
     /**
-     * @param host null if host is this instance
+     * Notifies that the connector inventory may have changed,
+     * requiring connector discovery to be repeated.
+     *
+     * @param host null for local connectors
      */
     void newConnectorDiscovered(ConnectorHostType host);
 }

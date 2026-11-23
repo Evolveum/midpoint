@@ -25,9 +25,13 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
 
+import com.evolveum.midpoint.prism.Containerable;
+import com.evolveum.midpoint.prism.PrismContainerValue;
 import com.evolveum.midpoint.prism.PrismObject;
+import com.evolveum.midpoint.prism.PrismValue;
 import com.evolveum.midpoint.prism.delta.ItemDelta;
 import com.evolveum.midpoint.prism.delta.ObjectDelta;
+import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.provisioning.api.DiscoveredConfiguration;
 import com.evolveum.midpoint.provisioning.api.ProvisioningService;
@@ -74,6 +78,14 @@ public class ResourceManager {
     @Autowired ResourceSchemaHelper schemaHelper;
     @Autowired SchemaFetcher schemaFetcher;
     @Autowired ResourceConnectorsManager connectorSelector;
+
+    /** Connector reference resolved from a concrete resource, ready for advisory evaluation. */
+    public record ResolvedConnectorReference(
+            @NotNull ObjectReferenceType connectorRef,
+            @NotNull String connectorOid,
+            @NotNull ItemPath path,
+            @Nullable ObjectReferenceType holderRef) {
+    }
 
     /**
      * Used to detect changes in the default caching policy - for forced resource cache invalidation.
@@ -249,6 +261,82 @@ public class ResourceManager {
             throws SchemaException, ConfigurationException, ObjectNotFoundException, SubscriptionComplianceException {
         new ResourceExpansionOperation(resource, beans)
                 .execute(result);
+    }
+
+    /**
+     * Resolves the effective connector references of a resource without completing the resource or accessing connectors.
+     */
+    public @NotNull List<ResolvedConnectorReference> resolveConnectorReferences(@NotNull ResourceType resource, @NotNull OperationResult result)
+            throws SchemaException, ConfigurationException, ObjectNotFoundException {
+        ResourceExpansionOperation expansion = new ResourceExpansionOperation(resource.clone(), beans);
+        ResourceType expanded = expansion.expandConnectorReferences(result);
+        List<ResolvedConnectorReference> references = new ArrayList<>();
+        for (ConnectorSpec connectorSpec : ConnectorSpec.all(expanded)) {
+            ObjectReferenceType connectorRef = connectorSpec.getConnectorRef();
+            if (connectorRef == null) {
+                throw new ConfigurationException("No connector reference in " + connectorSpec);
+            }
+            String connectorOid = connectorManager.resolveConnectorOidRequired(connectorSpec, result);
+            ObjectReferenceType holderRef = getOriginRef(connectorRef);
+            if (holderRef == null && !connectorSpec.isMain()) {
+                holderRef = getOriginRef(
+                        findAdditionalConnector(expanded, connectorSpec.getConnectorName())
+                                .asPrismContainerValue());
+            }
+            references.add(new ResolvedConnectorReference(
+                    connectorRef.clone(),
+                    connectorOid,
+                    getConnectorReferencePath(connectorSpec, holderRef, expansion, resource),
+                    holderRef));
+        }
+        return references;
+    }
+
+    private @NotNull ConnectorInstanceSpecificationType findAdditionalConnector(@NotNull ResourceType resource, @NotNull String connectorName)
+            throws ConfigurationException {
+        return resource.getAdditionalConnector().stream()
+                .filter(connector -> connectorName.equals(connector.getName()))
+                .findFirst()
+                .orElseThrow(() -> new ConfigurationException(
+                        "Connector '" + connectorName + "' not found in " + resource));
+    }
+
+    private @NotNull ItemPath getConnectorReferencePath(@NotNull ConnectorSpec connectorSpec, @Nullable ObjectReferenceType holderRef,
+            @NotNull ResourceExpansionOperation expansion, @NotNull ResourceType originalResource) throws ConfigurationException {
+        if (connectorSpec.isMain()) {
+            return ResourceType.F_CONNECTOR_REF;
+        }
+
+        ResourceType pathResource = originalResource;
+        if (holderRef != null) {
+            pathResource = expansion.getCachedResource(holderRef.getOid());
+            if (pathResource == null) {
+                throw new ConfigurationException("No cached resource for inherited connector reference holder " + holderRef);
+            }
+        }
+        ConnectorSpec pathSpec = ConnectorSpec.find(pathResource, connectorSpec.getConnectorName());
+        if (pathSpec == null) {
+            throw new ConfigurationException("Connector '" + connectorSpec.getConnectorName() + "' not found in reference holder " + holderRef);
+        }
+        return pathSpec.getBasePath().append(ConnectorInstanceSpecificationType.F_CONNECTOR_REF);
+    }
+
+    private @Nullable ObjectReferenceType getOriginRef(@NotNull ObjectReferenceType reference) {
+        return getOriginRef(reference.asReferenceValue());
+    }
+
+    private @Nullable ObjectReferenceType getOriginRef(@NotNull PrismValue value) {
+        for (PrismContainerValue<Containerable> metadataValue : value.getValueMetadata().getValues()) {
+            if (!(metadataValue.asContainerable() instanceof ValueMetadataType metadata) || metadata.getProvenance() == null) {
+                continue;
+            }
+            for (ProvenanceAcquisitionType acquisition : metadata.getProvenance().getAcquisition()) {
+                if (acquisition.getOriginRef() != null) {
+                    return acquisition.getOriginRef().clone();
+                }
+            }
+        }
+        return null;
     }
 
     public @NotNull DiscoveredConfiguration discoverConfiguration(

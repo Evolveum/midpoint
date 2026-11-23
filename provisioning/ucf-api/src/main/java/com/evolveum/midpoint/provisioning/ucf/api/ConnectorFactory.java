@@ -41,6 +41,12 @@ import java.util.Set;
  */
 public interface ConnectorFactory {
 
+    /**
+     * Optional return value on the supplied operation result. A factory sets it to {@code false} if it returns only a
+     * partial connector set without throwing an exception. Missing value means that the returned set is complete.
+     */
+    String RETURN_DISCOVERY_COMPLETE = "connectorDiscoveryComplete";
+
     String OPERATION_LIST_CONNECTORS = ConnectorFactory.class.getName() + ".listConnectors";
 
     /**
@@ -77,7 +83,8 @@ public interface ConnectorFactory {
      * from the system. The returned connector objects are immutable.
      *
      * @param host definition of a connector host or null for local connector list
-     * @return list of all known connectors.
+     * @return list of all known connectors. If the returned set is incomplete, the factory must set
+     * {@link #RETURN_DISCOVERY_COMPLETE} to {@code false} on {@code parentResult}.
      */
     Set<ConnectorType> listConnectors(ConnectorHostType host, OperationResult parentResult) throws CommunicationException;
 
