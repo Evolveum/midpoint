@@ -172,6 +172,15 @@ public class PageNodes extends PageAdmin {
                 item.add(new Label(componentId, (IModel<Object>) () -> getLastCheckInTime(rowModel)));
             }
         });
+        columns.add(new AbstractColumn<>(Model.of("Local connector inventory")) {
+            @Override
+            public void populateItem(
+                    Item<ICellPopulator<SelectableBean<NodeType>>> item,
+                    String componentId,
+                    IModel<SelectableBean<NodeType>> rowModel) {
+                item.add(new Label(componentId, () -> formatLocalConnectorInventory(rowModel)));
+            }
+        });
         CheckBoxColumn<SelectableBean<NodeType>> check = new CheckBoxColumn<>(createStringResource("pageTasks.node.clustered"), SelectableBeanImpl.F_VALUE + "." + NodeType.F_CLUSTERED);
         check.setEnabled(false);
         columns.add(check);
@@ -200,6 +209,22 @@ public class PageNodes extends PageAdmin {
         });
 
         return columns;
+    }
+
+    private String formatLocalConnectorInventory(IModel<SelectableBean<NodeType>> rowModel) {
+        NodeType node = rowModel.getObject().getValue();
+        return node.getLocalConnector().stream()
+                .map(entry -> {
+                    ObjectReferenceType connectorRef = entry.getConnectorRef();
+                    String connector = connectorRef != null
+                            ? StringUtils.defaultIfBlank(
+                                    WebComponentUtil.getName(connectorRef, true), connectorRef.getOid())
+                            : "-";
+                    String timestamp = entry.getTimestamp() != null
+                            ? WebComponentUtil.formatDate(entry.getTimestamp()) : "-";
+                    return connector + " — " + timestamp;
+                })
+                .collect(Collectors.joining("; "));
     }
 
     private String getContactLabel(IModel<SelectableBean<NodeType>> model) {

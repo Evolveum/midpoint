@@ -35,6 +35,7 @@ public class WorkDefinitionUtil {
         addTypedParameters(values, definitions.getLiveSynchronization());
         addTypedParameters(values, definitions.getAsynchronousUpdate());
         addTypedParameters(values, definitions.getCleanup());
+        addTypedParameters(values, definitions.getConnectorAdvisoryRefresh());
         addTypedParameters(values, definitions.getDeletion());
         addTypedParameters(values, definitions.getReportExport());
         addTypedParameters(values, definitions.getReportImport());
