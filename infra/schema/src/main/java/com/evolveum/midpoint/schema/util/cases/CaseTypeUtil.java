@@ -86,6 +86,12 @@ public class CaseTypeUtil {
         return aCase != null && ObjectTypeUtil.hasArchetypeRef(aCase, SystemObjectsType.ARCHETYPE_APPROVAL_CASE.value());
     }
 
+    public static boolean isConnectorAdvisoryCase(@Nullable CaseType aCase) {
+        return aCase != null
+                && ObjectTypeUtil.hasArchetypeRef(
+                        aCase, SystemObjectsType.ARCHETYPE_CONNECTOR_ADVISORY_CASE.value());
+    }
+
     public static List<ObjectReferenceType> getAllCurrentAssignees(CaseType aCase) {
         List<ObjectReferenceType> rv = new ArrayList<>();
         for (CaseWorkItemType workItem : aCase.getWorkItem()) {

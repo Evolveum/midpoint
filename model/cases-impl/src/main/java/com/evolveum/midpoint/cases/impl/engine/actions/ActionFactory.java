@@ -31,6 +31,7 @@ public class ActionFactory {
         requestToActionMap.put(ClaimWorkItemsRequest.class, ClaimWorkItemsAction.class);
         requestToActionMap.put(ReleaseWorkItemsRequest.class, ReleaseWorkItemsAction.class);
         requestToActionMap.put(CancelCaseRequest.class, CancelCaseAction.class);
+        requestToActionMap.put(CloseCaseRequest.class, RequestedCloseCaseAction.class);
         requestToActionMap.put(OpenCaseRequest.class, OpenCaseAction.class);
     }
 

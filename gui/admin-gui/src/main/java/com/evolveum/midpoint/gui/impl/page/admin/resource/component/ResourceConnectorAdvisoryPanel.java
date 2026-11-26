@@ -63,8 +63,7 @@ public class ResourceConnectorAdvisoryPanel extends AbstractObjectMainPanel<Reso
     private static final String ID_CONNECTOR_CELL = "connectorCell";
     private static final String ID_REFERENCE_CELL = "referenceCell";
 
-    public ResourceConnectorAdvisoryPanel(
-            String id, ResourceDetailsModel model, ContainerPanelConfigurationType config) {
+    public ResourceConnectorAdvisoryPanel(String id, ResourceDetailsModel model, ContainerPanelConfigurationType config) {
         super(id, model, config);
     }
 
@@ -178,6 +177,15 @@ public class ResourceConnectorAdvisoryPanel extends AbstractObjectMainPanel<Reso
         });
 
         columns.add(new AbstractColumn<>(createStringResourceWithFallback(
+                "ResourceConnectorAdvisoryPanel.column.case", "Case")) {
+            @Override
+            public void populateItem(Item<ICellPopulator<ResourceConnectorAdvisoryType>> item,
+                    String componentId, IModel<ResourceConnectorAdvisoryType> rowModel) {
+                item.add(createCaseCell(componentId, rowModel.getObject().getCaseRef()));
+            }
+        });
+
+        columns.add(new AbstractColumn<>(createStringResourceWithFallback(
                 "ResourceConnectorAdvisoryPanel.column.detected", "Detected")) {
             @Override
             public void populateItem(Item<ICellPopulator<ResourceConnectorAdvisoryType>> item,
@@ -237,6 +245,13 @@ public class ResourceConnectorAdvisoryPanel extends AbstractObjectMainPanel<Reso
         ItemPath path = advisory.getPath() != null ? advisory.getPath().getItemPath() : null;
         fragment.add(new Label("path", path != null ? path.toString() : null));
         return fragment;
+    }
+
+    private Component createCaseCell(String id, ObjectReferenceType caseRef) {
+        if (caseRef == null || StringUtils.isBlank(caseRef.getOid())) {
+            return new Label(id, "\u2014");
+        }
+        return new ObjectReferenceColumnPanel(id, Model.of(caseRef));
     }
 
     private IModel<String> createStringResourceWithFallback(String key, String fallback) {
@@ -307,7 +322,7 @@ public class ResourceConnectorAdvisoryPanel extends AbstractObjectMainPanel<Reso
         String connectorName = reference != null && reference.getObject() != null
                 ? WebComponentUtil.getDisplayNameOrName(reference.getObject())
                 : reference != null ? WebComponentUtil.getName(reference, true) : null;
-        return StringUtils.containsIgnoreCase(connectorName, version) ? null : version;
+        return StringUtils.contains(connectorName, version) ? null : version;
     }
 
     private ObjectReferenceType cloneReference(ObjectReferenceType reference) {

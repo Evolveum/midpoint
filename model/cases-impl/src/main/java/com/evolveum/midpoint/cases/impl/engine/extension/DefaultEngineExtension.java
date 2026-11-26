@@ -49,7 +49,7 @@ public class DefaultEngineExtension implements EngineExtension {
     @Override
     public void finishCaseClosing(@NotNull CaseEngineOperation operation, @NotNull OperationResult result)
             throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
-            CommunicationException, SecurityViolationException, ConfigurationException {
+            CommunicationException, SecurityViolationException, ConfigurationException, ObjectAlreadyExistsException, SubscriptionComplianceException {
         // No special action here. Let's just close the case.
         operation.closeCaseInRepository(result);
     }
@@ -81,7 +81,7 @@ public class DefaultEngineExtension implements EngineExtension {
     public @NotNull WorkItemCompletionResult processWorkItemCompletion(
             @NotNull CaseWorkItemType workItem,
             @NotNull CaseEngineOperation operation,
-            @NotNull OperationResult result) {
+            @NotNull OperationResult result) throws SchemaException {
         return new DefaultWorkItemCompletionResult();
     }
 

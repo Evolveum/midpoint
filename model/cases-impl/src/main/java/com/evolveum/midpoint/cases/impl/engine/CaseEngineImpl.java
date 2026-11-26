@@ -21,6 +21,7 @@ import com.evolveum.midpoint.casemgmt.api.CaseEventDispatcher;
 import com.evolveum.midpoint.cases.api.CaseEngine;
 import com.evolveum.midpoint.cases.api.CaseEngineOperation;
 import com.evolveum.midpoint.cases.api.extensions.EngineExtension;
+import com.evolveum.midpoint.cases.api.request.CloseCaseRequest;
 import com.evolveum.midpoint.cases.api.request.OpenCaseRequest;
 import com.evolveum.midpoint.cases.api.request.Request;
 import com.evolveum.midpoint.cases.impl.engine.extension.DefaultEngineExtension;
@@ -117,6 +118,16 @@ public class CaseEngineImpl implements CaseCreationListener, CaseEngine {
     }
 
     private static final int MAX_ATTEMPTS = 10;
+
+    @Override
+    public void closeCase(
+            @NotNull String caseOid,
+            @NotNull String outcome,
+            @NotNull Task task,
+            @NotNull OperationResult result)
+            throws CommonException {
+        executeRequest(new CloseCaseRequest(caseOid, outcome), task, result);
+    }
 
     /**
      * Executes a request. This is the main entry point.

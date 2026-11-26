@@ -29,6 +29,7 @@ import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.ObjectTypeUtil;
 import com.evolveum.midpoint.schema.util.WorkItemId;
 import com.evolveum.midpoint.schema.util.cases.CaseTypeUtil;
+import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.logging.LoggingUtils;
 import com.evolveum.midpoint.util.logging.Trace;
@@ -86,14 +87,26 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
                 OperationResult completionResult = new OperationResult(OPERATION_COMPLETE_WORK_ITEM);
                 PrismContainerValue<CaseWorkItemType> caseObj =
                         WebPrismUtil.cleanupEmptyContainerValue(getCaseWorkItemModelObject().asPrismContainerValue());
-                WebComponentUtil.workItemApproveActionPerformed(ajaxRequestTarget, caseObj.asContainerable(),
-                        getCustomForm(), getPowerDonor(), true, completionResult, getPageBase());
+                if (isAcknowledgeAction()) {
+                    WebComponentUtil.workItemCompletionActionPerformed(
+                            ajaxRequestTarget,
+                            caseObj.asContainerable(),
+                            getCustomForm(),
+                            getPowerDonor(),
+                            ConnectorAdvisoryCaseUtil.OUTCOME_ACKNOWLEDGE,
+                            true,
+                            completionResult,
+                            getPageBase());
+                } else {
+                    WebComponentUtil.workItemApproveActionPerformed(ajaxRequestTarget, caseObj.asContainerable(),
+                            getCustomForm(), getPowerDonor(), true, completionResult, getPageBase());
+                }
                 afterActionFinished(ajaxRequestTarget);
 
             }
         };
         addAriaDescribedByForButton(workItemApproveButton);
-        workItemApproveButton.add(new VisibleEnableBehaviour(this::isApproveRejectButtonVisible, this::isCompletionEnabled));
+        workItemApproveButton.add(new VisibleEnableBehaviour(this::isApproveButtonVisible, this::isApproveEnabled));
         workItemApproveButton.setOutputMarkupId(true);
         add(workItemApproveButton);
 
@@ -131,7 +144,7 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
         };
         addAriaDescribedByForButton(workItemRejectButton);
         workItemRejectButton.setOutputMarkupId(true);
-        workItemRejectButton.add(new VisibleEnableBehaviour(this::isApproveRejectButtonVisible, this::isCompletionEnabled));
+        workItemRejectButton.add(new VisibleEnableBehaviour(this::isRejectButtonVisible, this::isCompletionEnabled));
         add(workItemRejectButton);
 
         AjaxButton workItemForwardButton = new AjaxButton(ID_WORK_ITEM_FORWARD_BUTTON,
@@ -249,9 +262,13 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
     private IModel<String> getApproveButtonTitleModel() {
         return () -> {
             CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
-            return CaseTypeUtil.isManualProvisioningCase(parentCase)
-                    ? createStringResource("pageWorkItem.button.manual.doneSuccessfully").getString()
-                    : createStringResource("pageWorkItem.button.approve").getString();
+            if (CaseTypeUtil.isManualProvisioningCase(parentCase)) {
+                return createStringResource("pageWorkItem.button.manual.doneSuccessfully").getString();
+            } else if (isAcknowledgeAction()) {
+                return createStringResource("pageWorkItem.button.acknowledge").getString();
+            } else {
+                return createStringResource("pageWorkItem.button.approve").getString();
+            }
         };
     }
 
@@ -282,6 +299,57 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
             LOGGER.error("Cannot check current user authorization to submit work item: {}", ex.getLocalizedMessage(), ex);
             return false;
         }
+    }
+
+    private boolean isRejectButtonVisible() {
+        return isApproveRejectButtonVisible()
+                && (!isConnectorAdvisoryCase()
+                        || (hasValidConnectorAdvisorySnapshot() && hasActionableConnectorUpgrade()));
+    }
+
+    private boolean isApproveButtonVisible() {
+        return isApproveRejectButtonVisible()
+                && (!isConnectorAdvisoryCase() || hasValidConnectorAdvisorySnapshot());
+    }
+
+    private boolean isApproveEnabled() {
+        return isCompletionEnabled()
+                && (!isConnectorAdvisoryCase()
+                        || (hasValidConnectorAdvisorySnapshot()
+                                && (!hasActionableConnectorUpgrade()
+                                        || hasSupportedDirectConnectorReference())));
+    }
+
+    private boolean isAcknowledgeAction() {
+        return isConnectorAdvisoryCase()
+                && hasValidConnectorAdvisorySnapshot()
+                && !hasActionableConnectorUpgrade();
+    }
+
+    private boolean isConnectorAdvisoryCase() {
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        return CaseTypeUtil.isConnectorAdvisoryCase(parentCase);
+    }
+
+    private boolean hasValidConnectorAdvisorySnapshot() {
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        return parentCase != null
+                && parentCase.getConnectorAdvisoryContext() != null
+                && parentCase.getConnectorAdvisoryContext().getAdvisory() != null;
+    }
+
+    private boolean hasActionableConnectorUpgrade() {
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        return hasValidConnectorAdvisorySnapshot()
+                && ConnectorAdvisoryCaseUtil.hasActionableUpgrade(
+                        parentCase.getConnectorAdvisoryContext().getAdvisory());
+    }
+
+    private boolean hasSupportedDirectConnectorReference() {
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        return hasValidConnectorAdvisorySnapshot()
+                && ConnectorAdvisoryCaseUtil.hasSupportedDirectConnectorReference(
+                        parentCase.getConnectorAdvisoryContext().getAdvisory());
     }
 
     private boolean isForwardButtonVisible() {

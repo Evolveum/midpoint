@@ -70,13 +70,16 @@ final class ConnectorAdvisoryEvaluator {
             }
             evaluatedReferences.add(reference);
             if (availability == Availability.UNAVAILABLE || availability == Availability.PARTIALLY_AVAILABLE) {
+                ConnectorType proposedConnector = connector != null
+                        ? findNewestAvailableUpgrade(connector)
+                        : null;
                 calculatedAdvisories.add(new CalculatedAdvisory(
                         reference,
                         availability == Availability.UNAVAILABLE
                                 ? ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE
                                 : ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE,
                         connector != null ? connector.getConnectorVersion() : null,
-                        null));
+                        proposedConnector));
             } else if (availability == Availability.AVAILABLE && connector != null) {
                 ConnectorType proposedConnector = findNewestAvailableUpgrade(connector);
                 if (proposedConnector != null) {

@@ -76,6 +76,14 @@ public class ModelExecuteOptions extends AbstractOptions implements Serializable
      */
     private TracingProfileType tracingProfile;
 
+    /**
+     * Repository version that the focus object must still have when its modification is committed.
+     *
+     * <p>This is an internal option for callers that have validated an operation against a particular object version.
+     * It is deliberately not part of the XML representation of model execution options.</p>
+     */
+    private String expectedFocusVersion;
+
     @Deprecated
     public ModelExecuteOptions(PrismContext ignored) {
         content = new ModelExecuteOptionsType();
@@ -114,6 +122,15 @@ public class ModelExecuteOptions extends AbstractOptions implements Serializable
         //noinspection unchecked
         Boolean value = (Boolean) options.content.asPrismContainerValue().getPropertyRealValue(itemName, Boolean.class);
         return value != null ? value : defaultValue;
+    }
+
+    public ModelExecuteOptions expectedFocusVersion(String version) {
+        expectedFocusVersion = version;
+        return this;
+    }
+
+    public static String getExpectedFocusVersion(ModelExecuteOptions options) {
+        return options != null ? options.expectedFocusVersion : null;
     }
 
     //region Extension processing
@@ -559,6 +576,7 @@ public class ModelExecuteOptions extends AbstractOptions implements Serializable
         appendVal(sb, "initialPartialProcessing", format(content.getInitialPartialProcessing()));
         appendVal(sb, "focusConflictResolution", content.getFocusConflictResolution());
         appendVal(sb, "tracingProfile", tracingProfile);
+        appendVal(sb, "expectedFocusVersion", expectedFocusVersion);
         removeLastComma(sb);
         sb.append(")");
         return sb.toString();
@@ -626,6 +644,7 @@ public class ModelExecuteOptions extends AbstractOptions implements Serializable
         clone.preAuthorized = this.preAuthorized;
         clone.evaluateAllAssignmentRelationsOnRecompute = this.evaluateAllAssignmentRelationsOnRecompute;
         clone.tracingProfile = this.tracingProfile;
+        clone.expectedFocusVersion = this.expectedFocusVersion;
         return clone;
     }
 

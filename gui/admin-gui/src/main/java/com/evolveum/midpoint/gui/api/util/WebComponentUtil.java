@@ -3102,6 +3102,19 @@ public final class WebComponentUtil {
 
     public static void workItemApproveActionPerformed(AjaxRequestTarget target, CaseWorkItemType workItem,
             Component formPanel, PrismObject<UserType> powerDonor, boolean approved, OperationResult result, PageBase pageBase) {
+        workItemCompletionActionPerformed(
+                target, workItem, formPanel, powerDonor, ApprovalUtils.toUri(approved), approved, result, pageBase);
+    }
+
+    public static void workItemCompletionActionPerformed(
+            AjaxRequestTarget target,
+            CaseWorkItemType workItem,
+            Component formPanel,
+            PrismObject<UserType> powerDonor,
+            String outcome,
+            boolean positiveCompletion,
+            OperationResult result,
+            PageBase pageBase) {
         if (workItem == null) {
             return;
         }
@@ -3110,7 +3123,7 @@ public final class WebComponentUtil {
         if (output == null) {
             output = new AbstractWorkItemOutputType();
         }
-        output.setOutcome(ApprovalUtils.toUri(approved));
+        output.setOutcome(outcome);
         if (WorkItemTypeUtil.getComment(workItem) != null) {
             output.setComment(WorkItemTypeUtil.getComment(workItem));
         }
@@ -3133,7 +3146,7 @@ public final class WebComponentUtil {
                 try {
                     ObjectDelta<?> additionalDelta = null;
                     if (formPanel instanceof DynamicFormPanel) {
-                        if (approved) {
+                        if (positiveCompletion) {
                             boolean requiredFieldsPresent = ((DynamicFormPanel<?>) formPanel).checkRequiredFields(pageBase);
                             if (!requiredFieldsPresent) {
                                 target.add(pageBase.getFeedbackPanel());

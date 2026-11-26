@@ -753,7 +753,8 @@ class DeltaExecution<O extends ObjectType, E extends ObjectType> {
         ModelImplUtils.setRequestee(task, context);
         try {
             ProvisioningOperationOptions options = getProvisioningOptions();
-            ProvisioningOperationContext ctx = context.createProvisioningOperationContext();
+            ProvisioningOperationContext ctx = context.createProvisioningOperationContext()
+                    .modificationExpectedVersion(getExplicitExpectedFocusVersion());
             String updatedOid =
                     b.provisioningService.modifyObject(
                             objectClass, oid, deltaForExecution.getModifications(), scripts, options, ctx, task, result);
@@ -791,6 +792,11 @@ class DeltaExecution<O extends ObjectType, E extends ObjectType> {
 
     @Nullable
     private ModificationPrecondition<E> createRepoModificationPrecondition() {
+        String expectedVersion = getExplicitExpectedFocusVersion();
+        if (expectedVersion != null) {
+            LOGGER.trace("Modification with explicitly requested precondition, expectedVersion={}", expectedVersion);
+            return new VersionPrecondition<>(expectedVersion);
+        }
         if (!isFocus() || !b.clockworkConflictResolver.shouldCreatePrecondition(context)) {
             return null;
         }
@@ -801,6 +807,13 @@ class DeltaExecution<O extends ObjectType, E extends ObjectType> {
         }
         LOGGER.trace("Modification with precondition, readVersion={}", readVersion);
         return new VersionPrecondition<>(readVersion);
+    }
+
+    @Nullable
+    private String getExplicitExpectedFocusVersion() {
+        return isFocus()
+                ? ModelExecuteOptions.getExpectedFocusVersion(context.getOptions())
+                : null;
     }
 
     private <T extends ObjectType> boolean shouldApplyModifyMetadata(Class<T> objectTypeClass) {

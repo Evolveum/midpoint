@@ -66,10 +66,12 @@ import com.evolveum.midpoint.provisioning.impl.shadows.sync.SynchronizationOpera
 import com.evolveum.midpoint.provisioning.ucf.api.ConnectorInstallationService;
 import com.evolveum.midpoint.provisioning.ucf.api.GenericFrameworkException;
 import com.evolveum.midpoint.provisioning.util.ProvisioningUtil;
+import com.evolveum.midpoint.repo.api.PreconditionViolationException;
 import com.evolveum.midpoint.repo.api.RepoAddOptions;
 import com.evolveum.midpoint.repo.api.RepositoryService;
 import com.evolveum.midpoint.repo.api.SystemConfigurationChangeDispatcher;
 import com.evolveum.midpoint.repo.api.SystemConfigurationChangeListener;
+import com.evolveum.midpoint.repo.api.VersionPrecondition;
 import com.evolveum.midpoint.schema.*;
 import com.evolveum.midpoint.schema.cache.CacheConfigurationManager;
 import com.evolveum.midpoint.schema.cache.CacheType;
@@ -430,7 +432,16 @@ public class ProvisioningServiceImpl implements ProvisioningService, SystemConfi
                 oid = ShadowModifyOperation.executeDirectly(
                         RawRepoShadow.of((ShadowType) repoShadow), modifications, scripts, options, context, task, result);
             } else {
-                repositoryService.modifyObject(type, oid, modifications, result);
+                try {
+                    repositoryService.modifyObject(
+                            type, oid, modifications,
+                            context.modificationExpectedVersion() != null
+                                    ? new VersionPrecondition<>(context.modificationExpectedVersion())
+                                    : null,
+                            null, result);
+                } catch (PreconditionViolationException e) {
+                    throw new SystemException("Modification precondition failed for " + type.getSimpleName() + " " + oid, e);
+                }
             }
             if (!result.isInProgress()) {
                 // This is the case when there is already a conflicting pending operation.

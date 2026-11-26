@@ -37,6 +37,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
 final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<ConnectorAdvisoryRefreshWorkDefinition, ConnectorAdvisoryRefreshActivityHandler, AbstractActivityWorkStateType> {
 
     private static final Trace LOGGER = TraceManager.getTrace(ConnectorAdvisoryRefreshActivityRun.class);
+
     private static final String OP_RESOLVE_RESOURCE_CONNECTORS =
             ConnectorAdvisoryRefreshActivityRun.class.getName() + ".resolveResourceConnectors";
 
@@ -173,9 +174,14 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
                     references.forEach(reference ->
                             LOGGER.debug("Resolved connector reference on resource {}: holder={}, path={}, connectorOid={}",
                                     resource.getOid(), reference.holderRef(), reference.path(), reference.connectorOid()));
-                    if (reconciler.reconcile(
-                            resource.getOid(), resource.getVersion(), references, resourceResult)) {
+                    ConnectorAdvisoryReconciler.ReconciliationResult reconciliationResult = reconciler.reconcile(
+                            resource.getOid(), resource.getVersion(), references, resourceResult);
+                    if (reconciliationResult.isUpdated()) {
                         resourceAdvisoryUpdates++;
+                    }
+                    if (reconciliationResult.isReadyForCaseReconciliation()) {
+                        getActivityHandler().reconcileCases(
+                                resource.getOid(), connectorsByOid, runningTask, resourceResult);
                     }
                     resourceResult.addReturn("resolvedConnectorReferenceCount", references.size());
                     resourceResult.recordSuccess();
@@ -190,6 +196,11 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
                     resourceResult.close();
                 }
             }
+
+            if (!canRun()) {
+                return standardRunResult();
+            }
+            getActivityHandler().closeCasesForDeletedResources(runningTask, result);
 
             String summary = ("Connector advisory refresh: connectorObjects=%d, nodes=%d, aliveNodes=%d, "
                     + "ignoredNodes=%d, inventoryEntries=%d, availableOnAllNodes=%d, "

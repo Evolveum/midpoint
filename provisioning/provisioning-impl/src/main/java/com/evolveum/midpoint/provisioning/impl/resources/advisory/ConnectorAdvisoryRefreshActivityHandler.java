@@ -9,6 +9,7 @@ package com.evolveum.midpoint.provisioning.impl.resources.advisory;
 import static com.evolveum.midpoint.schema.GetOperationOptions.readOnly;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import jakarta.annotation.PostConstruct;
@@ -30,7 +31,9 @@ import com.evolveum.midpoint.repo.common.activity.handlers.ActivityHandlerRegist
 import com.evolveum.midpoint.repo.common.activity.run.AbstractActivityRun;
 import com.evolveum.midpoint.repo.common.activity.run.ActivityRunInstantiationContext;
 import com.evolveum.midpoint.schema.result.OperationResult;
+import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.task.api.TaskManager;
+import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.exception.ConfigurationException;
 import com.evolveum.midpoint.util.exception.ObjectAlreadyExistsException;
 import com.evolveum.midpoint.util.exception.ObjectNotFoundException;
@@ -51,6 +54,7 @@ public class ConnectorAdvisoryRefreshActivityHandler implements ActivityHandler<
     @Autowired private TaskManager taskManager;
     @Autowired private PrismContext prismContext;
     @Autowired private ResourceManager resourceManager;
+    @Autowired private ConnectorAdvisoryCaseReconciler caseReconciler;
 
     @PostConstruct
     public void register() {
@@ -136,5 +140,17 @@ public class ConnectorAdvisoryRefreshActivityHandler implements ActivityHandler<
                 new VersionPrecondition<>(resource),
                 null,
                 result);
+    }
+
+    void reconcileCases(
+            String resourceOid,
+            Map<String, ConnectorType> connectorsByOid,
+            Task task,
+            OperationResult result) throws CommonException {
+        caseReconciler.reconcile(resourceOid, connectorsByOid, task, result);
+    }
+
+    void closeCasesForDeletedResources(Task task, OperationResult result) throws CommonException {
+        caseReconciler.closeCasesForDeletedResources(task, result);
     }
 }

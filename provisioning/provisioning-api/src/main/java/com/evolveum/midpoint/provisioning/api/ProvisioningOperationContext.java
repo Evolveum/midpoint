@@ -32,6 +32,9 @@ public class ProvisioningOperationContext {
      */
     private ObjectReferenceType shadowRef;
 
+    /** Expected repository version for modifications of objects managed by provisioning. */
+    private String modificationExpectedVersion;
+
     public ObjectReferenceType shadowRef() {
         return shadowRef;
     }
@@ -56,6 +59,15 @@ public class ProvisioningOperationContext {
 
     public ProvisioningOperationContext expressionEnvironmentSupplier(ExpressionEnvironmentSupplier expressionEnvironment) {
         this.expressionEnvironmentSupplier = expressionEnvironment;
+        return this;
+    }
+
+    public String modificationExpectedVersion() {
+        return modificationExpectedVersion;
+    }
+
+    public ProvisioningOperationContext modificationExpectedVersion(String modificationExpectedVersion) {
+        this.modificationExpectedVersion = modificationExpectedVersion;
         return this;
     }
 

@@ -13,10 +13,12 @@ import java.util.Objects;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.delta.ItemDelta;
 import com.evolveum.midpoint.prism.delta.ItemDeltaCollectionsUtil;
+import com.evolveum.midpoint.prism.util.CloneUtil;
 import com.evolveum.midpoint.prism.xml.XmlTypeConverter;
 import com.evolveum.midpoint.provisioning.impl.resources.ResourceManager;
 import com.evolveum.midpoint.repo.api.PreconditionViolationException;
 import com.evolveum.midpoint.schema.result.OperationResult;
+import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil.AdvisoryIdentity;
 import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.util.logging.Trace;
@@ -34,6 +36,20 @@ import com.evolveum.prism.xml.ns._public.types_3.ItemPathType;
 /** Reconciles calculated connector advisories with those stored on a resource. */
 final class ConnectorAdvisoryReconciler {
 
+    enum ReconciliationResult {
+        UNCHANGED,
+        UPDATED,
+        SKIPPED_CONCURRENT_CHANGE;
+
+        boolean isUpdated() {
+            return this == UPDATED;
+        }
+
+        boolean isReadyForCaseReconciliation() {
+            return this != SKIPPED_CONCURRENT_CHANGE;
+        }
+    }
+
     /** Keeps the existing activity log category after extracting reconciliation from the run. */
     private static final Trace LOGGER = TraceManager.getTrace(ConnectorAdvisoryRefreshActivityRun.class);
 
@@ -45,7 +61,7 @@ final class ConnectorAdvisoryReconciler {
         this.evaluator = evaluator;
     }
 
-    boolean reconcile(String resourceOid, String evaluatedResourceVersion, List<ResourceManager.ResolvedConnectorReference> references,
+    ReconciliationResult reconcile(String resourceOid, String evaluatedResourceVersion, List<ResourceManager.ResolvedConnectorReference> references,
             OperationResult result) throws CommonException {
         PrismObject<ResourceType> currentResourceObject = activityHandler.getResource(resourceOid, result);
         ResourceType currentResource = currentResourceObject.asObjectable();
@@ -79,8 +95,8 @@ final class ConnectorAdvisoryReconciler {
             }
 
             ConnectorAdvisoryEvaluator.CalculatedAdvisory calculated =
-                    findMatchingAdvisory(existing, calculatedAdvisories);
-            if (calculated == null || findMatchingAdvisory(existing, handledAdvisories) != null) {
+                    findMatchingAdvisory(resourceOid, existing, calculatedAdvisories);
+            if (calculated == null || findMatchingAdvisory(resourceOid, existing, handledAdvisories) != null) {
                 deletions.add(existing.clone());
                 continue;
             }
@@ -90,7 +106,7 @@ final class ConnectorAdvisoryReconciler {
         }
 
         for (ConnectorAdvisoryEvaluator.CalculatedAdvisory calculated : calculatedAdvisories) {
-            if (!containsMatchingAdvisory(handledAdvisories, calculated)) {
+            if (!containsMatchingAdvisory(resourceOid, handledAdvisories, calculated)) {
                 additions.add(createAdvisory(calculated));
             }
         }
@@ -111,17 +127,17 @@ final class ConnectorAdvisoryReconciler {
         }
 
         if (modifications.isEmpty()) {
-            return false;
+            return ReconciliationResult.UNCHANGED;
         }
         try {
             activityHandler.modifyResource(currentResourceObject, modifications, result);
-            return true;
+            return ReconciliationResult.UPDATED;
         } catch (PreconditionViolationException e) {
             LOGGER.debug("Resource {} changed while connector advisories were being calculated; "
                     + "skipping this update", resourceOid);
             result.muteLastSubresultError();
             result.addReturn("advisoryUpdateSkippedConcurrentChange", true);
-            return false;
+            return ReconciliationResult.SKIPPED_CONCURRENT_CHANGE;
         }
     }
 
@@ -153,31 +169,35 @@ final class ConnectorAdvisoryReconciler {
                 && Objects.equals(advisory.getCurrent().getConnectorRef().getOid(), reference.connectorOid());
     }
 
-    private ConnectorAdvisoryEvaluator.CalculatedAdvisory findMatchingAdvisory(ResourceConnectorAdvisoryType advisory,
+    private ConnectorAdvisoryEvaluator.CalculatedAdvisory findMatchingAdvisory(String resourceOid,
+            ResourceConnectorAdvisoryType advisory,
             List<ConnectorAdvisoryEvaluator.CalculatedAdvisory> calculatedAdvisories) {
         return calculatedAdvisories.stream()
-                .filter(calculated -> advisory.getKind() == calculated.kind())
-                .filter(calculated -> Objects.equals(
-                        advisory.getProposed() != null ? advisory.getProposed().getVersion() : null,
-                        calculated.proposedVersion()))
-                .filter(calculated -> matchesReference(advisory, calculated.reference()))
+                .filter(calculated -> hasSameIdentity(resourceOid, advisory, calculated))
                 .filter(calculated -> hasSameCurrentConnector(advisory, calculated.reference()))
                 .findFirst()
                 .orElse(null);
     }
 
-    private boolean containsMatchingAdvisory(List<ConnectorAdvisoryEvaluator.CalculatedAdvisory> advisories,
+    private boolean containsMatchingAdvisory(String resourceOid,
+            List<ConnectorAdvisoryEvaluator.CalculatedAdvisory> advisories,
             ConnectorAdvisoryEvaluator.CalculatedAdvisory expected) {
         return advisories.stream().anyMatch(advisory ->
-                advisory.kind() == expected.kind()
-                        && Objects.equals(advisory.reference().holderRef() != null
-                                        ? advisory.reference().holderRef().getOid() : null,
-                                expected.reference().holderRef() != null
-                                        ? expected.reference().holderRef().getOid() : null)
-                        && advisory.reference().path().equivalent(expected.reference().path())
+                ConnectorAdvisoryCaseSupport.identity(
+                                resourceOid, advisory.reference(), advisory.kind(), advisory.proposedVersion())
+                        .matches(ConnectorAdvisoryCaseSupport.identity(
+                                resourceOid, expected.reference(), expected.kind(), expected.proposedVersion()))
                         && Objects.equals(
-                                advisory.reference().connectorOid(), expected.reference().connectorOid())
-                        && Objects.equals(advisory.proposedVersion(), expected.proposedVersion()));
+                                advisory.reference().connectorOid(), expected.reference().connectorOid()));
+    }
+
+    private boolean hasSameIdentity(String resourceOid, ResourceConnectorAdvisoryType advisory,
+            ConnectorAdvisoryEvaluator.CalculatedAdvisory calculated) {
+        AdvisoryIdentity existingIdentity =
+                ConnectorAdvisoryCaseSupport.identity(resourceOid, advisory);
+        AdvisoryIdentity calculatedIdentity = ConnectorAdvisoryCaseSupport.identity(
+                resourceOid, calculated.reference(), calculated.kind(), calculated.proposedVersion());
+        return existingIdentity != null && existingIdentity.matches(calculatedIdentity);
     }
 
     private void addCalculatedItemUpdates(ResourceConnectorAdvisoryType existing, ConnectorAdvisoryEvaluator.CalculatedAdvisory calculated,
@@ -205,7 +225,8 @@ final class ConnectorAdvisoryReconciler {
 
         if (existing.getId() == null) {
             ResourceConnectorAdvisoryType replacement = createAdvisory(calculated)
-                    .ignored(existing.isIgnored());
+                    .ignored(existing.isIgnored())
+                    .caseRef(CloneUtil.clone(existing.getCaseRef()));
             deletions.add(existing.clone());
             additions.add(replacement);
             return;

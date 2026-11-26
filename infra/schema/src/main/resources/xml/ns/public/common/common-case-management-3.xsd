@@ -213,6 +213,13 @@
                             </xsd:appinfo>
                         </xsd:annotation>
                     </xsd:element>
+                    <xsd:element name="connectorAdvisoryContext" type="tns:ConnectorAdvisoryCaseContextType" minOccurs="0">
+                        <xsd:annotation>
+                            <xsd:documentation>
+                                Immutable snapshot of the connector advisory represented by this case.
+                            </xsd:documentation>
+                        </xsd:annotation>
+                    </xsd:element>
                     <xsd:element name="taskRef" type="tns:ObjectReferenceType" minOccurs="0" maxOccurs="1">
                         <xsd:annotation>
                             <xsd:documentation>
@@ -1385,6 +1392,23 @@
         <xsd:attribute name="id" type="xsd:long"/>
     </xsd:complexType>
     <xsd:element name="correlationContext" type="tns:CaseCorrelationContextType" />
+
+    <xsd:complexType name="ConnectorAdvisoryCaseContextType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Context of a connector advisory case. It contains an immutable snapshot of the originating
+                resource connector advisory. The snapshot is stored without its caseRef to avoid a circular reference.
+            </xsd:documentation>
+            <xsd:appinfo>
+                <a:container/>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="advisory" type="tns:ResourceConnectorAdvisoryType"/>
+        </xsd:sequence>
+        <xsd:attribute name="id" type="xsd:long"/>
+    </xsd:complexType>
+    <xsd:element name="connectorAdvisoryContext" type="tns:ConnectorAdvisoryCaseContextType" />
 
     <xsd:complexType name="SimpleCaseSchemaType">
         <xsd:annotation>
