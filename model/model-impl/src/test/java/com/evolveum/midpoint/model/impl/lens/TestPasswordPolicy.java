@@ -53,6 +53,7 @@ import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.test.util.TestUtil;
 import com.evolveum.midpoint.util.exception.*;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.DictionaryCheckType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.StringLimitType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ValuePolicyType;
@@ -458,7 +459,11 @@ public class TestPasswordPolicy extends AbstractInternalModelIntegrationTest {
         }
     }
 
-    /** A password from the dictionary of common passwords is rejected, ignoring the case. Others are accepted. */
+    /**
+     * A password from the dictionary of common passwords is rejected, ignoring the case.
+     *
+     * Other passwords are accepted.
+     */
     @Test
     public void passwordValidationTestDictionary() throws Exception {
         ValuePolicyType pp = parsePasswordPolicy("password-policy-dictionary.xml");
@@ -503,7 +508,8 @@ public class TestPasswordPolicy extends AbstractInternalModelIntegrationTest {
         Files.writeString(file, "firmaheslo\n");
         try {
             ValuePolicyType pp = parsePasswordPolicy("password-policy-dictionary.xml");
-            pp.getStringPolicy().getLimitations().dictionaryFile("dictionaries/test-external-dictionary.txt");
+            pp.getStringPolicy().getLimitations().dictionaryCheck(
+                    new DictionaryCheckType().dictionaryFile("dictionaries/test-external-dictionary.txt"));
 
             assertThat(isPasswordValid("Firmaheslo", pp, null)).as("word from the external file").isFalse();
             assertThat(isPasswordValid("Password1", pp, null)).as("word of the replaced built-in dictionary").isTrue();

@@ -11039,27 +11039,11 @@
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
-            <xsd:element name="dictionaryFile" type="xsd:string" minOccurs="0" maxOccurs="unbounded">
-                <xsd:annotation>
-                    <xsd:documentation>
-                        Path to a file with an external password dictionary. The path is relative to midpoint.home
-                        and the file must stay inside it. The file contains one word per line in UTF-8.
-                        Empty lines and lines starting with "#" are ignored.
-                        The file is used only if checkAgainstDictionary is true.
-                        If at least one file is configured, the built-in dictionary is not used.
-                        A value is rejected if it is found in any of the configured files.
-                        A file is read when it is first used and kept in memory until midPoint restarts.
-                    </xsd:documentation>
-                    <xsd:appinfo>
-                        <a:since>4.12</a:since>
-                    </xsd:appinfo>
-                </xsd:annotation>
-            </xsd:element>
             <xsd:element name="dictionaryCheck" type="tns:DictionaryCheckType" minOccurs="0">
                 <xsd:annotation>
                     <xsd:documentation>
-                        Additional options of the dictionary check. They are used only if checkAgainstDictionary
-                        is true. All of them are off by default.
+                        Dictionaries and additional options of the dictionary check. They are used only
+                        if checkAgainstDictionary is true.
                     </xsd:documentation>
                     <xsd:appinfo>
                         <a:since>4.12</a:since>
@@ -11141,6 +11125,22 @@
             </xsd:appinfo>
         </xsd:annotation>
         <xsd:sequence>
+            <xsd:element name="dictionaryFile" type="xsd:string" minOccurs="0" maxOccurs="unbounded">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        Path to a file with an external password dictionary. The path is relative to midpoint.home
+                        and the file must stay inside it. The file contains one word per line in UTF-8.
+                        Empty lines and lines starting with "#" are ignored.
+                        The file is used only if checkAgainstDictionary is true.
+                        If at least one file is configured, the built-in dictionary is not used.
+                        A value is rejected if it is found in any of the configured files.
+                        A file is read when it is first used and kept in memory until midPoint restarts.
+                    </xsd:documentation>
+                    <xsd:appinfo>
+                        <a:since>4.12</a:since>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
             <xsd:element name="reversed" type="xsd:boolean" default="false" minOccurs="0">
                 <xsd:annotation>
                     <xsd:documentation>
@@ -11162,8 +11162,7 @@
                     <xsd:documentation>
                         The value is rejected if it contains a word of the dictionary,
                         e.g. "fooPassword" is rejected if "password" is in the dictionary.
-                        Words shorter than minWordLength are ignored. If minWordLength is not set,
-                        words shorter than 4 characters are ignored.
+                        Words of the dictionaries shorter than minDictionaryWordLength are ignored.
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
@@ -11176,12 +11175,12 @@
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
-            <xsd:element name="minWordLength" type="xsd:int" minOccurs="0">
+            <xsd:element name="minDictionaryWordLength" type="xsd:int" default="4" minOccurs="0">
                 <xsd:annotation>
                     <xsd:documentation>
-                        Words of the dictionaries that are shorter than this number of characters are ignored.
-                        If it is not set, no words are ignored in the exact comparison and words shorter
-                        than 4 characters are ignored in the substring check.
+                        Words of the dictionaries that are shorter than this number of characters are ignored
+                        by the substring check. The comparison of the whole value is not affected,
+                        the length of the value is limited by minLength.
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>

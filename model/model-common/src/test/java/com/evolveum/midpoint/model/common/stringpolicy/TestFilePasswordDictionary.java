@@ -20,6 +20,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import com.evolveum.midpoint.util.exception.SystemException;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.DictionaryCheckType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.LimitationsType;
 
 /** Tests external password dictionaries stored in files inside midpoint.home. */
@@ -43,11 +44,11 @@ public class TestFilePasswordDictionary {
     }
 
     private static LimitationsType limitations(String... files) {
-        LimitationsType limitations = new LimitationsType().checkAgainstDictionary(true);
+        DictionaryCheckType check = new DictionaryCheckType();
         for (String file : files) {
-            limitations.dictionaryFile(file);
+            check.dictionaryFile(file);
         }
-        return limitations;
+        return new LimitationsType().checkAgainstDictionary(true).dictionaryCheck(check);
     }
 
     @Test

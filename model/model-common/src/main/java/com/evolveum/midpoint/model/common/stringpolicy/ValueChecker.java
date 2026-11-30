@@ -113,9 +113,11 @@ class ValueChecker {
         }
 
         /**
-         * Quick check used when generating values: it only returns the verdict and does not fill
-         * the {@link #resultList}. That is why the dictionary is checked directly by {@link #isCommonPassword()}
-         * and not by {@link #testDictionary()}, which records a limitation result.
+         * Quick check used when generating values.
+         *
+         * It only returns the verdict and does not fill the {@link #resultList}. That is why the dictionary
+         * is checked directly by {@link #isCommonPassword()} and not by {@link #testDictionary()},
+         * which records a limitation result.
          */
         boolean executeForExpressionsAndProhibitions(OperationResult result)
                 throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,

@@ -25,11 +25,13 @@ import org.springframework.stereotype.Component;
 
 import com.evolveum.midpoint.common.configuration.api.MidpointConfiguration;
 import com.evolveum.midpoint.util.exception.SystemException;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.DictionaryCheckType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.LimitationsType;
 
 /**
- * External dictionaries stored in files inside midpoint.home, configured by the policy
- * (dictionaryFile).
+ * External dictionaries stored in files inside midpoint.home.
+ *
+ * The files are configured by the policy (`dictionaryFile`).
  * A file is read when it is first used and kept in memory until midPoint restarts.
  * A file that is missing or outside midpoint.home is a configuration error.
  */
@@ -60,18 +62,24 @@ public class FilePasswordDictionary implements PasswordDictionary {
         return getWordSets(limitations).stream().flatMap(Set::stream);
     }
 
-    /** All files are resolved first, so a configuration error is reported even if the word is found in another file. */
+    /**
+     * Returns the words of all configured files.
+     *
+     * All files are resolved before any of them is read, so a configuration error is reported
+     * without reading the other files, and even if the word is found in another file.
+     */
     private List<Set<String>> getWordSets(LimitationsType limitations) {
+        DictionaryCheckType check = limitations.getDictionaryCheck();
+        List<String> files = check != null ? check.getDictionaryFile() : List.of();
+        List<Path> paths = new ArrayList<>();
+        for (String file : files) {
+            paths.add(resolve(file));
+        }
         List<Set<String>> wordSets = new ArrayList<>();
-        for (String file : limitations.getDictionaryFile()) {
-            wordSets.add(getWords(file));
+        for (Path path : paths) {
+            wordSets.add(cache.computeIfAbsent(path, this::read));
         }
         return wordSets;
-    }
-
-    private Set<String> getWords(String file) {
-        Path realPath = resolve(file);
-        return cache.computeIfAbsent(realPath, this::read);
     }
 
     private Path resolve(String file) {

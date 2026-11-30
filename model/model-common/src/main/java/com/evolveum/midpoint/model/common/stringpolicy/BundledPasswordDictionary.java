@@ -15,11 +15,13 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 import com.evolveum.midpoint.util.exception.SystemException;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.DictionaryCheckType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.LimitationsType;
 
 /**
- * Default dictionary of common passwords, loaded from the bundled resource.
- * It is not used if the policy configures external dictionary files.
+ * Default dictionary of common passwords.
+ *
+ * It is loaded from the bundled resource and is not used if the policy configures external dictionary files.
  */
 @Component
 public class BundledPasswordDictionary implements PasswordDictionary {
@@ -39,7 +41,8 @@ public class BundledPasswordDictionary implements PasswordDictionary {
     }
 
     private static boolean applies(LimitationsType limitations) {
-        return limitations.getDictionaryFile().isEmpty();
+        DictionaryCheckType check = limitations.getDictionaryCheck();
+        return check == null || check.getDictionaryFile().isEmpty();
     }
 
     private static Set<String> load() {
