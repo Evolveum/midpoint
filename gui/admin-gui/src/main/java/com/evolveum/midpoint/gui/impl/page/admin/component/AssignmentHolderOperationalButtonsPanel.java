@@ -16,8 +16,6 @@ import com.evolveum.midpoint.gui.api.prism.ItemStatus;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismContainerWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismObjectWrapper;
 import com.evolveum.midpoint.gui.api.util.WebComponentUtil;
-import com.evolveum.midpoint.gui.impl.component.icon.CompositedIconBuilder;
-import com.evolveum.midpoint.gui.impl.component.icon.IconCssStyle;
 import com.evolveum.midpoint.model.api.AssignmentObjectRelation;
 import com.evolveum.midpoint.model.api.ModelAuthorizationAction;
 import com.evolveum.midpoint.prism.PrismContainer;
@@ -52,6 +50,7 @@ import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 
 import javax.xml.namespace.QName;
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -62,7 +61,6 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
     private static final Trace LOGGER = TraceManager.getTrace(AssignmentHolderOperationalButtonsPanel.class);
 
     private static final String DOT_CLASS = AssignmentHolderOperationalButtonsPanel.class.getName() + ".";
-    protected static final String OPERATION_LOAD_FILTERED_ARCHETYPES = DOT_CLASS + "loadFilteredArchetypes";
     protected static final String OPERATION_EXECUTE_ARCHETYPE_CHANGES = DOT_CLASS + "executeArchetypeChanges";
 
     public AssignmentHolderOperationalButtonsPanel(String id, LoadableModel<PrismObjectWrapper<AH>> model) {
@@ -78,9 +76,6 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
     private void createChangeArchetypeButton(RepeatingView repeatingView) {
         IconType iconType = new IconType();
         iconType.setCssClass(GuiStyleConstants.CLASS_EDIT_MENU_ITEM);
-        CompositedIconBuilder iconBuilder = new CompositedIconBuilder()
-                .setBasicIcon(GuiStyleConstants.EVO_ARCHETYPE_TYPE_ICON, IconCssStyle.IN_ROW_STYLE)
-                .appendLayerIcon(iconType, IconCssStyle.BOTTOM_RIGHT_STYLE);
         AjaxIconButton changeArchetype = new AjaxIconButton(repeatingView.newChildId(), Model.of(GuiStyleConstants.EVO_ARCHETYPE_TYPE_ICON), createStringResource("PageAdminObjectDetails.button.changeArchetype")) {
             @Override
             public void onClick(AjaxRequestTarget target) {
@@ -88,7 +83,7 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
             }
         };
         changeArchetype.showTitleAsLabel(true);
-        changeArchetype.add(new VisibleBehaviour(() -> isChangeArchetypeButtonVisible())); // && CollectionUtils.isNotEmpty(getArchetypeOidsListToAssign())));
+        changeArchetype.add(new VisibleBehaviour(this::isChangeArchetypeButtonVisible));
         changeArchetype.add(AttributeAppender.append("class", "btn btn-light border btn-sm"));
         repeatingView.add(changeArchetype);
     }
@@ -102,7 +97,7 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
 
         AssignmentPopup changeArchetypePopup = new AssignmentPopup(getPageBase().getMainPopupBodyId(), Model.of(new AssignmentPopupDto(null))) {
 
-            private static final long serialVersionUID = 1L;
+            @Serial private static final long serialVersionUID = 1L;
 
             @Override
             protected void addPerformed(AjaxRequestTarget target, List<AssignmentType> newAssignmentsList) {
@@ -116,12 +111,12 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
                 tabs.add(new PanelTab(getPageBase().createStringResource("ObjectTypes.ARCHETYPE"),
                         new VisibleBehaviour(() -> true)) {
 
-                    private static final long serialVersionUID = 1L;
+                    @Serial private static final long serialVersionUID = 1L;
 
                     @Override
                     public WebMarkupContainer createPanel(String panelId) {
                         return new FocusTypeAssignmentPopupTabPanel<ArchetypeType>(panelId, ObjectTypes.ARCHETYPE, null) {
-                            private static final long serialVersionUID = 1L;
+                            @Serial private static final long serialVersionUID = 1L;
 
                             @Override
                             protected PrismContainerWrapper<AssignmentType> getAssignmentWrapperModel() {
@@ -150,8 +145,8 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
                                 if (rowModel == null) {
                                     return Model.of(false);
                                 }
-                                List selectedObjects = getPreselectedObjects();
-                                return Model.of(selectedObjects == null || selectedObjects.size() == 0
+                                List<ArchetypeType> selectedObjects = getPreselectedObjects();
+                                return Model.of(selectedObjects == null || selectedObjects.isEmpty()
                                         || (rowModel.getObject() != null && rowModel.getObject().isSelected()));
                             }
 
@@ -182,6 +177,11 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
             @Override
             protected IModel<String> getWarningMessageModel() {
                 return createStringResource("PageAdminObjectDetails.button.changeArchetype.warningMessage");
+            }
+
+            @Override
+            protected IModel<String> getAddButtonLabelModel() {
+                return createStringResource("PageAdminObjectDetails.button.changeArchetype.confirm");
             }
         };
 
@@ -284,9 +284,7 @@ public class AssignmentHolderOperationalButtonsPanel<AH extends AssignmentHolder
 
         ObjectReferenceType archetypeRef = getObjectArchetypeRef();
         if (archetypeRef != null && StringUtils.isNotEmpty(archetypeRef.getOid())) {
-            if (archetypeOidsList.contains(archetypeRef.getOid())) {
-                archetypeOidsList.remove(archetypeRef.getOid());
-            }
+            archetypeOidsList.remove(archetypeRef.getOid());
         }
         return archetypeOidsList;
     }

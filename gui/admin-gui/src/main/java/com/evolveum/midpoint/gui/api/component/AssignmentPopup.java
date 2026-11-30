@@ -225,8 +225,7 @@ public class AssignmentPopup extends BasePanel<AssignmentPopupDto> implements Po
     }
 
     private AjaxButton createAddButton() {
-        AjaxButton addButton = new AjaxButton(ID_ASSIGN_BUTTON,
-                createStringResource("userBrowserDialog.button.addButton")) {
+        AjaxButton addButton = new AjaxButton(ID_ASSIGN_BUTTON, getAddButtonLabelModel()) {
 
             private static final long serialVersionUID = 1L;
 
@@ -616,6 +615,10 @@ public class AssignmentPopup extends BasePanel<AssignmentPopupDto> implements Po
 
     protected IModel<String> getWarningMessageModel() {
         return null;
+    }
+
+    protected IModel<String> getAddButtonLabelModel() {
+        return createStringResource("userBrowserDialog.button.addButton");
     }
 
     public int getWidth() {
