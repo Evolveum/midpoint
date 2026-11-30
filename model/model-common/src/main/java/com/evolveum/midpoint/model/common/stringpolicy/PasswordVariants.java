@@ -18,6 +18,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.DictionaryCheckType;
 
 /**
  * Forms of a value that are compared with the words of password dictionaries.
+ *
  * The value itself is always among them. The options of the dictionary check add more.
  */
 final class PasswordVariants {
@@ -37,8 +38,10 @@ final class PasswordVariants {
     }
 
     /**
-     * Returns the normalized value and its variants. If eachWord is on, every word of the value
-     * and the variants of each word are included too. An empty string is never returned.
+     * Returns the normalized value and its variants.
+     *
+     * If `eachWord` is on, every word of the value and the variants of each word are included too.
+     * An empty string is never returned.
      */
     static @NotNull Set<String> candidates(@NotNull String value, @Nullable DictionaryCheckType options) {
         String normalized = PasswordDictionaryFormat.normalize(value);

@@ -17,13 +17,14 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.LimitationsType;
 
 /**
  * Checks values against all known password dictionaries.
+ *
  * Every {@link PasswordDictionary} component is picked up automatically.
  */
 @Service
 public class PasswordDictionaryService {
 
-    /** Words shorter than this are ignored by the substring check, unless minWordLength says otherwise. */
-    private static final int DEFAULT_SUBSTRING_MIN_WORD_LENGTH = 4;
+    /** The default of minDictionaryWordLength in the schema. */
+    private static final int DEFAULT_MIN_DICTIONARY_WORD_LENGTH = 4;
 
     private final List<PasswordDictionary> dictionaries;
 
@@ -32,34 +33,41 @@ public class PasswordDictionaryService {
     }
 
     /**
-     * Returns false if the value, or one of its forms selected by the options of the check, is found in a dictionary
-     * that applies for the limitations. Whether the check is enabled is decided by the caller.
+     * Returns false if the value is found in a dictionary.
+     *
+     * Besides the value itself, its forms selected by the options of the check are looked up too.
+     * Only the dictionaries that apply for the limitations are used.
+     * Whether the check is enabled is decided by the caller.
      */
     public boolean isValid(@NotNull String value, @NotNull LimitationsType limitations) {
         DictionaryCheckType options = limitations.getDictionaryCheck();
         Set<String> candidates = PasswordVariants.candidates(value, options);
-        Integer configuredMinWordLength = options != null ? options.getMinWordLength() : null;
-        int exactMinWordLength = configuredMinWordLength != null ? configuredMinWordLength : 0;
-        int substringMinWordLength =
-                configuredMinWordLength != null ? configuredMinWordLength : DEFAULT_SUBSTRING_MIN_WORD_LENGTH;
-        boolean substring = options != null && Boolean.TRUE.equals(options.isSubstring());
 
         for (String candidate : candidates) {
-            if (candidate.length() >= exactMinWordLength && isInDictionary(candidate, limitations)) {
+            if (isInDictionary(candidate, limitations)) {
                 return false;
             }
         }
-        return !substring || !containsDictionaryWord(candidates, limitations, substringMinWordLength);
+        if (options != null && Boolean.TRUE.equals(options.isSubstring())) {
+            return !containsDictionaryWord(candidates, limitations, getMinDictionaryWordLength(options));
+        }
+        return true;
+    }
+
+    private int getMinDictionaryWordLength(DictionaryCheckType options) {
+        Integer configured = options.getMinDictionaryWordLength();
+        return configured != null ? configured : DEFAULT_MIN_DICTIONARY_WORD_LENGTH;
     }
 
     private boolean isInDictionary(String word, LimitationsType limitations) {
         return dictionaries.stream().anyMatch(dictionary -> dictionary.contains(word, limitations));
     }
 
-    private boolean containsDictionaryWord(Set<String> candidates, LimitationsType limitations, int minWordLength) {
+    private boolean containsDictionaryWord(
+            Set<String> candidates, LimitationsType limitations, int minDictionaryWordLength) {
         return dictionaries.stream()
                 .flatMap(dictionary -> dictionary.words(limitations))
-                .filter(word -> word.length() >= minWordLength)
+                .filter(word -> word.length() >= minDictionaryWordLength)
                 .anyMatch(word -> candidates.stream().anyMatch(candidate -> candidate.contains(word)));
     }
 }

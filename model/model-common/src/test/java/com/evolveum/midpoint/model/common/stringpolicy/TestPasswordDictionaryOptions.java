@@ -82,16 +82,16 @@ public class TestPasswordDictionaryOptions {
     }
 
     @Test
-    public void testMinWordLengthForSubstring() {
-        assertFalse(service.isValid("xxabcxx", limitations(o -> o.substring(true).minWordLength(3))));
-        assertTrue("password has 8 characters", service.isValid("fooPassword", limitations(o -> o.substring(true).minWordLength(9))));
+    public void testMinDictionaryWordLengthForSubstring() {
+        assertFalse(service.isValid("xxabcxx", limitations(o -> o.substring(true).minDictionaryWordLength(3))));
+        assertTrue("password has 8 characters", service.isValid("fooPassword", limitations(o -> o.substring(true).minDictionaryWordLength(9))));
     }
 
     @Test
-    public void testMinWordLengthForExactComparison() {
+    public void testMinDictionaryWordLengthDoesNotAffectExactComparison() {
         assertFalse(service.isValid("abc", noOptions()));
-        assertTrue(service.isValid("abc", limitations(o -> o.minWordLength(4))));
-        assertFalse(service.isValid("horse", limitations(o -> o.minWordLength(4))));
+        assertFalse(service.isValid("abc", limitations(o -> o.minDictionaryWordLength(4))));
+        assertFalse(service.isValid("horse", limitations(o -> o.minDictionaryWordLength(9))));
     }
 
     @Test
@@ -100,8 +100,8 @@ public class TestPasswordDictionaryOptions {
 
         assertFalse(service.isValid("pa55w0rd", limitations));
         assertFalse(service.isValid("p@$$w0rd", limitations));
-        assertFalse("1 as l", service.isValid("a1ice", limitations));
-        assertFalse("1 as i", service.isValid("m1x", limitations));
+        assertFalse("a1ice should be rejected, 1 stands for l in alice", service.isValid("a1ice", limitations));
+        assertFalse("m1x should be rejected, 1 stands for i in mix", service.isValid("m1x", limitations));
         assertTrue(service.isValid("pa55w1rd", limitations));
     }
 

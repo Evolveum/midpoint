@@ -54,7 +54,7 @@ public class StringPolicy {
     /** All declared check expressions. */
     @NotNull private final List<CheckExpressionType> checkExpressions;
 
-    /** Checks the value against password dictionaries. It is null if they are not available. The dictionaries decide by {@link #limitations}. */
+    /** Checks the value against password dictionaries, null if they are not available. */
     @Nullable private final PasswordDictionaryService dictionaryService;
 
     /** Limitations the dictionaries decide by. It is null if the policy declares none. */
