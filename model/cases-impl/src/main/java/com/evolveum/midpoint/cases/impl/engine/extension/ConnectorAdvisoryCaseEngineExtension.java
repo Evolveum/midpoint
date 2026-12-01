@@ -17,6 +17,7 @@ import java.util.List;
 
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 import com.evolveum.midpoint.cases.api.CaseEngineOperation;
@@ -24,6 +25,7 @@ import com.evolveum.midpoint.cases.api.extensions.WorkItemCompletionResult;
 import com.evolveum.midpoint.cases.impl.engine.CaseBeans;
 import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.prism.PrismObject;
+import com.evolveum.midpoint.provisioning.api.ConnectorAdvisoryRefreshService;
 import com.evolveum.midpoint.repo.api.PreconditionViolationException;
 import com.evolveum.midpoint.repo.api.RepositoryService;
 import com.evolveum.midpoint.repo.api.VersionPrecondition;
@@ -31,6 +33,7 @@ import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil;
 import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil.AdvisoryIdentity;
 import com.evolveum.midpoint.util.exception.CommunicationException;
+import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.exception.ConfigurationException;
 import com.evolveum.midpoint.util.exception.ExpressionEvaluationException;
 import com.evolveum.midpoint.util.exception.ObjectAlreadyExistsException;
@@ -39,6 +42,9 @@ import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.util.exception.SecurityViolationException;
 import com.evolveum.midpoint.util.exception.SystemException;
 import com.evolveum.midpoint.util.exception.SubscriptionComplianceException;
+import com.evolveum.midpoint.util.logging.LoggingUtils;
+import com.evolveum.midpoint.util.logging.Trace;
+import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.AbstractWorkItemOutputType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseWorkItemType;
@@ -52,18 +58,23 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.SystemObjectsType;
 @Component
 public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension {
 
+    private static final Trace LOGGER = TraceManager.getTrace(ConnectorAdvisoryCaseEngineExtension.class);
+    private static final String PRE_UPGRADE_VALIDATION_KEY = ConnectorAdvisoryCaseEngineExtension.class.getName() + ".preUpgradeValidation";
+    private static final String OP_REFRESH_RESOURCE_ADVISORIES = ConnectorAdvisoryCaseEngineExtension.class.getName() + ".refreshResourceAdvisories";
     private static final int MAX_RESOURCE_UPDATE_ATTEMPTS = 3;
 
     private final RepositoryService repositoryService;
     private final PrismContext prismContext;
     private final ConnectorAdvisoryUpgradeExecutor upgradeExecutor;
+    private final ConnectorAdvisoryRefreshService advisoryRefreshService;
 
     @Autowired
-    public ConnectorAdvisoryCaseEngineExtension(CaseBeans beans, ConnectorAdvisoryUpgradeExecutor upgradeExecutor) {
+    public ConnectorAdvisoryCaseEngineExtension(CaseBeans beans, ConnectorAdvisoryUpgradeExecutor upgradeExecutor, ConnectorAdvisoryRefreshService advisoryRefreshService) {
         super(beans);
         repositoryService = beans.repositoryService;
         prismContext = beans.prismContext;
         this.upgradeExecutor = upgradeExecutor;
+        this.advisoryRefreshService = advisoryRefreshService;
     }
 
     @Override
@@ -72,15 +83,12 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
     }
 
     @Override
-    public @NotNull WorkItemCompletionResult processWorkItemCompletion(
-            @NotNull CaseWorkItemType workItem,
-            @NotNull CaseEngineOperation operation,
-            @NotNull OperationResult result) throws SchemaException {
+    public @NotNull WorkItemCompletionResult processWorkItemCompletion(@NotNull CaseWorkItemType workItem, @NotNull CaseEngineOperation operation, @NotNull OperationResult result) throws SchemaException {
         String outcome = getOutcomeRequired(workItem);
         ResourceConnectorAdvisoryType snapshot = getAdvisorySnapshotRequired(operation.getCurrentCase());
         if (MODEL_APPROVAL_OUTCOME_APPROVE.equals(outcome)) {
-            upgradeExecutor.validateBeforeApproval(
-                    operation.getCurrentCase(), snapshot, operation.getTask(), result);
+            ConnectorAdvisoryUpgradeExecutor.PreUpgradeValidation validation = upgradeExecutor.validateBeforeApproval(operation.getCurrentCase(), snapshot, operation.getTask(), result);
+            operation.getCurrentCase().asPrismContainerValue().setUserData(PRE_UPGRADE_VALIDATION_KEY, validation);
         } else {
             validateUserDecision(outcome, snapshot);
         }
@@ -88,8 +96,7 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
     }
 
     @Override
-    public void prepareCaseClosing(@NotNull CaseEngineOperation operation, @NotNull OperationResult result)
-            throws SchemaException {
+    public void prepareCaseClosing(@NotNull CaseEngineOperation operation, @NotNull OperationResult result) throws SchemaException {
         CaseType aCase = operation.getCurrentCase();
         String outcome = aCase.getOutcome();
 
@@ -105,17 +112,25 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
     }
 
     @Override
-    public void finishCaseClosing(@NotNull CaseEngineOperation operation, @NotNull OperationResult result)
-            throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
+    public void finishCaseClosing(@NotNull CaseEngineOperation operation, @NotNull OperationResult result) throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
             CommunicationException, SecurityViolationException, ConfigurationException, ObjectAlreadyExistsException, SubscriptionComplianceException {
         CaseType aCase = operation.getCurrentCase();
         String outcome = aCase.getOutcome();
         if (MODEL_APPROVAL_OUTCOME_APPROVE.equals(outcome)) {
-            upgradeExecutor.execute(
-                    aCase,
-                    getAdvisorySnapshotRequired(aCase),
-                    operation.getTask(),
-                    result);
+            ConnectorAdvisoryUpgradeExecutor.PreUpgradeValidation validation = (ConnectorAdvisoryUpgradeExecutor.PreUpgradeValidation)
+                    aCase.asPrismContainerValue().getUserData(PRE_UPGRADE_VALIDATION_KEY);
+            try {
+                upgradeExecutor.execute(
+                        aCase,
+                        getAdvisorySnapshotRequired(aCase),
+                        validation,
+                        operation.getTask(),
+                        result);
+            } catch (ConfigurationException e) {
+                throw e;
+            } catch (CommonException e) {
+                throw new ConfigurationException("Couldn't execute connector replacement", e);
+            }
         } else if (MODEL_APPROVAL_OUTCOME_REJECT.equals(outcome)) {
             try {
                 ignoreCurrentAdvisory(aCase, getAdvisorySnapshotRequired(aCase), result);
@@ -125,13 +140,31 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
             }
         }
         super.finishCaseClosing(operation, result);
+        if (MODEL_APPROVAL_OUTCOME_APPROVE.equals(outcome) || MODEL_APPROVAL_OUTCOME_REJECT.equals(outcome)) {
+            refreshResourceAdvisories(aCase, operation, result);
+        }
     }
 
-    private void ignoreCurrentAdvisory(
-            CaseType aCase,
-            ResourceConnectorAdvisoryType snapshot,
-            OperationResult result)
-            throws SchemaException, ObjectNotFoundException {
+    private void refreshResourceAdvisories(CaseType aCase, CaseEngineOperation operation, OperationResult parentResult) {
+        OperationResult result = parentResult.createMinorSubresult(OP_REFRESH_RESOURCE_ADVISORIES);
+        String resourceOid = getOid(aCase.getObjectRef());
+        try {
+            if (resourceOid == null) {
+                result.recordWarning("Couldn't refresh connector advisories: case has no resource OID");
+                return;
+            }
+            advisoryRefreshService.refreshResource(resourceOid, operation.getTask(), result);
+            result.recordSuccess();
+        } catch (CommonException | RuntimeException e) {
+            String message = "Couldn't refresh connector advisories for resource " + resourceOid + " after completing case " + aCase.getOid();
+            LoggingUtils.logUnexpectedException(LOGGER, message, e);
+            result.recordWarning(message, e);
+        } finally {
+            result.close();
+        }
+    }
+
+    private void ignoreCurrentAdvisory(CaseType aCase, ResourceConnectorAdvisoryType snapshot, OperationResult result) throws SchemaException, ObjectNotFoundException {
         String resourceOid = getOidRequired(aCase.getObjectRef(), "No resource reference in connector advisory case");
         String caseOid = aCase.getOid();
         if (caseOid == null) {
@@ -142,21 +175,17 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
             throw new SchemaException("Incomplete connector advisory identity in case " + caseOid);
         }
 
-        for (int attempt = 1; attempt <= MAX_RESOURCE_UPDATE_ATTEMPTS; attempt++) {
-            PrismObject<ResourceType> resourceObject =
-                    repositoryService.getObject(ResourceType.class, resourceOid, null, result);
-            ResourceConnectorAdvisoryType current = findCurrentAdvisory(
-                    resourceObject.asObjectable(), resourceOid, expectedIdentity, snapshot, caseOid);
+        for (int attempt = 1; true; attempt++) {
+            PrismObject<ResourceType> resourceObject = repositoryService.getObject(ResourceType.class, resourceOid, null, result);
+            ResourceConnectorAdvisoryType current = findCurrentAdvisory(resourceObject.asObjectable(), resourceOid, expectedIdentity, snapshot, caseOid);
             if (current == null) {
-                throw new SchemaException("Connector advisory case " + caseOid
-                        + " no longer represents the current advisory on resource " + resourceOid);
+                throw new SchemaException("Connector advisory case " + caseOid + " no longer represents the current advisory on resource " + resourceOid);
             }
-            if (current.isIgnored()) {
+            if (Boolean.TRUE.equals(current.isIgnored())) {
                 return;
             }
             if (current.getId() == null) {
-                throw new SchemaException("Connector advisory on resource " + resourceOid
-                        + " has no container ID");
+                throw new SchemaException("Connector advisory on resource " + resourceOid + " has no container ID");
             }
 
             try {
@@ -179,18 +208,13 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
                             + " after " + MAX_RESOURCE_UPDATE_ATTEMPTS + " attempts", e);
                 }
             } catch (ObjectAlreadyExistsException e) {
-                throw new SystemException("Unexpected error while ignoring connector advisory on resource "
-                        + resourceOid, e);
+                throw new SystemException("Unexpected error while ignoring connector advisory on resource " + resourceOid, e);
             }
         }
     }
 
-    private ResourceConnectorAdvisoryType findCurrentAdvisory(
-            ResourceType resource,
-            String resourceOid,
-            AdvisoryIdentity expectedIdentity,
-            ResourceConnectorAdvisoryType snapshot,
-            String caseOid) {
+    private ResourceConnectorAdvisoryType findCurrentAdvisory(ResourceType resource, String resourceOid, AdvisoryIdentity expectedIdentity,
+            ResourceConnectorAdvisoryType snapshot, String caseOid) {
         return resource.getConnectorAdvisory().stream()
                 .filter(advisory -> expectedIdentity.matches(
                         ConnectorAdvisoryCaseUtil.identity(resourceOid, advisory)))
@@ -201,28 +225,26 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
     }
 
     private void validateUserDecision(String outcome, ResourceConnectorAdvisoryType advisory) throws SchemaException {
-        boolean actionableUpgrade = ConnectorAdvisoryCaseUtil.hasActionableUpgrade(advisory);
-        if (ConnectorAdvisoryCaseUtil.supportsLocalReplacement(advisory.getKind())
-                && !actionableUpgrade
-                && advisory.getProposed() != null) {
+        boolean actionableReplacement = ConnectorAdvisoryCaseUtil.hasActionableReplacement(advisory);
+        if (ConnectorAdvisoryCaseUtil.supportsLocalReplacement(advisory.getKind()) && !actionableReplacement && advisory.getProposed() != null) {
             throw new SchemaException("Connector advisory contains an invalid or unsupported replacement proposal");
         }
         if (MODEL_APPROVAL_OUTCOME_APPROVE.equals(outcome)) {
-            if (!actionableUpgrade) {
-                throw new SchemaException("Approve is not valid for a connector advisory without an actionable upgrade");
+            if (!actionableReplacement) {
+                throw new SchemaException("Approve is not valid for a connector advisory without an actionable replacement");
             }
             upgradeExecutor.validateApproval(advisory);
             return;
         }
         if (MODEL_APPROVAL_OUTCOME_REJECT.equals(outcome)) {
-            if (!actionableUpgrade) {
-                throw new SchemaException("Reject is valid only for an actionable connector upgrade advisory");
+            if (!actionableReplacement) {
+                throw new SchemaException("Reject is valid only for an actionable connector replacement advisory");
             }
             return;
         }
         if (OUTCOME_ACKNOWLEDGE.equals(outcome)) {
-            if (actionableUpgrade || advisory.getKind() == null
-                    || advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE) {
+            if (actionableReplacement || advisory.getKind() == null || advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE
+                    || advisory.getKind() == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE) {
                 throw new SchemaException("Acknowledge is not valid for this connector advisory");
             }
             return;
@@ -243,8 +265,7 @@ public class ConnectorAdvisoryCaseEngineExtension extends DefaultEngineExtension
     }
 
     private ResourceConnectorAdvisoryType getAdvisorySnapshotRequired(CaseType aCase) throws SchemaException {
-        if (aCase.getConnectorAdvisoryContext() == null
-                || aCase.getConnectorAdvisoryContext().getAdvisory() == null) {
+        if (aCase.getConnectorAdvisoryContext() == null || aCase.getConnectorAdvisoryContext().getAdvisory() == null) {
             throw new SchemaException("No connector advisory context in case " + aCase.getOid());
         }
         return aCase.getConnectorAdvisoryContext().getAdvisory();

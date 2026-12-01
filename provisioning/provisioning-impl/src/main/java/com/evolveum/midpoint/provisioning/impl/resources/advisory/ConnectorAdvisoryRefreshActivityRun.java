@@ -6,11 +6,6 @@
 
 package com.evolveum.midpoint.provisioning.impl.resources.advisory;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-
 import org.jetbrains.annotations.NotNull;
 
 import com.evolveum.midpoint.prism.PrismObject;
@@ -28,8 +23,6 @@ import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.AbstractActivityWorkStateType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ItemProcessingOutcomeType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeLocalConnectorType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.QualifiedItemProcessingOutcomeType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
 
@@ -38,11 +31,9 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
 
     private static final Trace LOGGER = TraceManager.getTrace(ConnectorAdvisoryRefreshActivityRun.class);
 
-    private static final String OP_RESOLVE_RESOURCE_CONNECTORS =
-            ConnectorAdvisoryRefreshActivityRun.class.getName() + ".resolveResourceConnectors";
+    private static final String OP_REFRESH_RESOURCE_ADVISORIES = ConnectorAdvisoryRefreshActivityRun.class.getName() + ".refreshResourceAdvisories";
 
-    ConnectorAdvisoryRefreshActivityRun(
-            @NotNull ActivityRunInstantiationContext<ConnectorAdvisoryRefreshWorkDefinition, ConnectorAdvisoryRefreshActivityHandler> context) {
+    ConnectorAdvisoryRefreshActivityRun(@NotNull ActivityRunInstantiationContext<ConnectorAdvisoryRefreshWorkDefinition, ConnectorAdvisoryRefreshActivityHandler> context) {
         super(context);
         setInstanceReady();
     }
@@ -79,43 +70,21 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
             activityState.updateProgressNoCommit();
             activityState.flushPendingTaskModifications(result);
 
-            int aliveNodes = 0;
-            int ignoredNodes = 0;
-            int inventoryEntries = 0;
-            Map<String, Integer> connectorNodeCounts = new HashMap<>();
-
-            for (PrismObject<NodeType> nodeObject : nodes) {
+            ConnectorAdvisoryRefreshActivityHandler.AvailabilitySnapshot availabilitySnapshot = getActivityHandler().createAvailabilitySnapshot(connectors, nodes);
+            for (int i = 0; i < nodes.size(); i++) {
                 if (!canRun()) {
                     return standardRunResult();
-                }
-                NodeType node = nodeObject.asObjectable();
-                if (!getActivityHandler().isUpAndAlive(node)) {
-                    ignoredNodes++;
-                } else {
-                    aliveNodes++;
-                    inventoryEntries += node.getLocalConnector().size();
-                    Set<String> connectorsOnNode = new HashSet<>();
-                    for (NodeLocalConnectorType entry : node.getLocalConnector()) {
-                        if (entry.getConnectorRef() != null && entry.getConnectorRef().getOid() != null) {
-                            connectorsOnNode.add(entry.getConnectorRef().getOid());
-                        }
-                    }
-                    connectorsOnNode.forEach(
-                            connectorOid -> connectorNodeCounts.merge(connectorOid, 1, Integer::sum));
                 }
                 incrementOutcomeProgress(ItemProcessingOutcomeType.SUCCESS);
             }
 
-            Map<String, ConnectorType> connectorsByOid = new HashMap<>();
-            ConnectorAdvisoryEvaluator evaluator =
-                    new ConnectorAdvisoryEvaluator(connectorsByOid, connectorNodeCounts, aliveNodes);
+            int aliveNodes = availabilitySnapshot.aliveNodes();
+            ConnectorAdvisoryEvaluator evaluator = availabilitySnapshot.evaluator();
 
             int availableOnAllNodes = 0;
             int availableOnSomeNodes = 0;
             int unavailable = 0;
-            int remoteConnectors = 0;
             int availabilityUpdates = 0;
-            int localConnectorsWithoutAliveNodes = 0;
             if (aliveNodes == 0) {
                 LOGGER.warn("No UP and alive nodes found; local connector availability will not be updated");
             }
@@ -124,12 +93,7 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
                     return standardRunResult();
                 }
                 ConnectorType connector = connectorObject.asObjectable();
-                connectorsByOid.put(connector.getOid(), connector);
-                if (connector.getConnectorHostRef() != null) {
-                    remoteConnectors++;
-                } else if (aliveNodes == 0) {
-                    localConnectorsWithoutAliveNodes++;
-                } else {
+                if (connector.getConnectorHostRef() == null && aliveNodes > 0) {
                     ConnectorAdvisoryEvaluator.Availability availability =
                             evaluator.determineAvailability(connector);
                     boolean available = availability != ConnectorAdvisoryEvaluator.Availability.UNAVAILABLE;
@@ -146,13 +110,7 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
                 }
                 incrementOutcomeProgress(ItemProcessingOutcomeType.SUCCESS);
             }
-            ConnectorAdvisoryReconciler reconciler =
-                    new ConnectorAdvisoryReconciler(getActivityHandler(), evaluator);
-
-            int concreteResources = 0;
-            int abstractResources = 0;
-            int resourcesWithResolutionErrors = 0;
-            int resolvedConnectorReferences = 0;
+            int resourcesWithRefreshErrors = 0;
             int resourceAdvisoryUpdates = 0;
             for (PrismObject<ResourceType> resourceObject : resources) {
                 if (!canRun()) {
@@ -160,35 +118,23 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
                 }
                 ResourceType resource = resourceObject.asObjectable();
                 if (ResourceTypeUtil.isAbstract(resource)) {
-                    abstractResources++;
                     incrementOutcomeProgress(ItemProcessingOutcomeType.SKIP);
                     continue;
                 }
 
-                concreteResources++;
-                OperationResult resourceResult = result.createMinorSubresult(OP_RESOLVE_RESOURCE_CONNECTORS);
+                OperationResult resourceResult = result.createMinorSubresult(OP_REFRESH_RESOURCE_ADVISORIES);
                 resourceResult.addParam("resourceOid", resource.getOid());
                 try {
-                    var references = getActivityHandler().resolveConnectorReferences(resource, resourceResult);
-                    resolvedConnectorReferences += references.size();
-                    references.forEach(reference ->
-                            LOGGER.debug("Resolved connector reference on resource {}: holder={}, path={}, connectorOid={}",
-                                    resource.getOid(), reference.holderRef(), reference.path(), reference.connectorOid()));
-                    ConnectorAdvisoryReconciler.ReconciliationResult reconciliationResult = reconciler.reconcile(
-                            resource.getOid(), resource.getVersion(), references, resourceResult);
-                    if (reconciliationResult.isUpdated()) {
+                    ConnectorAdvisoryRefreshActivityHandler.ResourceRefreshResult refreshResult = getActivityHandler().refreshResource(
+                            resourceObject, availabilitySnapshot, runningTask, resourceResult);
+                    if (refreshResult.advisoriesUpdated()) {
                         resourceAdvisoryUpdates++;
                     }
-                    if (reconciliationResult.isReadyForCaseReconciliation()) {
-                        getActivityHandler().reconcileCases(
-                                resource.getOid(), connectorsByOid, runningTask, resourceResult);
-                    }
-                    resourceResult.addReturn("resolvedConnectorReferenceCount", references.size());
                     resourceResult.recordSuccess();
                     incrementOutcomeProgress(ItemProcessingOutcomeType.SUCCESS);
                 } catch (CommonException | RuntimeException e) {
-                    resourcesWithResolutionErrors++;
-                    String message = "Couldn't resolve connector references for resource " + resource.getOid();
+                    resourcesWithRefreshErrors++;
+                    String message = "Couldn't refresh connector advisories for resource " + resource.getOid();
                     LOGGER.warn("{}: {}", message, e.getMessage());
                     resourceResult.recordPartialError(message, e);
                     incrementOutcomeProgress(ItemProcessingOutcomeType.FAILURE);
@@ -203,32 +149,24 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
             getActivityHandler().closeCasesForDeletedResources(runningTask, result);
 
             String summary = ("Connector advisory refresh: connectorObjects=%d, nodes=%d, aliveNodes=%d, "
-                    + "ignoredNodes=%d, inventoryEntries=%d, availableOnAllNodes=%d, "
-                    + "availableOnSomeNodes=%d, unavailable=%d, remoteConnectors=%d, "
-                    + "localConnectorsWithoutAliveNodes=%d, availabilityUpdates=%d, resources=%d, "
-                    + "concreteResources=%d, abstractResources=%d, resourcesWithResolutionErrors=%d, "
-                    + "resolvedConnectorReferences=%d, resourceAdvisoryUpdates=%d")
+                    + "availableOnAllNodes=%d, availableOnSomeNodes=%d, unavailable=%d, "
+                    + "availabilityUpdates=%d, resources=%d, resourcesWithRefreshErrors=%d, "
+                    + "resourceAdvisoryUpdates=%d")
                     .formatted(
-                            connectors.size(), nodes.size(), aliveNodes, ignoredNodes, inventoryEntries,
-                            availableOnAllNodes, availableOnSomeNodes, unavailable, remoteConnectors,
-                            localConnectorsWithoutAliveNodes, availabilityUpdates, resources.size(),
-                            concreteResources, abstractResources, resourcesWithResolutionErrors,
-                            resolvedConnectorReferences, resourceAdvisoryUpdates);
+                            connectors.size(), nodes.size(), aliveNodes,
+                            availableOnAllNodes, availableOnSomeNodes, unavailable,
+                            availabilityUpdates, resources.size(), resourcesWithRefreshErrors,
+                            resourceAdvisoryUpdates);
             LOGGER.info(summary);
-            result.addReturn("diagnosticSummary", summary);
             result.addReturn("connectorCount", connectors.size());
             result.addReturn("nodeCount", nodes.size());
             result.addReturn("aliveNodeCount", aliveNodes);
             result.addReturn("availableOnAllNodesCount", availableOnAllNodes);
             result.addReturn("availableOnSomeNodesCount", availableOnSomeNodes);
             result.addReturn("unavailableCount", unavailable);
-            result.addReturn("localConnectorsWithoutAliveNodesCount", localConnectorsWithoutAliveNodes);
             result.addReturn("availabilityUpdateCount", availabilityUpdates);
             result.addReturn("resourceCount", resources.size());
-            result.addReturn("concreteResourceCount", concreteResources);
-            result.addReturn("abstractResourceCount", abstractResources);
-            result.addReturn("resourcesWithResolutionErrorsCount", resourcesWithResolutionErrors);
-            result.addReturn("resolvedConnectorReferenceCount", resolvedConnectorReferences);
+            result.addReturn("resourcesWithRefreshErrorsCount", resourcesWithRefreshErrors);
             result.addReturn("resourceAdvisoryUpdateCount", resourceAdvisoryUpdates);
 
             return standardRunResult();

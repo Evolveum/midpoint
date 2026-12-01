@@ -184,6 +184,18 @@
                             </xsd:appinfo>
                         </xsd:annotation>
                     </xsd:element>
+                    <xsd:element name="connectorDowngrade" type="tns:ResourceConnectorDowngradeType"
+                            minOccurs="0" maxOccurs="unbounded">
+                        <xsd:annotation>
+                            <xsd:documentation>
+                                Information needed to offer a downgrade to a connector version that was replaced
+                                by a successful connector upgrade.
+                            </xsd:documentation>
+                            <xsd:appinfo>
+                                <a:operational>true</a:operational>
+                            </xsd:appinfo>
+                        </xsd:annotation>
+                    </xsd:element>
                     <xsd:element name="schema" type="tns:XmlSchemaType" minOccurs="0">
                         <xsd:annotation>
                             <xsd:documentation>
@@ -277,7 +289,7 @@
             </xsd:element>
             <xsd:element name="path" type="t:ItemPathType"/>
             <xsd:element name="kind" type="tns:ConnectorAdvisoryKindType"/>
-            <xsd:element name="severity" type="tns:ConnectorAdvisorySeverityType"/>
+            <xsd:element name="severity" type="tns:ConnectorAdvisorySeverityType" minOccurs="0"/>
             <xsd:element name="current" type="tns:ConnectorAdvisoryConnectorType"/>
             <xsd:element name="proposed" type="tns:ConnectorAdvisoryProposalType" minOccurs="0"/>
             <xsd:element name="timestamp" type="xsd:dateTime"/>
@@ -290,6 +302,33 @@
                 </xsd:annotation>
             </xsd:element>
             <xsd:element name="ignored" type="xsd:boolean" minOccurs="0" default="false"/>
+        </xsd:sequence>
+        <xsd:attribute name="id" type="xsd:long"/>
+    </xsd:complexType>
+
+    <xsd:complexType name="ResourceConnectorDowngradeType">
+        <xsd:annotation>
+            <xsd:appinfo>
+                <a:container/>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="path" type="t:ItemPathType"/>
+            <xsd:element name="currentConnectorRef" type="c:ObjectReferenceType">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:ConnectorType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="previousConnectorRef" type="c:ObjectReferenceType">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <a:objectReferenceTargetType>tns:ConnectorType</a:objectReferenceTargetType>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="upgradeTimestamp" type="xsd:dateTime"/>
         </xsd:sequence>
         <xsd:attribute name="id" type="xsd:long"/>
     </xsd:complexType>
@@ -337,6 +376,7 @@
     <xsd:simpleType name="ConnectorAdvisoryKindType">
         <xsd:restriction base="xsd:string">
             <xsd:enumeration value="upgradeAvailable"/>
+            <xsd:enumeration value="downgradeAvailable"/>
             <xsd:enumeration value="connectorUnavailable"/>
             <xsd:enumeration value="connectorPartiallyAvailable"/>
             <xsd:enumeration value="catalogVersionAvailable"/>

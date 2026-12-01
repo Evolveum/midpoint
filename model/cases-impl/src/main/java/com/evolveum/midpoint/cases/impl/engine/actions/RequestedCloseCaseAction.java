@@ -30,11 +30,11 @@ class RequestedCloseCaseAction extends RequestedAction<CloseCaseRequest> {
     public @Nullable Action executeInternal(OperationResult result) {
         CaseState state = CaseState.of(operation.getCurrentCase());
         if (state.isClosed()) {
-            LOGGER.debug("Case {} is already closed; skipping the close request", operation.getCurrentCase());
+            LOGGER.debug("Case {} is already closed, skipping the close request", operation.getCurrentCase());
             return null;
         }
         if (state.isClosing()) {
-            LOGGER.debug("Case {} is already closing; proceeding with finalization", operation.getCurrentCase());
+            LOGGER.debug("Case {} is already closing, proceeding with finalization", operation.getCurrentCase());
             return null;
         }
         return new CloseCaseAction(operation, request.getOutcome());

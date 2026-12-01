@@ -239,6 +239,11 @@ public class DirectoryScanningInfoManager implements ConnectorInfoManager {
         }
 
         @Override
+        public void onDirectoryDelete(File directory) {
+            onFileDelete(directory);
+        }
+
+        @Override
         public void onFileCreate(File file) {
             if (!registerConnector(file).isEmpty()) {
                 ucfFactory.notifyConnectorInventoryChanged();

@@ -79,8 +79,8 @@ public class ModelExecuteOptions extends AbstractOptions implements Serializable
     /**
      * Repository version that the focus object must still have when its modification is committed.
      *
-     * <p>This is an internal option for callers that have validated an operation against a particular object version.
-     * It is deliberately not part of the XML representation of model execution options.</p>
+     * This is an internal option for callers that have validated an operation against a particular object version.
+     * It is deliberately not part of the XML representation of model execution options.
      */
     private String expectedFocusVersion;
 

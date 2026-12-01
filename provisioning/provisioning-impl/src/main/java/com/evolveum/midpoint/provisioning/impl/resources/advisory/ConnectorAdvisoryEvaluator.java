@@ -6,20 +6,32 @@
 
 package com.evolveum.midpoint.provisioning.impl.resources.advisory;
 
-import java.lang.module.ModuleDescriptor;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import javax.xml.datatype.XMLGregorianCalendar;
+
+import com.evolveum.midpoint.prism.util.CloneUtil;
+import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.provisioning.impl.resources.ResourceManager;
+import com.evolveum.midpoint.util.logging.Trace;
+import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorAdvisoryKindType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorAdvisorySeverityType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceConnectorDowngradeType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
+
+import org.apache.maven.artifact.versioning.ComparableVersion;
+import org.jetbrains.annotations.Nullable;
 
 /** Evaluates connector availability and calculates expected resource connector advisories. */
 final class ConnectorAdvisoryEvaluator {
+
+    private static final Trace LOGGER = TraceManager.getTrace(ConnectorAdvisoryEvaluator.class);
 
     enum Availability {
         AVAILABLE, PARTIALLY_AVAILABLE, UNAVAILABLE, UNKNOWN
@@ -29,7 +41,8 @@ final class ConnectorAdvisoryEvaluator {
             ResourceManager.ResolvedConnectorReference reference,
             ConnectorAdvisoryKindType kind,
             String currentVersion,
-            ConnectorType proposedConnector) {
+            ConnectorType proposedConnector,
+            XMLGregorianCalendar timestamp) {
 
         String proposedConnectorOid() {
             return proposedConnector != null ? proposedConnector.getOid() : null;
@@ -42,7 +55,10 @@ final class ConnectorAdvisoryEvaluator {
 
     record Evaluation(
             List<ResourceManager.ResolvedConnectorReference> evaluatedReferences,
-            List<CalculatedAdvisory> calculatedAdvisories) {
+            List<CalculatedAdvisory> calculatedAdvisories,
+            List<ResourceConnectorDowngradeType> staleDowngrades,
+            List<ResourceConnectorDowngradeType> unavailableDowngrades,
+            List<ItemPath> ambiguousDowngradePaths) {
     }
 
     private final Map<String, ConnectorType> connectorsByOid;
@@ -55,14 +71,14 @@ final class ConnectorAdvisoryEvaluator {
         this.aliveNodes = aliveNodes;
     }
 
-    Evaluation evaluate(List<ResourceManager.ResolvedConnectorReference> references) {
+    Evaluation evaluate(ResourceType resource, List<ResourceManager.ResolvedConnectorReference> references) {
         List<ResourceManager.ResolvedConnectorReference> evaluatedReferences = new ArrayList<>();
         List<CalculatedAdvisory> calculatedAdvisories = new ArrayList<>();
+        List<ResourceConnectorDowngradeType> staleDowngrades = new ArrayList<>();
+        List<ResourceConnectorDowngradeType> unavailableDowngrades = new ArrayList<>();
+        List<ItemPath> ambiguousDowngradePaths = findAmbiguousDowngradePaths(resource.getConnectorDowngrade());
 
         for (ResourceManager.ResolvedConnectorReference reference : references) {
-            if (reference.connectorOid() == null) {
-                continue;
-            }
             ConnectorType connector = connectorsByOid.get(reference.connectorOid());
             Availability availability = determineAvailability(connector);
             if (availability == Availability.UNKNOWN) {
@@ -79,7 +95,8 @@ final class ConnectorAdvisoryEvaluator {
                                 ? ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE
                                 : ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE,
                         connector != null ? connector.getConnectorVersion() : null,
-                        proposedConnector));
+                        proposedConnector,
+                        null));
             } else if (availability == Availability.AVAILABLE && connector != null) {
                 ConnectorType proposedConnector = findNewestAvailableUpgrade(connector);
                 if (proposedConnector != null) {
@@ -87,11 +104,112 @@ final class ConnectorAdvisoryEvaluator {
                             reference,
                             ConnectorAdvisoryKindType.UPGRADEAVAILABLE,
                             connector.getConnectorVersion(),
-                            proposedConnector));
+                            proposedConnector,
+                            null));
                 }
             }
         }
-        return new Evaluation(evaluatedReferences, calculatedAdvisories);
+
+        evaluateDowngrades(
+                resource,
+                references,
+                calculatedAdvisories,
+                staleDowngrades,
+                unavailableDowngrades,
+                ambiguousDowngradePaths);
+
+        return new Evaluation(
+                evaluatedReferences,
+                calculatedAdvisories,
+                staleDowngrades,
+                unavailableDowngrades,
+                ambiguousDowngradePaths);
+    }
+
+    private void evaluateDowngrades(ResourceType resource, List<ResourceManager.ResolvedConnectorReference> references, List<CalculatedAdvisory> calculatedAdvisories,
+            List<ResourceConnectorDowngradeType> staleDowngrades, List<ResourceConnectorDowngradeType> unavailableDowngrades, List<ItemPath> ambiguousDowngradePaths) {
+        for (ItemPath path : ambiguousDowngradePaths) {
+            LOGGER.warn("Resource {} has multiple connector downgrade metadata entries for path {}; "
+                    + "no downgrade advisory will be generated for this path", resource.getOid(), path);
+        }
+
+        for (ResourceConnectorDowngradeType downgrade : resource.getConnectorDowngrade()) {
+            if (downgrade.getPath() != null && ambiguousDowngradePaths.stream().anyMatch(
+                    path -> path.equivalent(downgrade.getPath().getItemPath()))) {
+                continue;
+            }
+            ResourceManager.ResolvedConnectorReference reference = findDirectReference(downgrade, references);
+            String expectedCurrentOid = getOid(downgrade.getCurrentConnectorRef());
+            String previousOid = getOid(downgrade.getPreviousConnectorRef());
+            if (reference == null || expectedCurrentOid == null || previousOid == null
+                    || downgrade.getUpgradeTimestamp() == null || !Objects.equals(reference.connectorOid(), expectedCurrentOid)) {
+                staleDowngrades.add(downgrade);
+                continue;
+            }
+
+            ConnectorType current = connectorsByOid.get(reference.connectorOid());
+            ConnectorType previous = connectorsByOid.get(previousOid);
+            if (current == null || previous == null) {
+                unavailableDowngrades.add(downgrade);
+                continue;
+            }
+            if (!isCompatibleLocalReplacement(current, previous)) {
+                staleDowngrades.add(downgrade);
+                continue;
+            }
+            if (determineAvailability(previous) != Availability.AVAILABLE) {
+                unavailableDowngrades.add(downgrade);
+                continue;
+            }
+
+            calculatedAdvisories.add(new CalculatedAdvisory(
+                    reference,
+                    ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE,
+                    current.getConnectorVersion(),
+                    previous,
+                    CloneUtil.clone(downgrade.getUpgradeTimestamp())));
+        }
+    }
+
+    private List<ItemPath> findAmbiguousDowngradePaths(List<ResourceConnectorDowngradeType> downgrades) {
+        List<ItemPath> ambiguousPaths = new ArrayList<>();
+        for (int first = 0; first < downgrades.size(); first++) {
+            ResourceConnectorDowngradeType firstEntry = downgrades.get(first);
+            if (firstEntry.getPath() == null) {
+                continue;
+            }
+            ItemPath firstPath = firstEntry.getPath().getItemPath();
+            for (int second = first + 1; second < downgrades.size(); second++) {
+                ResourceConnectorDowngradeType secondEntry = downgrades.get(second);
+                if (secondEntry.getPath() != null
+                        && firstPath.equivalent(secondEntry.getPath().getItemPath())
+                        && ambiguousPaths.stream().noneMatch(firstPath::equivalent)) {
+                    ambiguousPaths.add(firstPath);
+                    break;
+                }
+            }
+        }
+        return ambiguousPaths;
+    }
+
+    private ResourceManager.ResolvedConnectorReference findDirectReference(ResourceConnectorDowngradeType downgrade, List<ResourceManager.ResolvedConnectorReference> references) {
+        if (downgrade.getPath() == null) {
+            return null;
+        }
+        return references.stream()
+                .filter(reference -> reference.holderRef() == null)
+                .filter(reference -> downgrade.getPath().getItemPath().equivalent(reference.path()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean isCompatibleLocalReplacement(ConnectorType current, ConnectorType proposed) {
+        return current.getConnectorHostRef() == null
+                && proposed.getConnectorHostRef() == null
+                && current.getConnectorVersion() != null
+                && proposed.getConnectorVersion() != null
+                && Objects.equals(current.getFramework(), proposed.getFramework())
+                && Objects.equals(current.getConnectorType(), proposed.getConnectorType());
     }
 
     Availability determineAvailability(ConnectorType connector) {
@@ -120,7 +238,10 @@ final class ConnectorAdvisoryEvaluator {
         }
     }
 
-    ConnectorAdvisorySeverityType getSeverity(CalculatedAdvisory calculated) {
+    @Nullable ConnectorAdvisorySeverityType getSeverity(CalculatedAdvisory calculated) {
+        if (calculated.kind() == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE) {
+            return null;
+        }
         return calculated.kind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE
                 ? ConnectorAdvisorySeverityType.LOW
                 : ConnectorAdvisorySeverityType.HIGH;
@@ -151,8 +272,7 @@ final class ConnectorAdvisoryEvaluator {
     }
 
     private int compareUpgradeCandidates(ConnectorType first, ConnectorType second) {
-        int versionComparison = compareConnectorVersions(
-                first.getConnectorVersion(), second.getConnectorVersion());
+        int versionComparison = compareConnectorVersions(first.getConnectorVersion(), second.getConnectorVersion());
         if (versionComparison != 0) {
             return versionComparison;
         }
@@ -160,41 +280,10 @@ final class ConnectorAdvisoryEvaluator {
     }
 
     private int compareConnectorVersions(String first, String second) {
-        try {
-            return ModuleDescriptor.Version.parse(first).compareTo(ModuleDescriptor.Version.parse(second));
-        } catch (IllegalArgumentException e) {
-            // Connector versions can be arbitrary strings; retain numeric ordering for non-standard formats as well.
-            return compareNaturally(first, second);
-        }
+        return new ComparableVersion(first).compareTo(new ComparableVersion(second));
     }
 
-    private int compareNaturally(String first, String second) {
-        int firstPosition = 0;
-        int secondPosition = 0;
-        while (firstPosition < first.length() && secondPosition < second.length()) {
-            boolean numeric = Character.isDigit(first.charAt(firstPosition))
-                    && Character.isDigit(second.charAt(secondPosition));
-            int firstEnd = findTokenEnd(first, firstPosition, numeric);
-            int secondEnd = findTokenEnd(second, secondPosition, numeric);
-            int comparison = numeric
-                    ? new BigInteger(first.substring(firstPosition, firstEnd))
-                            .compareTo(new BigInteger(second.substring(secondPosition, secondEnd)))
-                    : first.substring(firstPosition, firstEnd)
-                            .compareToIgnoreCase(second.substring(secondPosition, secondEnd));
-            if (comparison != 0) {
-                return comparison;
-            }
-            firstPosition = firstEnd;
-            secondPosition = secondEnd;
-        }
-        return Integer.compare(first.length() - firstPosition, second.length() - secondPosition);
-    }
-
-    private int findTokenEnd(String value, int position, boolean numeric) {
-        int end = position + 1;
-        while (end < value.length() && Character.isDigit(value.charAt(end)) == numeric) {
-            end++;
-        }
-        return end;
+    private static String getOid(ObjectReferenceType reference) {
+        return reference != null ? reference.getOid() : null;
     }
 }

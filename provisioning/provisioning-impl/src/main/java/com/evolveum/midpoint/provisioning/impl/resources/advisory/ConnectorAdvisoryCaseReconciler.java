@@ -36,6 +36,7 @@ import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.OidUtil;
 import com.evolveum.midpoint.schema.util.cases.CaseState;
 import com.evolveum.midpoint.schema.util.cases.CaseTypeUtil;
+import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil;
 import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil.AdvisoryIdentity;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.exception.CommonException;
@@ -46,7 +47,6 @@ import com.evolveum.midpoint.util.exception.SystemException;
 import com.evolveum.midpoint.util.logging.Trace;
 import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorAdvisoryKindType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceConnectorAdvisoryType;
@@ -81,12 +81,8 @@ final class ConnectorAdvisoryCaseReconciler {
         this.caseEngine = caseEngine;
     }
 
-    void reconcile(
-            @NotNull String resourceOid,
-            @NotNull Map<String, ConnectorType> connectorsByOid,
-            @NotNull Task task,
-            @NotNull OperationResult result)
-            throws CommonException {
+    void reconcile(@NotNull String resourceOid, @NotNull Map<String, ConnectorType> connectorsByOid, @NotNull Task task,
+            @NotNull OperationResult result) throws CommonException {
         PrismObject<ResourceType> resourceObject = getResourceIfExists(resourceOid, result);
         if (resourceObject == null) {
             closeCasesForDeletedResource(resourceOid, task, result);
@@ -110,34 +106,32 @@ final class ConnectorAdvisoryCaseReconciler {
         closeObsoleteCases(resourceOid, task, result);
     }
 
-    void closeCasesForDeletedResources(@NotNull Task task, @NotNull OperationResult result)
-            throws CommonException {
+    void closeCasesForDeletedResources(@NotNull Task task, @NotNull OperationResult result) throws CommonException {
         for (PrismObject<CaseType> caseObject : searchAllCases(result)) {
             CaseType aCase = caseObject.asObjectable();
             String resourceOid = getOid(aCase.getObjectRef());
-            if (isManagedCase(aCase)
-                    && !CaseTypeUtil.isClosed(aCase)
-                    && resourceOid != null
-                    && getResourceIfExists(resourceOid, result) == null) {
+            if (isManagedCase(aCase) && !CaseTypeUtil.isClosed(aCase)
+                    && resourceOid != null && getResourceIfExists(resourceOid, result) == null) {
                 closeCase(caseObject, OUTCOME_RESOLVED, task, result);
             }
         }
     }
 
-    private void reconcileAdvisory(
-            String resourceOid,
-            AdvisoryIdentity identity,
-            Map<String, ConnectorType> connectorsByOid,
-            Task task,
-            OperationResult result)
-            throws CommonException {
+    /**
+     * Ensures that the current advisory is associated with the case representing its current material state.
+     * It completes pending user-decision closing, reuses or recovers a matching case when possible, and otherwise
+     * supersedes obsolete active cases and creates a replacement. The case OID is reserved on the advisory before
+     * creation so an interrupted operation can resume safely. Version conflicts cause a reload and retry, while
+     * post-reservation verification stops processing if the advisory changed concurrently.
+     */
+    private void reconcileAdvisory(String resourceOid, AdvisoryIdentity identity, Map<String, ConnectorType> connectorsByOid,
+            Task task, OperationResult result) throws CommonException {
         for (int attempt = 1; attempt <= MAX_CONCURRENT_UPDATE_ATTEMPTS; attempt++) {
             PrismObject<ResourceType> resourceObject = getResourceIfExists(resourceOid, result);
             if (resourceObject == null) {
                 return;
             }
-            ResourceConnectorAdvisoryType advisory =
-                    findAdvisory(resourceObject.asObjectable(), resourceOid, identity);
+            ResourceConnectorAdvisoryType advisory = findAdvisory(resourceObject.asObjectable(), resourceOid, identity);
             if (advisory == null) {
                 return;
             }
@@ -156,8 +150,7 @@ final class ConnectorAdvisoryCaseReconciler {
                 return;
             }
             if (!hasCaseTarget(advisory)) {
-                LOGGER.warn("Connector advisory on resource {} has no current or proposed connector reference; "
-                        + "no case will be created", resourceOid);
+                LOGGER.warn("Connector advisory on resource {} has no current or proposed connector reference. No case will be created", resourceOid);
                 closeActiveCases(identityCases, OUTCOME_SUPERSEDED, task, result);
                 return;
             }
@@ -192,8 +185,7 @@ final class ConnectorAdvisoryCaseReconciler {
                     result.muteLastSubresultError();
                     return;
                 }
-                ResourceConnectorAdvisoryType reservedAdvisory = getReservedAdvisory(
-                        resourceOid, identity, reusableCase.getOid(), advisory, result);
+                ResourceConnectorAdvisoryType reservedAdvisory = getReservedAdvisory(resourceOid, identity, reusableCase.getOid(), advisory, result);
                 if (reservedAdvisory == null) {
                     return;
                 }
@@ -202,9 +194,7 @@ final class ConnectorAdvisoryCaseReconciler {
                 return;
             }
 
-            String caseOid = referencedCaseOid != null && referencedCase == null
-                    ? referencedCaseOid
-                    : OidUtil.generateOid();
+            String caseOid = referencedCaseOid != null && referencedCase == null ? referencedCaseOid : OidUtil.generateOid();
             try {
                 reserveCaseOid(resourceObject, advisory, caseOid, result);
             } catch (PreconditionViolationException e) {
@@ -216,8 +206,7 @@ final class ConnectorAdvisoryCaseReconciler {
                 return;
             }
 
-            ResourceConnectorAdvisoryType reservedAdvisory = getReservedAdvisory(
-                    resourceOid, identity, caseOid, advisory, result);
+            ResourceConnectorAdvisoryType reservedAdvisory = getReservedAdvisory(resourceOid, identity, caseOid, advisory, result);
             if (reservedAdvisory == null) {
                 return;
             }
@@ -229,35 +218,21 @@ final class ConnectorAdvisoryCaseReconciler {
                 + MAX_CONCURRENT_UPDATE_ATTEMPTS + " attempts for resource " + resourceOid);
     }
 
-    private @Nullable ResourceConnectorAdvisoryType getReservedAdvisory(
-            String resourceOid,
-            AdvisoryIdentity identity,
-            String caseOid,
-            ResourceConnectorAdvisoryType reservedSnapshot,
-            OperationResult result)
-            throws SchemaException {
+    private @Nullable ResourceConnectorAdvisoryType getReservedAdvisory(String resourceOid, AdvisoryIdentity identity, String caseOid,
+            ResourceConnectorAdvisoryType reservedSnapshot, OperationResult result) throws SchemaException {
         PrismObject<ResourceType> currentResource = getResourceIfExists(resourceOid, result);
         if (currentResource == null) {
             return null;
         }
-        ResourceConnectorAdvisoryType current =
-                findAdvisory(currentResource.asObjectable(), resourceOid, identity);
-        return current != null
-                && !current.isIgnored()
+        ResourceConnectorAdvisoryType current = findAdvisory(currentResource.asObjectable(), resourceOid, identity);
+        return current != null && !current.isIgnored()
                 && Objects.equals(caseOid, getOid(current.getCaseRef()))
                 && ConnectorAdvisoryCaseSupport.hasSameMaterialDetails(current, reservedSnapshot)
-                ? current
-                : null;
+                ? current : null;
     }
 
-    private void createOrRecoverCase(
-            String caseOid,
-            String resourceOid,
-            ResourceConnectorAdvisoryType advisory,
-            Map<String, ConnectorType> connectorsByOid,
-            Task task,
-            OperationResult result)
-            throws SchemaException, ObjectAlreadyExistsException {
+    private void createOrRecoverCase(String caseOid, String resourceOid, ResourceConnectorAdvisoryType advisory,
+            Map<String, ConnectorType> connectorsByOid, Task task, OperationResult result) throws SchemaException, ObjectAlreadyExistsException {
         PrismObject<CaseType> existing = getCaseIfExists(caseOid, result);
         if (existing != null) {
             verifyReservedCase(existing.asObjectable(), resourceOid, advisory);
@@ -291,13 +266,11 @@ final class ConnectorAdvisoryCaseReconciler {
     }
 
     private void verifyReservedCase(CaseType aCase, String resourceOid, ResourceConnectorAdvisoryType advisory) {
-        AdvisoryIdentity expected =
-                ConnectorAdvisoryCaseSupport.identity(resourceOid, advisory);
+        AdvisoryIdentity expected = ConnectorAdvisoryCaseSupport.identity(resourceOid, advisory);
         if (expected == null
                 || !matchesIdentity(aCase, expected)
                 || !ConnectorAdvisoryCaseSupport.hasSameMaterialDetails(getSnapshotRequired(aCase), advisory)) {
-            throw new SystemException("Reserved connector advisory case OID " + aCase.getOid()
-                    + " is occupied by a different case");
+            throw new SystemException("Reserved connector advisory case OID " + aCase.getOid() + " is occupied by a different case");
         }
     }
 
@@ -307,8 +280,7 @@ final class ConnectorAdvisoryCaseReconciler {
         }
     }
 
-    private void closeObsoleteCases(String resourceOid, Task task, OperationResult result)
-            throws CommonException {
+    private void closeObsoleteCases(String resourceOid, Task task, OperationResult result) throws CommonException {
         PrismObject<ResourceType> resourceObject = getResourceIfExists(resourceOid, result);
         if (resourceObject == null) {
             closeCasesForDeletedResource(resourceOid, task, result);
@@ -327,8 +299,7 @@ final class ConnectorAdvisoryCaseReconciler {
             if (snapshot == null || caseIdentity == null) {
                 continue;
             }
-            ResourceConnectorAdvisoryType current =
-                    findAdvisory(resource, resourceOid, caseIdentity);
+            ResourceConnectorAdvisoryType current = findAdvisory(resource, resourceOid, caseIdentity);
             if (current == null || current.isIgnored()) {
                 closeCase(caseObject, OUTCOME_RESOLVED, task, result);
             } else if (!ConnectorAdvisoryCaseSupport.hasSameMaterialDetails(snapshot, current)) {
@@ -342,8 +313,7 @@ final class ConnectorAdvisoryCaseReconciler {
         }
     }
 
-    private void closeCasesForDeletedResource(String resourceOid, Task task, OperationResult result)
-            throws CommonException {
+    private void closeCasesForDeletedResource(String resourceOid, Task task, OperationResult result) throws CommonException {
         closeActiveCases(
                 searchCases(resourceOid, result).stream()
                         .filter(caseObject -> isManagedCase(caseObject.asObjectable()))
@@ -353,9 +323,7 @@ final class ConnectorAdvisoryCaseReconciler {
                 result);
     }
 
-    private void closeDuplicateActiveCases(
-            List<PrismObject<CaseType>> cases, String retainedCaseOid, Task task, OperationResult result)
-            throws CommonException {
+    private void closeDuplicateActiveCases(List<PrismObject<CaseType>> cases, String retainedCaseOid, Task task, OperationResult result) throws CommonException {
         for (PrismObject<CaseType> caseObject : cases) {
             if (!Objects.equals(retainedCaseOid, caseObject.getOid())
                     && !CaseTypeUtil.isClosed(caseObject.asObjectable())) {
@@ -364,9 +332,7 @@ final class ConnectorAdvisoryCaseReconciler {
         }
     }
 
-    private void closeActiveCases(
-            List<PrismObject<CaseType>> cases, String outcome, Task task, OperationResult result)
-            throws CommonException {
+    private void closeActiveCases(List<PrismObject<CaseType>> cases, String outcome, Task task, OperationResult result) throws CommonException {
         for (PrismObject<CaseType> caseObject : cases) {
             if (!CaseTypeUtil.isClosed(caseObject.asObjectable())) {
                 closeCase(caseObject, outcome, task, result);
@@ -374,15 +340,11 @@ final class ConnectorAdvisoryCaseReconciler {
         }
     }
 
-    private boolean recoverClosingUserDecisionCases(
-            List<PrismObject<CaseType>> cases, Task task, OperationResult result)
-            throws CommonException {
+    private boolean recoverClosingUserDecisionCases(List<PrismObject<CaseType>> cases, Task task, OperationResult result) throws CommonException {
         boolean recoveredAny = false;
         for (PrismObject<CaseType> caseObject : cases) {
             CaseType aCase = caseObject.asObjectable();
-            if (isManagedCase(aCase)
-                    && CaseState.of(aCase).isClosing()
-                    && hasUserDecisionOutcome(aCase)) {
+            if (isManagedCase(aCase) && CaseState.of(aCase).isClosing() && hasUserDecisionOutcome(aCase)) {
                 recoveredAny = true;
                 caseEngine.closeCase(caseObject.getOid(), aCase.getOutcome(), task, result);
             }
@@ -390,13 +352,9 @@ final class ConnectorAdvisoryCaseReconciler {
         return recoveredAny;
     }
 
-    private void closeCase(
-            PrismObject<CaseType> caseObject, String automaticOutcome, Task task, OperationResult result)
-            throws CommonException {
+    private void closeCase(PrismObject<CaseType> caseObject, String automaticOutcome, Task task, OperationResult result) throws CommonException {
         CaseType aCase = caseObject.asObjectable();
-        String outcome = CaseState.of(aCase).isClosing() && hasUserDecisionOutcome(aCase)
-                ? aCase.getOutcome()
-                : automaticOutcome;
+        String outcome = CaseState.of(aCase).isClosing() && hasUserDecisionOutcome(aCase) ? aCase.getOutcome() : automaticOutcome;
         caseEngine.closeCase(caseObject.getOid(), outcome, task, result);
     }
 
@@ -404,12 +362,8 @@ final class ConnectorAdvisoryCaseReconciler {
         return aCase.getOutcome() != null && !isAutomaticallyClosed(aCase);
     }
 
-    private void reserveCaseOid(
-            PrismObject<ResourceType> resourceObject,
-            ResourceConnectorAdvisoryType advisory,
-            String caseOid,
-            OperationResult result)
-            throws SchemaException, ObjectNotFoundException, ObjectAlreadyExistsException, PreconditionViolationException {
+    private void reserveCaseOid(PrismObject<ResourceType> resourceObject, ResourceConnectorAdvisoryType advisory, String caseOid,
+            OperationResult result) throws SchemaException, ObjectNotFoundException, ObjectAlreadyExistsException, PreconditionViolationException {
         if (Objects.equals(caseOid, getOid(advisory.getCaseRef()))) {
             return;
         }
@@ -430,10 +384,7 @@ final class ConnectorAdvisoryCaseReconciler {
                 result);
     }
 
-    private boolean isReusableCase(
-            @Nullable PrismObject<CaseType> caseObject,
-            AdvisoryIdentity identity,
-            ResourceConnectorAdvisoryType advisory) {
+    private boolean isReusableCase(@Nullable PrismObject<CaseType> caseObject, AdvisoryIdentity identity, ResourceConnectorAdvisoryType advisory) {
         if (caseObject == null || !matchesIdentity(caseObject.asObjectable(), identity)) {
             return false;
         }
@@ -443,14 +394,10 @@ final class ConnectorAdvisoryCaseReconciler {
     }
 
     private boolean isAutomaticallyClosed(CaseType aCase) {
-        return OUTCOME_RESOLVED.equals(aCase.getOutcome())
-                || OUTCOME_SUPERSEDED.equals(aCase.getOutcome());
+        return OUTCOME_RESOLVED.equals(aCase.getOutcome()) || OUTCOME_SUPERSEDED.equals(aCase.getOutcome());
     }
 
-    private @Nullable ResourceConnectorAdvisoryType findAdvisory(
-            ResourceType resource,
-            String resourceOid,
-            AdvisoryIdentity expectedIdentity) {
+    private @Nullable ResourceConnectorAdvisoryType findAdvisory(ResourceType resource, String resourceOid, AdvisoryIdentity expectedIdentity) {
         return resource.getConnectorAdvisory().stream()
                 .filter(this::isManagedAdvisory)
                 .filter(advisory -> {
@@ -463,9 +410,7 @@ final class ConnectorAdvisoryCaseReconciler {
     }
 
     private boolean isManagedAdvisory(ResourceConnectorAdvisoryType advisory) {
-        return advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE
-                || advisory.getKind() == ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE
-                || advisory.getKind() == ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE;
+        return ConnectorAdvisoryCaseUtil.supportsLocalReplacement(advisory.getKind());
     }
 
     private boolean hasCaseTarget(ResourceConnectorAdvisoryType advisory) {
@@ -478,8 +423,7 @@ final class ConnectorAdvisoryCaseReconciler {
         return snapshot != null && isManagedAdvisory(snapshot);
     }
 
-    private boolean matchesIdentity(
-            CaseType aCase, AdvisoryIdentity expectedIdentity) {
+    private boolean matchesIdentity(CaseType aCase, AdvisoryIdentity expectedIdentity) {
         AdvisoryIdentity caseIdentity = getIdentity(aCase);
         return caseIdentity != null && caseIdentity.matches(expectedIdentity);
     }
@@ -506,8 +450,7 @@ final class ConnectorAdvisoryCaseReconciler {
         return snapshot;
     }
 
-    private List<PrismObject<CaseType>> searchCases(String resourceOid, OperationResult result)
-            throws SchemaException {
+    private List<PrismObject<CaseType>> searchCases(String resourceOid, OperationResult result) throws SchemaException {
         ObjectQuery query = prismContext.queryFor(CaseType.class)
                 .item(CaseType.F_OBJECT_REF).ref(resourceOid)
                 .and().item(CaseType.F_ARCHETYPE_REF)
@@ -524,33 +467,28 @@ final class ConnectorAdvisoryCaseReconciler {
         return repositoryService.searchObjects(CaseType.class, query, null, result);
     }
 
-    private @Nullable PrismObject<ResourceType> getResourceIfExists(String resourceOid, OperationResult result)
-            throws SchemaException {
+    private @Nullable PrismObject<ResourceType> getResourceIfExists(String resourceOid, OperationResult result) throws SchemaException {
         try {
-            return repositoryService.getObject(
-                    ResourceType.class, resourceOid, createAllowNotFoundCollection(), result);
+            return repositoryService.getObject(ResourceType.class, resourceOid, createAllowNotFoundCollection(), result);
         } catch (ObjectNotFoundException e) {
             result.muteLastSubresultError();
             return null;
         }
     }
 
-    private @Nullable PrismObject<CaseType> getCaseIfExists(@Nullable String caseOid, OperationResult result)
-            throws SchemaException {
+    private @Nullable PrismObject<CaseType> getCaseIfExists(@Nullable String caseOid, OperationResult result) throws SchemaException {
         if (caseOid == null) {
             return null;
         }
         try {
-            return repositoryService.getObject(
-                    CaseType.class, caseOid, createAllowNotFoundCollection(), result);
+            return repositoryService.getObject(CaseType.class, caseOid, createAllowNotFoundCollection(), result);
         } catch (ObjectNotFoundException e) {
             result.muteLastSubresultError();
             return null;
         }
     }
 
-    private @Nullable PrismObject<CaseType> findCase(
-            List<PrismObject<CaseType>> cases, @Nullable String caseOid) {
+    private @Nullable PrismObject<CaseType> findCase(List<PrismObject<CaseType>> cases, @Nullable String caseOid) {
         if (caseOid == null) {
             return null;
         }

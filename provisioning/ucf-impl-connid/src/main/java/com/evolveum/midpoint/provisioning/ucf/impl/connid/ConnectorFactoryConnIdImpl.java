@@ -14,6 +14,7 @@ import static com.evolveum.midpoint.schema.processor.ConnectorSchema.CONNECTOR_C
 import static com.evolveum.midpoint.schema.processor.ConnectorSchema.CONNECTOR_CONFIGURATION_TYPE_LOCAL_NAME;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -281,7 +282,7 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                 // used only when discovering new connectors. Normal connector operation is using connector objects
                 // stored in repository.
                 connectorInfoManagerFactory.clearRemoteCache();
-                Set<ConnectorType> connectors = listRemoteConnectors(host);
+                Set<ConnectorType> connectors = listRemoteConnectors(host, parentResult);
                 result.recordSuccess();
                 return connectors;
             }
@@ -331,9 +332,10 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
     private record LocalConnectorDiscovery(Set<ConnectorType> connectors, boolean complete) {
     }
 
-    private Set<ConnectorType> listRemoteConnectors(ConnectorHostType host) {
+    private Set<ConnectorType> listRemoteConnectors(ConnectorHostType host, OperationResult parentResult) {
         ConnectorInfoManager remoteConnectorInfoManager = getRemoteConnectorInfoManager(host);
         Set<ConnectorType> connectorTypes = new HashSet<>();
+        boolean complete = true;
         List<ConnectorInfo> connectorInfos = remoteConnectorInfoManager.getConnectorInfos();
         for (ConnectorInfo connectorInfo : connectorInfos) {
             try {
@@ -341,10 +343,13 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                 connectorTypes.add(connectorType);
             } catch (SchemaException e) {
                 LOGGER.error("Schema error while initializing ICF connector {}: {}", getConnectorDesc(connectorInfo), e.getMessage(), e);
+                complete = false;
             } catch (EncryptionException e) {
                 LOGGER.error("Encryption error while initializing ICF connector {}: {}", getConnectorDesc(connectorInfo), e.getMessage(), e);
+                complete = false;
             }
         }
+        parentResult.addReturn(ConnectorFactory.RETURN_DISCOVERY_COMPLETE, complete);
         return connectorTypes;
     }
 
@@ -743,6 +748,9 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
              if (dirEntry.isDirectory()) {
                  File manifestFile = new File(dirEntry, "META-INF/MANIFEST.MF");
                  if (manifestFile.exists() && manifestFile.isFile()) {
+                     if (!isConnIdBundleManifest(manifestFile)) {
+                         continue;
+                     }
                      try {
                          URL url = dirEntry.toURI().toURL();
                          if (isThisBundleCompatible(url)) {
@@ -760,6 +768,17 @@ public class ConnectorFactoryConnIdImpl implements ConnectorFactory {
                  addBundleIfEligible(bundleUris, dirEntry);
              }
          }
+    }
+
+    private boolean isConnIdBundleManifest(File manifestFile) {
+        Properties properties = new Properties();
+        try (InputStream stream = new FileInputStream(manifestFile)) {
+            properties.load(stream);
+        } catch (IOException e) {
+            LOGGER.debug("Unable to read connector bundle manifest {}: {}", manifestFile, e.getMessage());
+            return false;
+        }
+        return properties.get("ConnectorBundle-Name") != null;
     }
 
     private void addBundleIfEligible(Set<URI> bundle, File dirEntry) {

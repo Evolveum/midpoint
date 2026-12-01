@@ -18,6 +18,7 @@ import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.behavior.AttributeAppender;
 import org.apache.wicket.model.IModel;
+import org.jetbrains.annotations.Nullable;
 
 import com.evolveum.midpoint.gui.api.component.BasePanel;
 import com.evolveum.midpoint.gui.api.component.ObjectBrowserPanel;
@@ -262,12 +263,17 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
     private IModel<String> getApproveButtonTitleModel() {
         return () -> {
             CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+            ResourceConnectorAdvisoryType advisory = getConnectorAdvisorySnapshot(parentCase);
             if (CaseTypeUtil.isManualProvisioningCase(parentCase)) {
                 return createStringResource("pageWorkItem.button.manual.doneSuccessfully").getString();
-            } else if (isAcknowledgeAction()) {
+            } else if (CaseTypeUtil.isConnectorAdvisoryCase(parentCase) && isAcknowledgeAction(advisory)) {
                 return createStringResource("pageWorkItem.button.acknowledge").getString();
             } else if (CaseTypeUtil.isConnectorAdvisoryCase(parentCase)) {
-                return createStringResource("CaseWorkItemActionsPanel.button.upgrade").getString();
+                return createStringResource(
+                        advisory != null && advisory.getKind() == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE
+                                ? "CaseWorkItemActionsPanel.button.downgrade"
+                                : "CaseWorkItemActionsPanel.button.upgrade")
+                        .getString();
             } else {
                 return createStringResource("pageWorkItem.button.approve").getString();
             }
@@ -308,54 +314,60 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
     }
 
     private boolean isRejectButtonVisible() {
-        return isApproveRejectButtonVisible()
-                && (!isConnectorAdvisoryCase()
-                        || (hasValidConnectorAdvisorySnapshot() && hasActionableConnectorUpgrade()));
+        if (!isApproveRejectButtonVisible()) {
+            return false;
+        }
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        if (!CaseTypeUtil.isConnectorAdvisoryCase(parentCase)) {
+            return true;
+        }
+        ResourceConnectorAdvisoryType advisory = getConnectorAdvisorySnapshot(parentCase);
+        return advisory != null && ConnectorAdvisoryCaseUtil.hasActionableReplacement(advisory);
     }
 
     private boolean isApproveButtonVisible() {
-        return isApproveRejectButtonVisible()
-                && (!isConnectorAdvisoryCase() || hasValidConnectorAdvisorySnapshot());
+        if (!isApproveRejectButtonVisible()) {
+            return false;
+        }
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        return !CaseTypeUtil.isConnectorAdvisoryCase(parentCase)
+                || getConnectorAdvisorySnapshot(parentCase) != null;
     }
 
     private boolean isApproveEnabled() {
-        return isCompletionEnabled()
-                && (!isConnectorAdvisoryCase()
-                        || (hasValidConnectorAdvisorySnapshot()
-                                && (!hasActionableConnectorUpgrade()
-                                        || hasSupportedDirectConnectorReference())));
+        if (!isCompletionEnabled()) {
+            return false;
+        }
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        if (!CaseTypeUtil.isConnectorAdvisoryCase(parentCase)) {
+            return true;
+        }
+        ResourceConnectorAdvisoryType advisory = getConnectorAdvisorySnapshot(parentCase);
+        return isAcknowledgeAction(advisory)
+                || advisory != null
+                        && ConnectorAdvisoryCaseUtil.hasActionableReplacement(advisory)
+                        && ConnectorAdvisoryCaseUtil.hasSupportedDirectConnectorReference(advisory);
     }
 
     private boolean isAcknowledgeAction() {
-        return isConnectorAdvisoryCase()
-                && hasValidConnectorAdvisorySnapshot()
-                && !hasActionableConnectorUpgrade();
+        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
+        return CaseTypeUtil.isConnectorAdvisoryCase(parentCase)
+                && isAcknowledgeAction(getConnectorAdvisorySnapshot(parentCase));
     }
 
-    private boolean isConnectorAdvisoryCase() {
-        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
-        return CaseTypeUtil.isConnectorAdvisoryCase(parentCase);
+    private boolean isAcknowledgeAction(@Nullable ResourceConnectorAdvisoryType advisory) {
+        if (advisory == null
+                || advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE
+                || advisory.getKind() == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE) {
+            return false;
+        }
+        return !ConnectorAdvisoryCaseUtil.hasActionableReplacement(advisory);
     }
 
-    private boolean hasValidConnectorAdvisorySnapshot() {
-        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
-        return parentCase != null
-                && parentCase.getConnectorAdvisoryContext() != null
-                && parentCase.getConnectorAdvisoryContext().getAdvisory() != null;
-    }
-
-    private boolean hasActionableConnectorUpgrade() {
-        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
-        return hasValidConnectorAdvisorySnapshot()
-                && ConnectorAdvisoryCaseUtil.hasActionableUpgrade(
-                        parentCase.getConnectorAdvisoryContext().getAdvisory());
-    }
-
-    private boolean hasSupportedDirectConnectorReference() {
-        CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
-        return hasValidConnectorAdvisorySnapshot()
-                && ConnectorAdvisoryCaseUtil.hasSupportedDirectConnectorReference(
-                        parentCase.getConnectorAdvisoryContext().getAdvisory());
+    private @Nullable ResourceConnectorAdvisoryType getConnectorAdvisorySnapshot(@Nullable CaseType parentCase) {
+        return parentCase != null && parentCase.getConnectorAdvisoryContext() != null
+                ? parentCase.getConnectorAdvisoryContext().getAdvisory()
+                : null;
     }
 
     private boolean isForwardButtonVisible() {

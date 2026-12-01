@@ -93,7 +93,7 @@ public class ConnectorFactoryBuiltinImpl implements ConnectorFactory {
     @Override
     public Set<ConnectorType> listConnectors(ConnectorHostType host, OperationResult parentResult) {
         if (host != null) {
-            return null;
+            return Set.of();
         }
         discoverConnectorsIfNeeded();
         return connectorMap.values().stream().map(connectorStruct -> connectorStruct.connectorObject).collect(Collectors.toSet());

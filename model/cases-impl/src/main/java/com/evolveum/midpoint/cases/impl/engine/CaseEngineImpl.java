@@ -120,12 +120,8 @@ public class CaseEngineImpl implements CaseCreationListener, CaseEngine {
     private static final int MAX_ATTEMPTS = 10;
 
     @Override
-    public void closeCase(
-            @NotNull String caseOid,
-            @NotNull String outcome,
-            @NotNull Task task,
-            @NotNull OperationResult result)
-            throws CommonException {
+    public void closeCase(@NotNull String caseOid, @NotNull String outcome, @NotNull Task task,
+            @NotNull OperationResult result) throws CommonException {
         executeRequest(new CloseCaseRequest(caseOid, outcome), task, result);
     }
 

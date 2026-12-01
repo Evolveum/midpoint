@@ -39,16 +39,12 @@ final class ConnectorAdvisoryCaseSupport {
     private ConnectorAdvisoryCaseSupport() {
     }
 
-    static @Nullable AdvisoryIdentity identity(
-            @NotNull String resourceOid, @NotNull ResourceConnectorAdvisoryType advisory) {
+    static @Nullable AdvisoryIdentity identity(@NotNull String resourceOid, @NotNull ResourceConnectorAdvisoryType advisory) {
         return ConnectorAdvisoryCaseUtil.identity(resourceOid, advisory);
     }
 
-    static AdvisoryIdentity identity(
-            @NotNull String resourceOid,
-            @NotNull ResourceManager.ResolvedConnectorReference reference,
-            @NotNull ConnectorAdvisoryKindType kind,
-            @Nullable String proposedVersion) {
+    static AdvisoryIdentity identity(@NotNull String resourceOid, @NotNull ResourceManager.ResolvedConnectorReference reference,
+            @NotNull ConnectorAdvisoryKindType kind, @Nullable String proposedVersion) {
         return new AdvisoryIdentity(
                 resourceOid,
                 getOid(reference.holderRef()),
@@ -63,26 +59,18 @@ final class ConnectorAdvisoryCaseSupport {
         return snapshot;
     }
 
-    static boolean hasSameMaterialDetails(
-            @NotNull ResourceConnectorAdvisoryType first, @NotNull ResourceConnectorAdvisoryType second) {
+    static boolean hasSameMaterialDetails(@NotNull ResourceConnectorAdvisoryType first, @NotNull ResourceConnectorAdvisoryType second) {
         return ConnectorAdvisoryCaseUtil.hasSameMaterialDetails(first, second);
     }
 
-    static CaseType createCase(
-            @NotNull String caseOid,
-            @NotNull ResourceType resource,
-            @NotNull ResourceConnectorAdvisoryType advisory,
-            @NotNull Map<String, ConnectorType> connectorsByOid,
-            @Nullable ObjectReferenceType requestorRef,
-            @NotNull XMLGregorianCalendar creationTimestamp) {
+    static CaseType createCase(@NotNull String caseOid, @NotNull ResourceType resource, @NotNull ResourceConnectorAdvisoryType advisory,
+            @NotNull Map<String, ConnectorType> connectorsByOid, @Nullable ObjectReferenceType requestorRef, @NotNull XMLGregorianCalendar creationTimestamp) {
         String resourceOid = Objects.requireNonNull(resource.getOid(), "No resource OID");
         String resourceName = getName(resource.getName() != null ? resource.getName().getOrig() : null, resourceOid);
         String caseText = createCaseText(resourceName, advisory, connectorsByOid);
 
-        ObjectReferenceType archetypeRef = ObjectTypeUtil.createObjectRef(
-                SystemObjectsType.ARCHETYPE_CONNECTOR_ADVISORY_CASE.value(), ObjectTypes.ARCHETYPE);
-        ObjectReferenceType targetRef = Objects.requireNonNull(
-                createTargetRef(advisory), "Connector advisory has no current or proposed connector reference");
+        ObjectReferenceType archetypeRef = ObjectTypeUtil.createObjectRef(SystemObjectsType.ARCHETYPE_CONNECTOR_ADVISORY_CASE.value(), ObjectTypes.ARCHETYPE);
+        ObjectReferenceType targetRef = Objects.requireNonNull(createTargetRef(advisory), "Connector advisory has no current or proposed connector reference");
 
         CaseType aCase = new CaseType()
                 .name(caseText)
@@ -101,14 +89,10 @@ final class ConnectorAdvisoryCaseSupport {
         return aCase;
     }
 
-    private static String createCaseText(
-            String resourceName,
-            ResourceConnectorAdvisoryType advisory,
-            Map<String, ConnectorType> connectorsByOid) {
+    private static String createCaseText(String resourceName, ResourceConnectorAdvisoryType advisory, Map<String, ConnectorType> connectorsByOid) {
         String affectedReference = getAffectedReference(advisory);
         String current = advisory.getCurrent() != null
-                ? formatConnector(
-                        advisory.getCurrent().getConnectorRef(), advisory.getCurrent().getVersion(), connectorsByOid)
+                ? formatConnector(advisory.getCurrent().getConnectorRef(), advisory.getCurrent().getVersion(), connectorsByOid)
                 : "unknown connector";
         if (advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE) {
             String proposed = advisory.getProposed() != null
@@ -118,22 +102,33 @@ final class ConnectorAdvisoryCaseSupport {
                             connectorsByOid)
                     : "unknown connector";
             return "Upgrade " + resourceName + ": " + current + " → " + proposed + " (" + affectedReference + ")";
+        } else if (advisory.getKind() == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE) {
+            String proposed = advisory.getProposed() != null
+                    ? formatConnector(
+                            advisory.getProposed().getConnectorRef(),
+                            advisory.getProposed().getVersion(),
+                            connectorsByOid)
+                    : "unknown connector";
+            String upgradedOn = advisory.getTimestamp() != null
+                    ? String.format(
+                            Locale.ROOT,
+                            "%04d-%02d-%02d",
+                            advisory.getTimestamp().getYear(),
+                            advisory.getTimestamp().getMonth(),
+                            advisory.getTimestamp().getDay())
+                    : "unknown date";
+            return "Downgrade " + resourceName + ": " + current + " → " + proposed + " (upgraded on " + upgradedOn + ", " + affectedReference + ")";
         } else if (advisory.getKind() == ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE) {
             return "Connector unavailable on " + resourceName + ": " + current + " (" + affectedReference + ")";
         } else if (advisory.getKind() == ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE) {
-            return "Connector partially available on " + resourceName + ": " + current
-                    + " (" + affectedReference + ")";
+            return "Connector partially available on " + resourceName + ": " + current + " (" + affectedReference + ")";
         } else {
             String kind = advisory.getKind() != null ? advisory.getKind().value() : "connector";
-            return "Connector advisory " + kind + " for " + resourceName + ": " + current
-                    + " (" + affectedReference + ")";
+            return "Connector advisory " + kind + " for " + resourceName + ": " + current + " (" + affectedReference + ")";
         }
     }
 
-    private static String formatConnector(
-            @Nullable ObjectReferenceType connectorRef,
-            @Nullable String version,
-            Map<String, ConnectorType> connectorsByOid) {
+    private static String formatConnector(@Nullable ObjectReferenceType connectorRef, @Nullable String version, Map<String, ConnectorType> connectorsByOid) {
         String oid = getOid(connectorRef);
         ConnectorType connector = oid != null ? connectorsByOid.get(oid) : null;
         String name = connector != null && connector.getName() != null
@@ -149,8 +144,7 @@ final class ConnectorAdvisoryCaseSupport {
         String normalizedName = displayName.strip().toLowerCase(Locale.ROOT);
         String normalizedVersion = version.strip().toLowerCase(Locale.ROOT);
 
-        boolean hasVersion = normalizedName.endsWith(" v" + normalizedVersion)
-                || normalizedName.endsWith(" " + normalizedVersion);
+        boolean hasVersion = normalizedName.endsWith(" v" + normalizedVersion) || normalizedName.endsWith(" " + normalizedVersion);
 
         return hasVersion ? displayName : displayName + " v" + version;
     }

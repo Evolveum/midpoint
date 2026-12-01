@@ -56,7 +56,7 @@ public final class ConnectorAdvisoryCaseUtil {
                 normalizedSecond.asPrismContainerValue(), ParameterizedEquivalenceStrategy.DATA);
     }
 
-    public static boolean hasActionableUpgrade(@NotNull ResourceConnectorAdvisoryType advisory) {
+    public static boolean hasActionableReplacement(@NotNull ResourceConnectorAdvisoryType advisory) {
         return supportsLocalReplacement(advisory.getKind())
                 && advisory.getCurrent() != null
                 && getOid(advisory.getCurrent().getConnectorRef()) != null
@@ -72,6 +72,7 @@ public final class ConnectorAdvisoryCaseUtil {
 
     public static boolean supportsLocalReplacement(@Nullable ConnectorAdvisoryKindType kind) {
         return kind == ConnectorAdvisoryKindType.UPGRADEAVAILABLE
+                || kind == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE
                 || kind == ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE
                 || kind == ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE;
     }

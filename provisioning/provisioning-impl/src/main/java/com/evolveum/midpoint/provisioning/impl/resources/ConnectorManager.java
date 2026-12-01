@@ -579,6 +579,7 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
         Set<ConnectorType> discoveredConnectors = new HashSet<>();
         Set<String> connectorOids = new HashSet<>();
         boolean completeSnapshot = true;
+        boolean remoteAvailabilityChanged = false;
 
         OperationResult result = parentResult.createSubresult(ConnectorManager.class.getName() + ".discoverConnectors");
         result.addParam("host", hostType);
@@ -623,7 +624,11 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
                         connectorOids.add(oid);
                         LOGGER.trace("Connector {} is in the repository, marking active", foundConnector);
                         // mark active
-                        updateConnectorStatus(oid, true, result);
+                        if (hostType == null) {
+                            updateConnectorStatus(oid, true, result);
+                        } else {
+                            remoteAvailabilityChanged |= updateConnectorStatusIfNeeded(oid, true, result);
+                        }
                     } else {
                         if (notInRepoConsumer != null) {
                             notInRepoConsumer.accept(foundConnector);
@@ -635,6 +640,9 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
                         }
                         String connectorOid = added ? foundConnector.getOid() : findRepoOid(foundConnector, hostType, result);
                         connectorOids.add(stateNonNull(connectorOid, "No repository OID for discovered connector %s", foundConnector));
+                        if (hostType != null) {
+                            remoteAvailabilityChanged |= added || updateConnectorStatusIfNeeded(connectorOid, true, result);
+                        }
                     }
                 }
             }
@@ -642,8 +650,11 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
                 updateLocalConnectorInventory(connectorOids, result);
             } else if (hostType == null) {
                 LOGGER.warn("Local connector discovery produced an incomplete result; keeping the previous node inventory");
+            } else if (completeSnapshot) {
+                remoteAvailabilityChanged |= updateMissingRemoteConnectorAvailability(
+                        hostType.getOid(), connectorOids, result);
             }
-            if (completeSnapshot) {
+            if (hostType == null ? completeSnapshot : remoteAvailabilityChanged) {
                 scheduleConnectorAdvisoryRefresh();
             }
         } catch (Throwable t) {
@@ -715,17 +726,58 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
         }
     }
 
-    private void updateConnectorStatus(String oid, boolean status, OperationResult parentResult) {
+    private boolean updateConnectorStatus(String oid, boolean status, OperationResult parentResult) {
 
         OperationResult result = parentResult.createSubresult("updateConnectorStatus");
         try {
             LOGGER.debug("Updating connector {} availability to {}", oid, status);
             repositoryService.modifyObject(ConnectorType.class, oid, activeStatusDelta(status), result);
+            return true;
         } catch (ObjectNotFoundException | SchemaException | ObjectAlreadyExistsException e) {
             // Is this skippable error?
             result.muteError();
+            return false;
         } finally {
             result.close();
+        }
+    }
+
+    private boolean updateConnectorStatusIfNeeded(String oid, boolean status, OperationResult parentResult) {
+        OperationResult result = parentResult.createSubresult("updateConnectorStatusIfNeeded");
+        try {
+            ConnectorType connector = repositoryService
+                    .getObject(ConnectorType.class, oid, readOnly(), result)
+                    .asObjectable();
+            if (Objects.equals(connector.isAvailable(), status)) {
+                return false;
+            }
+            LOGGER.debug("Updating remote connector {} availability to {}", oid, status);
+            repositoryService.modifyObject(ConnectorType.class, oid, activeStatusDelta(status), result);
+            return true;
+        } catch (ObjectNotFoundException | SchemaException | ObjectAlreadyExistsException e) {
+            throw new SystemException("Couldn't update availability of remote connector " + oid, e);
+        } finally {
+            result.close();
+        }
+    }
+
+    private boolean updateMissingRemoteConnectorAvailability(
+            String connectorHostOid, Set<String> discoveredConnectorOids, OperationResult result) {
+        ObjectQuery query = prismContext.queryFor(ConnectorType.class)
+                .item(ConnectorType.F_CONNECTOR_HOST_REF).ref(connectorHostOid, ConnectorHostType.COMPLEX_TYPE)
+                .build();
+        try {
+            boolean changed = false;
+            for (PrismObject<ConnectorType> connector :
+                    repositoryService.searchObjects(ConnectorType.class, query, readOnly(), result)) {
+                if (!discoveredConnectorOids.contains(connector.getOid())) {
+                    changed |= updateConnectorStatusIfNeeded(connector.getOid(), false, result);
+                }
+            }
+            return changed;
+        } catch (SchemaException e) {
+            throw new SystemException(
+                    "Couldn't reconcile connector availability for remote connector host " + connectorHostOid, e);
         }
     }
 
@@ -761,10 +813,8 @@ public class ConnectorManager implements CacheInvalidationListener, CacheDiagnos
         String oid;
         try {
             prismContext.adopt(foundConnector);
-            if (hostType == null) {
-                // Its local connector, set availability to true
-                foundConnector.setAvailable(true);
-            }
+            // A connector returned by a successful local or remote discovery is available.
+            foundConnector.setAvailable(true);
 
             oid = repositoryService.addObject(foundConnector.asPrismObject(), null, result);
         } catch (ObjectAlreadyExistsException e) {
