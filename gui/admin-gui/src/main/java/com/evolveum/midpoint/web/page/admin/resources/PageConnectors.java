@@ -42,7 +42,6 @@ import com.evolveum.midpoint.gui.impl.component.search.Search;
 import com.evolveum.midpoint.gui.impl.component.search.SearchBuilder;
 import com.evolveum.midpoint.gui.impl.page.admin.connector.development.PageConnectorDevelopment;
 import com.evolveum.midpoint.gui.impl.page.admin.connector.development.component.wizard.scimrest.basic.ApplicationIdentificationConnectorStepPanel;
-import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.delta.ObjectDelta;
 import com.evolveum.midpoint.schema.GetOperationOptions;
 import com.evolveum.midpoint.schema.SelectorOptions;
@@ -55,7 +54,6 @@ import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.logging.LoggingUtils;
 import com.evolveum.midpoint.util.logging.Trace;
 import com.evolveum.midpoint.util.logging.TraceManager;
-import com.evolveum.midpoint.web.component.AjaxIconButton;
 import com.evolveum.midpoint.web.component.data.column.ColumnMenuAction;
 import com.evolveum.midpoint.web.component.dialog.ConfirmationPanel;
 import com.evolveum.midpoint.web.component.dialog.DeleteConfirmationPanel;
@@ -63,16 +61,12 @@ import com.evolveum.midpoint.web.component.form.MidpointForm;
 import com.evolveum.midpoint.web.component.menu.cog.InlineMenuItem;
 import com.evolveum.midpoint.web.component.menu.cog.InlineMenuItemAction;
 import com.evolveum.midpoint.web.component.util.SelectableBean;
-import com.evolveum.midpoint.web.component.util.VisibleBehaviour;
 import com.evolveum.midpoint.web.page.admin.PageAdmin;
 import com.evolveum.midpoint.web.session.UserProfileStorage;
 import com.evolveum.midpoint.web.util.OnePageParameterEncoder;
-import com.evolveum.midpoint.web.util.TaskOperationUtils;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeLocalConnectorType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.SystemObjectsType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.TaskType;
 
 /**
  * TEMPORARY, UNFINISHED, just a placeholder
@@ -93,15 +87,12 @@ public class PageConnectors extends PageAdmin {
     private static final String OPERATION_DELETE_CONNECTORS = DOT_CLASS + "deleteConnectors";
     private static final String OPERATION_DEVELOP_CONNECTOR = DOT_CLASS + "developConnector";
     private static final String OPERATION_LOAD_NODES = DOT_CLASS + "loadNodes";
-    private static final String OPERATION_LOAD_ADVISORY_REFRESH_TASK = DOT_CLASS + "loadAdvisoryRefreshTask";
 
     private static final String ID_MAIN_FORM = "mainForm";
     private static final String ID_TABLE = "table";
-    private static final String ID_CHECK_NOW = "checkNow";
 
     private IModel<Search> searchModel;
     private IModel<NodeLoadResult> nodesModel;
-    private IModel<TaskType> advisoryRefreshTaskModel;
 
     private record NodeLoadResult(List<NodeType> nodes, boolean successful) implements Serializable {
     }
@@ -146,18 +137,6 @@ public class PageConnectors extends PageAdmin {
                 return new NodeLoadResult(nodes, !result.isError());
             }
         };
-        advisoryRefreshTaskModel = new LoadableModel<>() {
-            @Serial private static final long serialVersionUID = 1L;
-
-            @Override
-            protected TaskType load() {
-                Task operationTask = createSimpleTask(OPERATION_LOAD_ADVISORY_REFRESH_TASK);
-                PrismObject<TaskType> taskObject = WebModelServiceUtils.loadObject(
-                        TaskType.class, SystemObjectsType.TASK_CONNECTOR_ADVISORY_REFRESH.value(),
-                        PageConnectors.this, operationTask, operationTask.getResult());
-                return taskObject != null ? taskObject.asObjectable() : null;
-            }
-        };
     }
 
     @Override
@@ -170,28 +149,6 @@ public class PageConnectors extends PageAdmin {
 
         Form mainForm = new MidpointForm(ID_MAIN_FORM);
         add(mainForm);
-
-        AjaxIconButton checkNow = new AjaxIconButton(
-                ID_CHECK_NOW, Model.of(GuiStyleConstants.CLASS_REFRESH), Model.of("Check now")) {
-            @Serial private static final long serialVersionUID = 1L;
-
-            @Override
-            public void onClick(AjaxRequestTarget target) {
-                OperationResult result = TaskOperationUtils.runNowPerformed(
-                        List.of(SystemObjectsType.TASK_CONNECTOR_ADVISORY_REFRESH.value()), PageConnectors.this);
-                showResult(result);
-                advisoryRefreshTaskModel.detach();
-                target.add(this);
-                target.add(getFeedbackPanel());
-            }
-        };
-        checkNow.showTitleAsLabel(true);
-        checkNow.setOutputMarkupPlaceholderTag(true);
-        checkNow.add(new VisibleBehaviour(() -> {
-            TaskType task = advisoryRefreshTaskModel.getObject();
-            return task != null && WebComponentUtil.canRunNowTask(task, PageConnectors.this);
-        }));
-        mainForm.add(checkNow);
 
         MainObjectListPanel<ConnectorType> table = new MainObjectListPanel<>(ID_TABLE, ConnectorType.class) {
             @Override
@@ -309,7 +266,6 @@ public class PageConnectors extends PageAdmin {
     @Override
     protected void onDetach() {
         nodesModel.detach();
-        advisoryRefreshTaskModel.detach();
         super.onDetach();
     }
 

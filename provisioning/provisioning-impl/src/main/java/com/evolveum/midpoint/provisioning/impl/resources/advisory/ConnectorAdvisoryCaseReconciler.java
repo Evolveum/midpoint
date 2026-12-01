@@ -53,7 +53,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceConnectorAdv
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.SystemObjectsType;
 
-/** Reconciles connector advisories on one resource with their cases. Not invoked until the next implementation step. */
+/** Reconciles connector advisories on one resource with their cases. */
 @Component
 final class ConnectorAdvisoryCaseReconciler {
 
@@ -98,8 +98,7 @@ final class ConnectorAdvisoryCaseReconciler {
             if (!isManagedAdvisory(advisory)) {
                 continue;
             }
-            AdvisoryIdentity identity =
-                    ConnectorAdvisoryCaseSupport.identity(resourceOid, advisory);
+            AdvisoryIdentity identity = ConnectorAdvisoryCaseSupport.identity(resourceOid, advisory);
             if (identity != null && identities.stream().noneMatch(identity::matches)) {
                 identities.add(identity);
             }

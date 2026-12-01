@@ -266,6 +266,8 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
                 return createStringResource("pageWorkItem.button.manual.doneSuccessfully").getString();
             } else if (isAcknowledgeAction()) {
                 return createStringResource("pageWorkItem.button.acknowledge").getString();
+            } else if (CaseTypeUtil.isConnectorAdvisoryCase(parentCase)) {
+                return createStringResource("CaseWorkItemActionsPanel.button.upgrade").getString();
             } else {
                 return createStringResource("pageWorkItem.button.approve").getString();
             }
@@ -275,9 +277,13 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
     private IModel<String> getRejectButtonTitleModel() {
         return () -> {
             CaseType parentCase = CaseTypeUtil.getCase(getCaseWorkItemModelObject());
-            return CaseTypeUtil.isManualProvisioningCase(parentCase)
-                    ? createStringResource("pageWorkItem.button.manual.operationFailed").getString()
-                    : createStringResource("pageWorkItem.button.reject").getString();
+            if (CaseTypeUtil.isManualProvisioningCase(parentCase)) {
+                return createStringResource("pageWorkItem.button.manual.operationFailed").getString();
+            } else if (CaseTypeUtil.isConnectorAdvisoryCase(parentCase)) {
+                return createStringResource("CaseWorkItemActionsPanel.button.ignore").getString();
+            } else {
+                return createStringResource("pageWorkItem.button.reject").getString();
+            }
         };
     }
 
