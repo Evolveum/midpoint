@@ -8,6 +8,7 @@
 
 package com.evolveum.midpoint.repo.sqale.func;
 
+import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.repo.sqale.SqaleRepoBaseTest;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.MAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignment;
@@ -15,6 +16,10 @@ import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignmentMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.common.MContainerType;
 import com.evolveum.midpoint.repo.sqale.qmodel.object.MObjectType;
 import com.evolveum.midpoint.repo.sqale.qmodel.policy.*;
+import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReference;
+import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReferenceMapping;
+import com.evolveum.midpoint.repo.sqale.qmodel.task.MTask;
+import com.evolveum.midpoint.schema.policy.IndexedRef;
 import com.evolveum.midpoint.schema.result.OperationResult;
 
 import com.evolveum.midpoint.util.exception.SchemaException;
@@ -23,6 +28,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
+import javax.xml.namespace.QName;
 import java.util.List;
 import java.util.UUID;
 
@@ -43,6 +49,8 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     private String role3Oid;
     private String policy1Oid;
     private String mark1Oid;
+    private String task1Oid; // activity policies, also nested and tailored; policyRef to policy1 and role X
+    private String task2Oid;
 
     @BeforeClass
     public void initObjects() throws Exception {
@@ -128,8 +136,84 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                                         .modification(new ModificationPolicyConstraintType())))
                         .asPrismObject(),
                 null, result);
+//        task1Oid = repositoryService.addObject(
+//                new TaskType()
+//                        .name("task-1")
+//                        .activity(new ActivityDefinitionType()
+//                                .policies(new ActivityPoliciesType()
+//                                        .policy(new PolicyRuleType()
+//                                                .policyConstraints(new PolicyConstraintsType()
+//                                                        .alwaysTrue(new AlwaysTruePolicyConstraintType()))
+//                                                .policyActions(new PolicyActionsType()
+//                                                        .suspendTask(new SuspendTaskPolicyActionType())))
+//                                        .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))
+//                                .composition(new ActivityCompositionType()
+//                                        .activity(new ActivityDefinitionType()
+//                                                .policies(new ActivityPoliciesType()
+//                                                        .policy(new PolicyRuleType()
+//                                                                .policyConstraints(new PolicyConstraintsType()
+//                                                                        .modification(
+//                                                                                new ModificationPolicyConstraintType())))
+//                                                        // the same policy again, must be stored once
+//                                                        .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))))
+//                                .tailoring(new ActivitiesTailoringType()
+//                                        .change(new ActivityTailoringType()
+//                                                .policies(new ActivityPoliciesDefinitionTailoringType()
+//                                                       .policyRef(ROLE_X_OID, RoleType.COMPLEX_TYPE)))
+//                               ))
+//                      .asPrismObject(),
+//              null, result);
+
+        task1Oid = repositoryService.addObject(
+                new TaskType()
+                        .name("task-1")
+                        .activity(new ActivityDefinitionType()
+                                .policies(new ActivityPoliciesType()
+                                        .policy(new PolicyRuleType()
+                                                .id(100L)
+                                                .policyConstraints(new PolicyConstraintsType()
+                                                        .alwaysTrue(new AlwaysTruePolicyConstraintType()))
+                                                .policyActions(new PolicyActionsType()
+                                                        .suspendTask(new SuspendTaskPolicyActionType())))
+                                        .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))
+                                .composition(new ActivityCompositionType()
+                                        .activity(new ActivityDefinitionType()
+                                                .identifier("nested")
+                                                .policies(new ActivityPoliciesType()
+                                                        .policy(new PolicyRuleType()
+                                                                .id(101L)
+                                                                .policyConstraints(new PolicyConstraintsType()
+                                                                        .exclusion(new ExclusionPolicyConstraintType()
+                                                                                .targetRef(ROLE_X_OID, RoleType.COMPLEX_TYPE))))
+                                                        .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE)   // duplicate
+                                                        .policyRef(ROLE_X_OID, RoleType.COMPLEX_TYPE))))
+                                .tailoring(new ActivitiesTailoringType()
+                                        .change(new ActivityTailoringType()
+                                                .reference("resourceObjects")
+                                                .policies(new ActivityPoliciesDefinitionTailoringType()
+                                                        .policy(new PolicyRuleType()
+                                                                .id(102L)
+                                                                .policyConstraints(new PolicyConstraintsType()
+                                                                        .modification(new ModificationPolicyConstraintType())))))
+                                        .change(new ActivityTailoringType()
+                                                .reference("remainingShadows")
+                                                .executionMode(ExecutionModeType.PREVIEW))))   // change without policies
+                        .asPrismObject(),
+                null, result);
+
+        task2Oid = repositoryService.addObject(
+                new TaskType()
+                        .name("task-2")
+                        .activity(new ActivityDefinitionType()
+                                .identifier("no-policies"))
+                        .asPrismObject(),
+                null, result);
+
+        assertThatOperationResult(result).isSuccess();
+
 
     }
+
 
     @Test
     public void test100InducementRuleIsIndexedOnAssignmentRow() {
@@ -245,6 +329,43 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     private MAssignment inducementRow(String ownerOid, long cid) {
         QAssignment<?> a = QAssignmentMapping.getInducementMapping().defaultAlias();
         return selectOne(a, a.ownerOid.eq(UUID.fromString(ownerOid)), a.cid.eq(cid));
+    }
+
+    @Test
+    public void test300TaskPoliciesFromWholeActivityTreeAreStored() {
+        QPolicyRule<?> p = QPolicyRuleMapping.get().defaultAlias();
+        assertThat(select(p, p.ownerOid.eq(UUID.fromString(task1Oid))))
+                .extracting(r -> r.cid)
+                .containsExactlyInAnyOrder(100L, 101L, 102L);   // root, composition, tailoring; policyRef adds no row
+
+        MPolicyRule root = policyRuleRow(task1Oid, 100);
+        assertThat(root.ownerType).isEqualTo(MObjectType.TASK);
+        assertThat(root.policyRuleConstraints)
+                .containsExactly(cachedUriId(PolicyConstraintsType.F_ALWAYS_TRUE));
+        assertThat(root.policyRuleActions)
+                .containsExactly(cachedUriId(PolicyActionsType.F_SUSPEND_TASK));
+
+        MPolicyRule tailored = policyRuleRow(task1Oid, 102);
+        assertThat(tailored.policyRuleConstraints)
+                .containsExactly(cachedUriId(PolicyConstraintsType.F_MODIFICATION));
+        assertThat(tailored.policyRuleActions).isNotNull().isEmpty();
+    }
+
+    @Test
+    public void test310TaskPolicyRuleReferencesAreStored() {
+        assertThat(policyRuleRefs(task1Oid, 101))
+                .singleElement()
+                .matches(r -> r.policyReferenceType == MPolicyReferenceType.EXCLUSION_TARGET
+                        && r.targetOid.equals(UUID.fromString(ROLE_X_OID)));
+        assertThat(policyRuleRefs(task1Oid, 100)).isEmpty();
+    }
+
+    @Test
+    public void test320TaskPolicyRefsAreStoredOnce() {
+        QObjectReference<MTask> r = QObjectReferenceMapping.getForTaskPolicy().defaultAlias();
+        assertThat(select(r, r.ownerOid.eq(UUID.fromString(task1Oid))))
+                .extracting(ref -> ref.targetOid.toString())
+                .containsExactlyInAnyOrder(policy1Oid, ROLE_X_OID);   // policy1Oid is twice in the task, once here
     }
 
     @Test
@@ -447,6 +568,42 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
         assertThat(policyRuleRow(mark1Oid, 1)).isNull();
         assertThat(policyRuleRefs(mark1Oid, 1)).isEmpty();
         assertThat(policyRuleRow(mark1Oid, 2)).isNotNull();
+    }
+
+    @Test
+    public void test900DeletingObjectDeletesItsIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("policy-1 with an indexed inducement rule");
+        QAssignmentPolicyRuleReference r = QAssignmentPolicyRuleReferenceMapping.get().defaultAlias();
+        assertThat(count(r, r.ownerOid.eq(UUID.fromString(policy1Oid)))).isPositive();
+
+        when("the object is deleted");
+        repositoryService.deleteObject(PolicyType.class, policy1Oid, result);
+
+        then("its assignment rows and rule references are gone");
+        assertThatOperationResult(result).isSuccess();
+        QAssignment<?> a = QAssignmentMapping.getInducementMapping().defaultAlias();
+        assertThat(count(a, a.ownerOid.eq(UUID.fromString(policy1Oid)))).isZero();
+        assertThat(count(r, r.ownerOid.eq(UUID.fromString(policy1Oid)))).isZero();
+    }
+
+    @Test
+    public void test910DeletingMarkDeletesItsIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("mark-1 with indexed policy rules");
+        QPolicyRule<?> p = QPolicyRuleMapping.get().defaultAlias();
+        assertThat(count(p, p.ownerOid.eq(UUID.fromString(mark1Oid)))).isPositive();
+
+        when("the mark is deleted");
+        repositoryService.deleteObject(MarkType.class, mark1Oid, result);
+
+        then("its policy rule rows and their references are gone");
+        assertThatOperationResult(result).isSuccess();
+        QPolicyRuleReference pr = QPolicyRuleReferenceMapping.get().defaultAlias();
+        assertThat(count(p, p.ownerOid.eq(UUID.fromString(mark1Oid)))).isZero();
+        assertThat(count(pr, pr.ownerOid.eq(UUID.fromString(mark1Oid)))).isZero();
     }
 
     private MPolicyRule policyRuleRow(String ownerOid, long cid) {

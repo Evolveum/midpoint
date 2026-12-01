@@ -12,6 +12,9 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import com.evolveum.midpoint.repo.sqale.qmodel.object.*;
+import com.evolveum.midpoint.repo.sqale.qmodel.task.MTask;
+import com.evolveum.midpoint.repo.sqale.qmodel.task.QTask;
+import com.evolveum.midpoint.repo.sqale.qmodel.task.QTaskMapping;
 import com.evolveum.midpoint.repo.sqale.update.SqaleUpdateContext;
 
 import com.querydsl.core.Tuple;
@@ -74,6 +77,7 @@ public class QObjectReferenceMapping<OS extends ObjectType, OQ extends QObject<O
             instanceResourceBusinessConfigurationApprover;
     public static QObjectReferenceMapping<?, ?, ?> instanceRoleMembership;
     public static QObjectReferenceMapping<?, ?, ?> instanceEffectiveMark;
+    public static QObjectReferenceMapping<?,QTask,MTask> instanceTaskPolicy;
 
     private final Supplier<QueryTableMapping<OS, OQ, OR>> ownerMappingSupplier;
 
@@ -135,6 +139,18 @@ public class QObjectReferenceMapping<OS extends ObjectType, OQ extends QObject<O
                     QObjectTemplateMapping::getObjectTemplateMapping);
         }
         return instanceInclude;
+    }
+
+    public static QObjectReferenceMapping<?,QTask, MTask>initForTaskPolicy(   @NotNull SqaleRepoContext repositoryContext){
+        if (needsInitialization(instanceTaskPolicy, repositoryContext)){
+            instanceTaskPolicy = new QObjectReferenceMapping<>(
+                    "m_ref_task_policy","reftp", repositoryContext, QAbstractRoleMapping::getAbstractRoleMapping);
+        }
+        return instanceTaskPolicy;
+    }
+
+    public static QObjectReferenceMapping<?,QTask, MTask> getForTaskPolicy(){
+        return Objects.requireNonNull(instanceTaskPolicy);
     }
 
     public static QObjectReferenceMapping<?, QObjectTemplate, MObject> getForInclude() {

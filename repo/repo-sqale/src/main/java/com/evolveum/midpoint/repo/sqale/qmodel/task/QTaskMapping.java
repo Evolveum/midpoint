@@ -12,8 +12,14 @@ import java.util.Collection;
 import java.util.Objects;
 import java.util.function.Function;
 
+import com.evolveum.midpoint.prism.delta.ItemDelta;
+import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.prism.path.PathSet;
 
+import com.evolveum.midpoint.repo.sqale.qmodel.policy.QPolicyRuleMapping;
+import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReferenceMapping;
+import com.evolveum.midpoint.task.api.Task;
+import com.evolveum.midpoint.util.QNameUtil;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
 import com.querydsl.core.Tuple;
@@ -104,6 +110,9 @@ public class QTaskMapping
                         TaskAffectedObjectsType.F_ACTIVITY,
                         QAffectedObjectsMapping.init(repositoryContext),
                         joinOn((t, ro) -> t.oid.eq(ro.ownerOid)));
+
+        QPolicyRuleMapping.init(repositoryContext);
+        QObjectReferenceMapping.initForTaskPolicy(repositoryContext);
     }
 
     @Override
@@ -226,5 +235,16 @@ public class QTaskMapping
                 QAffectedObjectsMapping.get().insert(activity, row, jdbcSession);
             }
         }
+        TaskActivityPolicyIndex.store(row,schemaObject.getActivity(),jdbcSession);
+    }
+
+    private boolean touchesActivity(Collection<? extends ItemDelta<?, ?>> modifications) {
+        for (ItemDelta<?, ?> modification : modifications) {
+            ItemPath path = modification.getPath();
+            if (modification.getPath().startsWithName(TaskType.F_ACTIVITY)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
