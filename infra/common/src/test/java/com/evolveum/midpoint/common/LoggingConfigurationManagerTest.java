@@ -19,12 +19,27 @@ import java.nio.file.Files;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.classic.util.LogbackMDCAdapter;
+
+import com.evolveum.midpoint.prism.util.PrismTestUtil;
+import com.evolveum.midpoint.schema.MidPointPrismContextFactory;
+import com.evolveum.midpoint.schema.util.SchemaDebugUtil;
+import com.evolveum.midpoint.tools.testng.AbstractUnitTest;
+
+import org.testng.annotations.BeforeSuite;
 import org.testng.annotations.Test;
 
 import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
-public class LoggingConfigurationManagerTest {
+import org.xml.sax.SAXException;
+
+public class LoggingConfigurationManagerTest extends AbstractUnitTest {
+
+    @BeforeSuite
+    public void setup() throws SchemaException, SAXException, IOException {
+        SchemaDebugUtil.initializePrettyPrinter();
+        PrismTestUtil.resetPrismContext(MidPointPrismContextFactory.FACTORY);
+    }
 
     @Test
     public void testLoggingConfigurationManagerJsonAppender() throws Exception {
