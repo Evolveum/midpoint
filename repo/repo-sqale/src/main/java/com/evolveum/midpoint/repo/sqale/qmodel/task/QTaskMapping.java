@@ -18,6 +18,7 @@ import com.evolveum.midpoint.prism.path.PathSet;
 
 import com.evolveum.midpoint.repo.sqale.qmodel.policy.QPolicyRuleMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReferenceMapping;
+import com.evolveum.midpoint.repo.sqale.update.RootUpdateContext;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.QNameUtil;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
@@ -237,6 +238,21 @@ public class QTaskMapping
         }
         TaskActivityPolicyIndex.store(row,schemaObject.getActivity(),jdbcSession);
     }
+
+    @Override
+    public void afterModificationsApplied(
+            RootUpdateContext<TaskType, QTask, MTask> updateContext,
+            Collection<? extends ItemDelta<?, ?>> modifications) throws SchemaException {
+        if (!touchesActivity(modifications)) {
+            return;
+        }
+        // The index is rebuilt from the whole activity, which is loaded because
+        // QTaskMapping does not restrict get options for modify (no partial update).
+        TaskType task = updateContext.getPrismObject().asObjectable();
+        TaskActivityPolicyIndex.replace(updateContext.row(),task.getActivity(), updateContext.jdbcSession());
+
+    }
+
 
     private boolean touchesActivity(Collection<? extends ItemDelta<?, ?>> modifications) {
         for (ItemDelta<?, ?> modification : modifications) {

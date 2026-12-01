@@ -117,6 +117,10 @@ public class RootUpdateContext<S extends ObjectType, Q extends QObject<R>, R ext
         updateFullTextInfo(modifications, prismObject);
 
         repositoryContext().normalizeAllRelations(prismObject.getValue());
+         if (updateTables){
+             mapping.afterModificationsApplied(this, modifications);
+         }
+
         finishExecution();
 
         return modifications;

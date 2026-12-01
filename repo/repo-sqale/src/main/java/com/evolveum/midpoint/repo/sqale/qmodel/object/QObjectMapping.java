@@ -18,6 +18,7 @@ import com.evolveum.midpoint.prism.impl.PrismContainerImpl;
 import com.evolveum.midpoint.prism.path.*;
 import com.evolveum.midpoint.prism.polystring.PolyString;
 import com.evolveum.midpoint.prism.schema.SchemaRegistryState;
+import com.evolveum.midpoint.repo.sqale.update.RootUpdateContext;
 import com.evolveum.midpoint.repo.sqlbase.SqlBaseOperationTracker;
 import com.evolveum.midpoint.repo.sqale.mapping.SqaleMappingMixin;
 import com.evolveum.midpoint.repo.sqale.qmodel.common.*;
@@ -849,5 +850,15 @@ public class QObjectMapping<S extends ObjectType, Q extends QObject<R>, R extend
     public void preprocessCacheableUris(S schemaObject) {
         super.preprocessCacheableUris(schemaObject);
         processCacheableUris(schemaObject.getPolicySituation());
+    }
+    /**
+     * Called after all modifications were applied to the object and their column updates
+     * prepared, before the object row is updated. Override for derived data that depends
+     * on several items or on deep paths, which are not handled by item mappings.
+     */
+    public void afterModificationsApplied(
+            RootUpdateContext<S, Q, R> updateContext,
+            Collection<? extends ItemDelta<?, ?>> modifications) throws SchemaException {
+        // nothing by default
     }
 }

@@ -28,7 +28,6 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
-import javax.xml.namespace.QName;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,6 +50,7 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     private String mark1Oid;
     private String task1Oid; // activity policies, also nested and tailored; policyRef to policy1 and role X
     private String task2Oid;
+    private String task3Oid;
 
     @BeforeClass
     public void initObjects() throws Exception {
@@ -178,6 +178,7 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                                         .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))
                                 .composition(new ActivityCompositionType()
                                         .activity(new ActivityDefinitionType()
+                                                .id(10L)
                                                 .identifier("nested")
                                                 .policies(new ActivityPoliciesType()
                                                         .policy(new PolicyRuleType()
@@ -201,19 +202,27 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                         .asPrismObject(),
                 null, result);
 
+        // task without activity at all (legacy style)
         task2Oid = repositoryService.addObject(
                 new TaskType()
                         .name("task-2")
-                        .activity(new ActivityDefinitionType()
-                                .identifier("no-policies"))
+                        .handlerUri("http://example.com/handler")
                         .asPrismObject(),
                 null, result);
 
-        assertThatOperationResult(result).isSuccess();
-
+// task with activity but without any policies
+        task3Oid = repositoryService.addObject(
+                new TaskType()
+                        .name("task-3")
+                        .activity(new ActivityDefinitionType()
+                                .composition(new ActivityCompositionType()
+                                        .activity(new ActivityDefinitionType()
+                                                .id(10L)
+                                                .identifier("first"))))
+                        .asPrismObject(),
+                null, result);
 
     }
-
 
     @Test
     public void test100InducementRuleIsIndexedOnAssignmentRow() {
@@ -398,6 +407,61 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     }
 
     @Test
+    public void test330TasksWithoutPoliciesHaveNoIndex() {
+        assertThat(taskPolicyRuleCids(task2Oid)).isEmpty();      // no activity
+        assertThat(taskPolicyRefTargets(task2Oid)).isEmpty();
+        assertThat(taskPolicyRuleCids(task3Oid)).isEmpty();      // activity without policies
+        assertThat(taskPolicyRefTargets(task3Oid)).isEmpty();
+    }
+
+    @Test
+    public void test492AddingPolicyToTaskWithoutPoliciesCreatesIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        when("a policy is added to the nested activity of task-3");
+        repositoryService.modifyObject(TaskType.class, task3Oid,
+                prismContext.deltaFor(TaskType.class)
+                        .item(TaskType.F_ACTIVITY,
+                                ActivityDefinitionType.F_COMPOSITION,
+                                ActivityCompositionType.F_ACTIVITY, 10L,
+                                ActivityDefinitionType.F_POLICIES)
+                        .replace(new ActivityPoliciesType()
+                                .policy(new PolicyRuleType()
+                                        .id(300L)
+                                        .policyConstraints(new PolicyConstraintsType()
+                                                .alwaysTrue(new AlwaysTruePolicyConstraintType())))
+                                .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))
+                        .asItemDeltas(),
+                result);
+
+        then("the index of task-3 is created");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(taskPolicyRuleCids(task3Oid)).containsExactly(300L);
+        assertThat(taskPolicyRefTargets(task3Oid)).containsExactly(policy1Oid);
+    }
+
+    @Test
+    public void test494RemovingActivityClearsTaskIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("task-3 has an index");
+        assertThat(taskPolicyRuleCids(task3Oid)).isNotEmpty();
+
+        when("the whole activity is removed");
+        repositoryService.modifyObject(TaskType.class, task3Oid,
+                prismContext.deltaFor(TaskType.class)
+                        .item(TaskType.F_ACTIVITY)
+                        .replace()
+                        .asItemDeltas(),
+                result);
+
+        then("the index of task-3 is empty");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(taskPolicyRuleCids(task3Oid)).isEmpty();
+        assertThat(taskPolicyRefTargets(task3Oid)).isEmpty();
+    }
+
+    @Test
     public void test410AddingRuleToInducementIndexesIt() throws Exception {
         OperationResult result = createOperationResult();
 
@@ -571,6 +635,83 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     }
 
     @Test
+    public void test470ChangeDeepInActivityTreeRebuildsTaskIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        when("actions of the rule in the nested activity are replaced");
+        repositoryService.modifyObject(TaskType.class, task1Oid,
+                prismContext.deltaFor(TaskType.class)
+                        .item(TaskType.F_ACTIVITY,
+                                ActivityDefinitionType.F_COMPOSITION,
+                                ActivityCompositionType.F_ACTIVITY, 10L,
+                                ActivityDefinitionType.F_POLICIES,
+                                ActivityPoliciesType.F_POLICY, 101L,
+                                PolicyRuleType.F_POLICY_ACTIONS)
+                        .replace(new PolicyActionsType()
+                                .notification(new NotificationPolicyActionType()))
+                        .asItemDeltas(),
+                result);
+
+        then("rule 101 has the new action, the rest of the index is the same");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(policyRuleRow(task1Oid, 101).policyRuleActions)
+                .containsExactly(cachedUriId(PolicyActionsType.F_NOTIFICATION));
+        assertThat(taskPolicyRuleCids(task1Oid)).containsExactlyInAnyOrder(100L, 101L, 102L);
+        assertThat(policyRuleRefs(task1Oid, 101))
+                .extracting(r -> r.policyReferenceType)
+                .containsExactly(MPolicyReferenceType.EXCLUSION_TARGET);
+        assertThat(taskPolicyRefTargets(task1Oid)).containsExactlyInAnyOrder(policy1Oid, ROLE_X_OID);
+    }
+
+    @Test
+    public void test480ReplacingWholeActivityRebuildsTaskIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        when("the whole activity is replaced by a different one");
+        repositoryService.modifyObject(TaskType.class, task1Oid,
+                prismContext.deltaFor(TaskType.class)
+                        .item(TaskType.F_ACTIVITY)
+                        .replace(new ActivityDefinitionType()
+                                .policies(new ActivityPoliciesType()
+                                        .policy(new PolicyRuleType()
+                                                .id(200L)
+                                                .policyConstraints(new PolicyConstraintsType()
+                                                        .modification(new ModificationPolicyConstraintType())))
+                                        .policyRef(ROLE_Y_OID, RoleType.COMPLEX_TYPE)))
+                        .asItemDeltas(),
+                result);
+
+        then("only the new rule and the new policyRef are indexed");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(taskPolicyRuleCids(task1Oid)).containsExactly(200L);
+        assertThat(policyRuleRefs(task1Oid, 101)).isEmpty();     // refs of the old rule are gone
+        assertThat(taskPolicyRefTargets(task1Oid)).containsExactly(ROLE_Y_OID);
+    }
+
+    @Test
+    public void test490ChangeOutsideActivityKeepsTaskIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("current task index");
+        List<Long> cidsBefore = taskPolicyRuleCids(task1Oid);
+        List<String> refsBefore = taskPolicyRefTargets(task1Oid);
+        assertThat(cidsBefore).isNotEmpty();
+
+        when("an item outside activity is changed");
+        repositoryService.modifyObject(TaskType.class, task1Oid,
+                prismContext.deltaFor(TaskType.class)
+                        .item(TaskType.F_EXECUTION_STATE)
+                        .replace(TaskExecutionStateType.SUSPENDED)
+                        .asItemDeltas(),
+                result);
+
+        then("the index is the same");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(taskPolicyRuleCids(task1Oid)).containsExactlyInAnyOrderElementsOf(cidsBefore);
+        assertThat(taskPolicyRefTargets(task1Oid)).containsExactlyInAnyOrderElementsOf(refsBefore);
+    }
+
+    @Test
     public void test900DeletingObjectDeletesItsIndex() throws Exception {
         OperationResult result = createOperationResult();
 
@@ -618,6 +759,19 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
         return select(r,
                 r.ownerOid.eq(UUID.fromString(ownerOid)),
                 r.policyRuleCid.eq(cid));
+    }
+    private List<Long> taskPolicyRuleCids(String taskOid) {
+        QPolicyRule<?> p = QPolicyRuleMapping.get().defaultAlias();
+        return select(p, p.ownerOid.eq(UUID.fromString(taskOid))).stream()
+                .map(r -> r.cid)
+                .toList();
+    }
+
+    private List<String> taskPolicyRefTargets(String taskOid) {
+        QObjectReference<MTask> r = QObjectReferenceMapping.getForTaskPolicy().defaultAlias();
+        return select(r, r.ownerOid.eq(UUID.fromString(taskOid))).stream()
+                .map(ref -> ref.targetOid.toString())
+                .toList();
     }
 
 }
