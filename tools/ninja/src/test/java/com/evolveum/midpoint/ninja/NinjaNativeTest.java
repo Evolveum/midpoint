@@ -120,9 +120,9 @@ public class NinjaNativeTest extends NinjaSpringTest {
         try {
             ninjaNativeDataSource = new SingleConnectionDataSource(jdbcUrlNinjaNativeDb, NINJA_NATIVE_DB_USERNAME, NINJA_NATIVE_DB_PASSWORD, true);
 
-            executeSqlScript(ninjaNativeDataSource, new File("../../config/sql/native/postgres.sql"));
-            executeSqlScript(ninjaNativeDataSource, new File("../../config/sql/native/postgres-quartz.sql"));
-            executeSqlScript(ninjaNativeDataSource, new File("../../config/sql/native/postgres-audit.sql"));
+            executeSqlScript(ninjaNativeDataSource, new File("../../repo/repo-sqale/src/main/resources/sql/native/postgres.sql"));
+            executeSqlScript(ninjaNativeDataSource, new File("../../repo/repo-sqale/src/main/resources/sql/native/postgres-quartz.sql"));
+            executeSqlScript(ninjaNativeDataSource, new File("../../repo/repo-sqale/src/main/resources/sql/native/postgres-audit.sql"));
         } finally {
             if (ninjaNativeDataSource != null) {
                 ninjaNativeDataSource.destroy();
