@@ -1690,7 +1690,7 @@
                             </xsd:appinfo>
                         </xsd:annotation>
                     </xsd:element>
-                    <xsd:element name="indexedPolicyRules" type="tns:IndexedPolicyRuleType" minOccurs="0">
+                    <xsd:element name="indexedPolicyRules" type="tns:IndexedPolicyRulesType" minOccurs="0">
                         <xsd:annotation>
                             <xsd:documentation>
                                 Searchable index of policy rules defined in this object: in its assignments
