@@ -65,6 +65,10 @@
             </excludes>
         </fileSet>
         <fileSet>
+            <directory>../repo/repo-sqale/src/main/resources/sql/native</directory>
+            <outputDirectory>doc/config/sql/native</outputDirectory>
+        </fileSet>
+        <fileSet>
             <directory>../repo/system-init/src/main/resources/initial-objects</directory>
             <outputDirectory>doc/config/initial-objects</outputDirectory>
         </fileSet>
