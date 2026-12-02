@@ -518,7 +518,7 @@ public class SmartIntegrationStatusInfoUtils {
         if (mappingDirection == MappingDirection.INBOUND) {
             attrDef.getInbound().add(new InboundMappingType());
         } else if (mappingDirection == MappingDirection.OUTBOUND) {
-            attrDef.setOutbound(new MappingType());
+            attrDef.setOutbound(new OutboundMappingType());
         }
 
         AttributeMappingsSuggestionType def = new AttributeMappingsSuggestionType();

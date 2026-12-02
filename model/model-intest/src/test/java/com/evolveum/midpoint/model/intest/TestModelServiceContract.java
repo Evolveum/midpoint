@@ -2753,13 +2753,13 @@ public class TestModelServiceContract extends AbstractInitializedModelIntegratio
         ConstructionType accountConstruction = createAccountConstruction(RESOURCE_DUMMY_OID, null);
         ResourceAttributeDefinitionType radt = new ResourceAttributeDefinitionType();
         radt.setRef(new ItemPathType(gossipDefinition.getItemName()));
-        MappingType outbound = new MappingType();
+        OutboundMappingType outbound = new OutboundMappingType();
         radt.setOutbound(outbound);
 
         ExpressionType expression = new ExpressionType();
         outbound.setExpression(expression);
 
-        MappingType value = new MappingType();
+        OutboundMappingType value = new OutboundMappingType();
 
         PrismProperty<String> property = gossipDefinition.instantiate();
         property.addRealValue("q");
