@@ -914,7 +914,7 @@ final class SmartMappingActions<P extends Containerable> implements Serializable
 
     }
 
-    private static @NotNull Containerable createInlineMappingDefinition(MappingDirection direction,
+    static @NotNull Containerable createInlineMappingDefinition(MappingDirection direction,
             MappingType mappingRealValue, ItemPathType refPath) {
         switch (direction) {
             case INBOUND -> {
@@ -929,14 +929,33 @@ final class SmartMappingActions<P extends Containerable> implements Serializable
             case OUTBOUND -> {
                 InlineOutboundMappingsDefinitionType mappingToSimulate = new InlineOutboundMappingsDefinitionType();
                 mappingToSimulate.setRef(refPath);
-                if (mappingRealValue instanceof OutboundMappingType outbound) {
-                    mappingToSimulate.getOutbound().add(outbound.clone());
-                }
+                mappingToSimulate.getOutbound().add(toOutboundMapping(mappingRealValue));
                 return mappingToSimulate;
             }
             default -> throw SystemException.unexpected(
                     new UnsupportedOperationException("Illegal value of the mapping direction"));
         }
+    }
+
+    /**
+     * The outbound mapping of a resource is a plain {@link MappingType}, while the simulation task needs
+     * {@link OutboundMappingType}, which has the same content.
+     *
+     * TODO This is only a partial solution. The proper one is to declare the outbound mappings of the resource
+     * as {@link OutboundMappingType} in the schema. It is a larger change, because it changes the API of the
+     * generated schema classes.
+     */
+    private static @NotNull OutboundMappingType toOutboundMapping(MappingType mapping) {
+        if (mapping instanceof OutboundMappingType outbound) {
+            return outbound.clone();
+        }
+        OutboundMappingType outbound = new OutboundMappingType();
+        try {
+            outbound.asPrismContainerValue().mergeContent(mapping.asPrismContainerValue(), List.of());
+        } catch (SchemaException e) {
+            throw new SystemException("Cannot convert the mapping to the outbound mapping: " + e.getMessage(), e);
+        }
+        return outbound;
     }
 
     private @NotNull CollapsedItem<DrawerModel> getMappingPreviewBasicDrawerItem(
