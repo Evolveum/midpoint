@@ -89,11 +89,12 @@ public class QAssignmentPolicyRuleReferenceMapping<AOR extends MObject> extends
         // Relations are normalized only here, so the final check for duplicates must be here too.
         Set<List<Object>> storedKeys = new HashSet<>();
         for (IndexedRef ref : refs) {
+         MPolicyReferenceType type =  MPolicyReferenceType.from(ref.path());
             MAssignmentPolicyRuleReference row = newRowObject(ownerRow);
-            if (!PolicyRuleIndexSupport.fillTarget(row, ref, repositoryContext())) {
+            if (!PolicyRuleIndexSupport.fillTarget(row, ref,type, repositoryContext())) {
                 continue;
             }
-            row.policyReferenceType = MPolicyReferenceType.from(ref.holder(), ref.refItem());
+            row.policyReferenceType = type;
             if (storedKeys.add(List.of(row.policyReferenceType, row.relationId, row.targetOid))) {
                 insert(row, jdbcSession);
             }

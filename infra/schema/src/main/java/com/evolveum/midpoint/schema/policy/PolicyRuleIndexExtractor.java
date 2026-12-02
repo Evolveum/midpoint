@@ -10,6 +10,7 @@ package com.evolveum.midpoint.schema.policy;
 
 import com.evolveum.midpoint.prism.Item;
 import com.evolveum.midpoint.prism.PrismContainerValue;
+import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.schema.util.PolicyRuleTypeUtil;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
@@ -61,7 +62,7 @@ public final class PolicyRuleIndexExtractor {
                 true
         );
         for (ObjectReferenceType markRef : rule.getMarkRef()) {
-            addRef(refs, IndexedRef.of(AssignmentType.F_POLICY_RULE,PolicyRuleType.F_MARK_REF,markRef));
+            addRef(refs, IndexedRef.of(ItemPath.create(PolicyRuleType.F_MARK_REF), markRef));
         }
 
         return new PolicyRuleIndexData(
@@ -72,7 +73,7 @@ public final class PolicyRuleIndexExtractor {
 
     private static void addRef(
             Set<IndexedRef> refs, QName constraintName, QName refItemName, ObjectReferenceType ref) {
-        addRef(refs,IndexedRef.of(constraintName,refItemName,ref));
+        addRef(refs, IndexedRef.of(ItemPath.create(constraintName, refItemName), ref));
     }
 
     private static void addRef(Set<IndexedRef> refs, IndexedRef ref) {

@@ -10,6 +10,7 @@ package com.evolveum.midpoint.schema.policy;
 
 import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.schema.AbstractSchemaTest;
+import com.evolveum.midpoint.schema.constants.ObjectTypes;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
 import org.testng.annotations.Test;
@@ -41,10 +42,9 @@ public class TestPolicyRuleIndexExtractor extends AbstractSchemaTest {
         assertThat(data.actions()).containsExactly(PolicyActionsType.F_ENFORCEMENT);
         assertThat(data.refs()).hasSize(1);
         IndexedRef ref = data.refs().iterator().next();
-        assertThat(ref.holder()).isEqualTo(PolicyConstraintsType.F_EXCLUSION);
-        assertThat(ref.refItem()).isEqualTo(AssignmentType.F_TARGET_REF);
+        assertThat(IndexedRef.localNames(ref.path())).containsExactly("exclusion", "targetRef");
         assertThat(ref.targetOid()).isEqualTo(ROLE_A_OID);
-        assertThat(ref.targetType()).isEqualTo(RoleType.COMPLEX_TYPE);
+        assertThat(ref.targetType()).isEqualTo(ObjectTypes.ROLE);
         assertThat(ref.relation()).isEqualTo(PrismContext.get().getDefaultRelation());
     }
 
@@ -144,8 +144,7 @@ public class TestPolicyRuleIndexExtractor extends AbstractSchemaTest {
         PolicyRuleIndexData data = PolicyRuleIndexExtractor.extract(rule);
         assertThat(data.refs()).hasSize(1);
         IndexedRef ref = data.refs().iterator().next();
-        assertThat(ref.refItem()).isEqualTo(PolicyRuleType.F_MARK_REF);
-        assertThat(ref.holder()).isEqualTo(AssignmentType.F_POLICY_RULE);
+        assertThat(IndexedRef.localNames(ref.path())).containsExactly("markRef");
         assertThat(ref.targetOid()).isEqualTo(MARK_OID);
     }
 
@@ -260,7 +259,7 @@ public class TestPolicyRuleIndexExtractor extends AbstractSchemaTest {
 
     private List<String> paths(PolicyRuleIndexData data) {
         return data.refs().stream()
-                .map(r -> r.holder().getLocalPart() + "/" + r.refItem().getLocalPart())
+                .map(r -> String.join("/", IndexedRef.localNames( r.path())))
                 .collect(Collectors.toList());
     }
 }

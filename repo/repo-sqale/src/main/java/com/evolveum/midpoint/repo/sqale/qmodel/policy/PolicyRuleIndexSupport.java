@@ -47,28 +47,17 @@ public final class PolicyRuleIndexSupport {
      * Returns false if the reference cannot be stored (its OID is not a UUID); such a reference is not indexed.
      */
     public static boolean fillTarget(
-            @NotNull MReference row, @NotNull IndexedRef ref, @NotNull SqaleRepoContext repositoryContext) {
+            @NotNull MReference row, @NotNull IndexedRef ref, @NotNull MPolicyReferenceType type, @NotNull SqaleRepoContext repositoryContext) {
         try {
             row.targetOid = UUID.fromString(ref.targetOid());
         } catch (IllegalArgumentException e) {
             return false;
         }
-        row.targetType = targetType(ref, repositoryContext);
+     //   row.targetType = targetType(ref, repositoryContext);
+        row.targetType = ref.targetType() != null
+                ? MObjectType.fromSchemaType(ref.targetType().getClassDefinition())
+                : type.getDefaultTargetType();
         row.relationId = repositoryContext.processCacheableRelation(ref.relation());
         return true;
-    }
-
-    /** The target type column is mandatory; if the type is not known, it is derived from the path. */
-    private static MObjectType targetType(IndexedRef ref, SqaleRepoContext repositoryContext) {
-        if (ref.targetType() != null) {
-            return MObjectType.fromSchemaType(repositoryContext.qNameToSchemaClass(ref.targetType()));
-        }
-        if (QNameUtil.match(ref.refItem(), PolicyRuleType.F_MARK_REF)) {
-            return MObjectType.MARK;
-        }
-        if (QNameUtil.match(ref.refItem(), ExclusionPolicyConstraintType.F_TARGET_ARCHETYPE_REF)) {
-            return MObjectType.ARCHETYPE;
-        }
-        return MObjectType.ABSTRACT_ROLE;
     }
 }

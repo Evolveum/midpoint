@@ -10,8 +10,8 @@ import javax.xml.namespace.QName;
 
 import org.jetbrains.annotations.NotNull;
 
-import com.evolveum.midpoint.util.QNameUtil;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.AssignmentType;
+import com.evolveum.midpoint.prism.path.ItemPath;
+import com.evolveum.midpoint.repo.sqale.qmodel.object.MObjectType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ExclusionPolicyConstraintType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.HasAssignmentPolicyConstraintType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.PolicyConstraintsType;
@@ -21,65 +21,73 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.PolicyRuleType;
  * Counterpart of the PostgreSQL enum `PolicyReferenceType`: which reference of an indexed policy rule
  * a row of a policy rule reference table holds.
  *
- * Each value is identified by the item holding the reference (a constraint, or the rule itself for marks)
- * and the reference item. Keep in sync with the enum in the database scripts and with the reference items
+ * Each value is identified by the path of the reference relative to the policy rule
+ * (e.g. `markRef`, `exclusion/targetRef`), which is also its path under `IndexedPolicyRuleType`.
+ * It also defines the target type used when the reference does not specify one.
+ * Keep in sync with the enum in the database scripts and with the reference items
  * of `IndexedPolicyRuleType` in the schema.
  */
 public enum MPolicyReferenceType {
 
-    MARK(AssignmentType.F_POLICY_RULE, PolicyRuleType.F_MARK_REF),
+    MARK(MObjectType.MARK, PolicyRuleType.F_MARK_REF),
 
-    EXCLUSION_TARGET(
+    EXCLUSION_TARGET(MObjectType.ABSTRACT_ROLE,
             PolicyConstraintsType.F_EXCLUSION, ExclusionPolicyConstraintType.F_TARGET_REF),
-    EXCLUSION_TARGET_ARCHETYPE(
+    EXCLUSION_TARGET_ARCHETYPE(MObjectType.ARCHETYPE,
             PolicyConstraintsType.F_EXCLUSION, ExclusionPolicyConstraintType.F_TARGET_ARCHETYPE_REF),
 
-    REQUIREMENT_TARGET(
+    REQUIREMENT_TARGET(MObjectType.ABSTRACT_ROLE,
             PolicyConstraintsType.F_REQUIREMENT, ExclusionPolicyConstraintType.F_TARGET_REF),
-    REQUIREMENT_TARGET_ARCHETYPE(
+    REQUIREMENT_TARGET_ARCHETYPE(MObjectType.ARCHETYPE,
             PolicyConstraintsType.F_REQUIREMENT, ExclusionPolicyConstraintType.F_TARGET_ARCHETYPE_REF),
 
-    HAS_ASSIGNMENT_TARGET(
+    HAS_ASSIGNMENT_TARGET(MObjectType.ABSTRACT_ROLE,
             PolicyConstraintsType.F_HAS_ASSIGNMENT, HasAssignmentPolicyConstraintType.F_TARGET_REF),
-    HAS_ASSIGNMENT_TARGET_ARCHETYPE(
+    HAS_ASSIGNMENT_TARGET_ARCHETYPE(MObjectType.ARCHETYPE,
             PolicyConstraintsType.F_HAS_ASSIGNMENT, HasAssignmentPolicyConstraintType.F_TARGET_ARCHETYPE_REF),
 
-    HAS_NO_ASSIGNMENT_TARGET(
+    HAS_NO_ASSIGNMENT_TARGET(MObjectType.ABSTRACT_ROLE,
             PolicyConstraintsType.F_HAS_NO_ASSIGNMENT, HasAssignmentPolicyConstraintType.F_TARGET_REF),
-    HAS_NO_ASSIGNMENT_TARGET_ARCHETYPE(
+    HAS_NO_ASSIGNMENT_TARGET_ARCHETYPE(MObjectType.ARCHETYPE,
             PolicyConstraintsType.F_HAS_NO_ASSIGNMENT, HasAssignmentPolicyConstraintType.F_TARGET_ARCHETYPE_REF);
 
-    private final QName holder;
-    private final QName refItem;
+    private final MObjectType defaultTargetType;
+    private final ItemPath path;
 
-    MPolicyReferenceType(QName holder, QName refItem) {
-        this.holder = holder;
-        this.refItem = refItem;
+    /** Reference directly in the policy rule, e.g. markRef. */
+    MPolicyReferenceType(MObjectType defaultTargetType, QName refItem) {
+        this.defaultTargetType = defaultTargetType;
+        this.path = ItemPath.create(refItem);
     }
 
-    /** Item holding the reference: a constraint, or the policy rule itself for marks. */
-    public @NotNull QName getHolder() {
-        return holder;
+    /** Reference in a constraint, e.g. exclusion/targetRef. */
+    MPolicyReferenceType(MObjectType defaultTargetType, QName constraint, QName refItem) {
+        this.defaultTargetType = defaultTargetType;
+        this.path = ItemPath.create(constraint, refItem);
     }
 
-    /** The reference item, e.g. targetRef. */
-    public @NotNull QName getRefItem() {
-        return refItem;
+    /** Path of the reference relative to the policy rule. */
+    public @NotNull ItemPath getPath() {
+        return path;
+    }
+
+    /** Target type used when the reference does not specify one. */
+    public @NotNull MObjectType getDefaultTargetType() {
+        return defaultTargetType;
     }
 
     /**
-     * Returns the type for the holder and the reference item.
+     * Returns the type for the path of the reference relative to the policy rule.
      *
-     * @throws IllegalStateException if the combination is not indexed; this means the extraction
+     * @throws IllegalStateException if the path is not indexed; this means the extraction
      * and this enum are out of sync
      */
-    public static @NotNull MPolicyReferenceType from(@NotNull QName holder, @NotNull QName refItem) {
+    public static @NotNull MPolicyReferenceType from(@NotNull ItemPath path) {
         for (MPolicyReferenceType type : values()) {
-            if (QNameUtil.match(type.holder, holder) && QNameUtil.match(type.refItem, refItem)) {
+            if (type.path.equivalent(path)) {
                 return type;
             }
         }
-        throw new IllegalStateException(
-                "No policy reference type for " + holder.getLocalPart() + "/" + refItem.getLocalPart());
+        throw new IllegalStateException("No policy reference type for " + path);
     }
 }
