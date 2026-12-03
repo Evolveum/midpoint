@@ -94,6 +94,24 @@ public class SqaleDatabaseInitializer {
     }
 
     /**
+     * Logs a warning if the component is not initialized in the database, used when the initialization is not enabled.
+     * A failure of the check is only logged, so it never stops the startup.
+     */
+    public void warnIfNotInitialized() {
+        try (Connection connection = dataSource.getConnection()) {
+            if (!isInitialized(connection, component)) {
+                LOGGER.warn("Database for {} is not initialized (version record '{}' is missing) and its initialization"
+                                + " is not enabled. Run the creation scripts manually"
+                                + " or enable the 'initialize' option.",
+                        component.humanReadableName, component.label);
+            }
+        } catch (SQLException e) {
+            LOGGER.warn("Couldn't check whether the database for {} is initialized: {}",
+                    component.humanReadableName, e.getMessage(), e);
+        }
+    }
+
+    /**
      * Acquires the lock, fails if it is not possible, because the initialization must not run without it.
      */
     private void lock(Connection connection) {

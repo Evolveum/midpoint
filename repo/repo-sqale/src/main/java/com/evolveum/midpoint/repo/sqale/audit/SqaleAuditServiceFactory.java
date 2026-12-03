@@ -12,6 +12,7 @@ import java.sql.Types;
 import java.util.List;
 import javax.sql.DataSource;
 
+import com.evolveum.midpoint.repo.sqale.SqaleDatabaseInitializer;
 import com.evolveum.midpoint.repo.sqale.SqaleUtils;
 
 import com.google.common.base.Strings;
@@ -65,17 +66,22 @@ public class SqaleAuditServiceFactory implements AuditServiceFactory {
     private final DataSource repositoryDataSource;
     private final SqlPerformanceMonitorsCollection sqlPerformanceMonitorsCollection;
 
+    /** If true, audit tables are created on startup when the audit database is empty (`midpoint.audit.initialize`). */
+    private final boolean initializeDatabase;
+
     private SqaleAuditService auditService;
 
     public SqaleAuditServiceFactory(
             SqaleRepositoryConfiguration sqaleRepositoryConfiguration,
             SchemaService schemaService,
             DataSource repositoryDataSource,
-            SqlPerformanceMonitorsCollection sqlPerformanceMonitorsCollection) {
+            SqlPerformanceMonitorsCollection sqlPerformanceMonitorsCollection,
+            boolean initializeDatabase) {
         this.sqaleRepositoryConfiguration = sqaleRepositoryConfiguration;
         this.schemaService = schemaService;
         this.repositoryDataSource = repositoryDataSource;
         this.sqlPerformanceMonitorsCollection = sqlPerformanceMonitorsCollection;
+        this.initializeDatabase = initializeDatabase;
     }
 
     @Override
@@ -116,6 +122,15 @@ public class SqaleAuditServiceFactory implements AuditServiceFactory {
             SqaleRepositoryConfiguration config,
             DataSource dataSource,
             SchemaService schemaService) {
+        SqaleDatabaseInitializer initializer =
+                new SqaleDatabaseInitializer(dataSource, SqaleUtils.VersionedComponent.AUDIT);
+        if (initializeDatabase) {
+            initializer.initializeIfEmpty();
+        } else {
+            //todo just warning here?
+            initializer.warnIfNotInitialized();
+        }
+
         QueryModelMappingRegistry mappingRegistry = new QueryModelMappingRegistry();
         SqaleRepoContext repositoryContext =
                 new SqaleRepoContext(config, dataSource, schemaService, mappingRegistry, SqaleUtils.VersionedComponent.AUDIT);
