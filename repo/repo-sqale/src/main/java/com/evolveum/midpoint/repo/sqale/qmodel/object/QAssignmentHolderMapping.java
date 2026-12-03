@@ -15,8 +15,15 @@ import com.evolveum.midpoint.prism.Containerable;
 import com.evolveum.midpoint.prism.PrismContainer;
 
 import com.evolveum.midpoint.repo.sqale.SqaleUtils;
+import com.evolveum.midpoint.repo.sqale.mapping.SqaleNestedMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.MAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignment;
+import com.evolveum.midpoint.repo.sqale.qmodel.policy.QIndexedPolicyRuleMapping;
+
+import com.evolveum.midpoint.repo.sqlbase.mapping.TableRelationResolver;
+
+import com.evolveum.midpoint.xml.ns._public.common.common_3.IndexedPolicyRulesType;
+
 import org.jetbrains.annotations.NotNull;
 
 import com.evolveum.midpoint.repo.sqale.SqaleRepoContext;
@@ -42,6 +49,9 @@ public class QAssignmentHolderMapping<
     public static final String DEFAULT_ALIAS_NAME = "ah";
     private static QAssignmentHolderMapping<AssignmentHolderType, QAssignmentHolder<MObject>, MObject> instance;
     // Explanation in class Javadoc for SqaleTableMapping
+
+
+
     public static QAssignmentHolderMapping<?, ?, ?> initAssignmentHolderMapping(
             @NotNull SqaleRepoContext repositoryContext) {
         instance = new QAssignmentHolderMapping<>(QAssignmentHolder.TABLE_NAME, DEFAULT_ALIAS_NAME,
@@ -72,6 +82,16 @@ public class QAssignmentHolderMapping<
         addRefMapping(F_DELEGATED_REF, QObjectReferenceMapping.initForDelegated(repositoryContext));
         addRefMapping(F_ROLE_MEMBERSHIP_REF,
                 QObjectReferenceMapping.initForRoleMembership(repositoryContext));
+
+        // Search-only wrapper over the policy rule index; it has no table of its own.
+        QIndexedPolicyRuleMapping<R> indexedRuleMapping = QIndexedPolicyRuleMapping.init(repositoryContext);
+        SqaleNestedMapping<IndexedPolicyRulesType, Q, R> indexedPolicyRules =
+                addNestedMapping(F_INDEXED_POLICY_RULES, IndexedPolicyRulesType.class);
+        // an object has many rules → EXISTS subquery, not JOIN
+        indexedPolicyRules.addRelationResolver(IndexedPolicyRulesType.F_POLICY_RULE,
+                TableRelationResolver.usingSubquery(
+                        indexedRuleMapping,
+                        (o, r) -> o.oid.eq(r.ownerOid)));
     }
 
     @Override

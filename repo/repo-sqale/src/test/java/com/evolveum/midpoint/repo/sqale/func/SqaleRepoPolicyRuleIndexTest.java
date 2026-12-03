@@ -9,6 +9,8 @@
 package com.evolveum.midpoint.repo.sqale.func;
 
 import com.evolveum.midpoint.prism.PrismContext;
+import com.evolveum.midpoint.prism.query.ObjectFilter;
+import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.repo.sqale.SqaleRepoBaseTest;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.MAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignment;
@@ -712,6 +714,62 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     }
 
     @Test
+    public void test600TaskWithRuleIsFound() throws Exception {
+        assertThat(searchNames(TaskType.class, "indexedPolicyRules/policyRule exists"))
+                .contains("task-1")
+                .doesNotContain("task-2", "task-3");
+    }
+
+    @Test
+    public void test605RolesWithRulesAreFound() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class, "indexedPolicyRules/policyRule exists"))
+                .contains("role-1", "role-2", "role-3", "policy-1");   // inducement and assignment rules
+    }
+
+    @Test
+    public void test610SearchByConstraint() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class, "indexedPolicyRules/policyRule/constraint = \"exclusion\""))
+                .contains("role-1", "policy-1")
+                .doesNotContain("role-2", "role-3");     // requirement and hasAssignment are other constraints
+    }
+
+    @Test
+    public void test615SearchMarkByConstraint() throws Exception {
+        assertThat(searchNames(MarkType.class, "indexedPolicyRules/policyRule/constraint = \"hasAssignment\""))
+                .contains("mark-1");                      // rule from m_policy_rule, through the view
+    }
+
+    @Test
+    public void test620SearchByAction() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class, "indexedPolicyRules/policyRule/action = \"enforcement\""))
+                .contains("role-3", "policy-1")
+                .doesNotContain("role-1", "role-2");     // role-1 has only notification since test410/420
+    }
+
+    @Test
+    public void test630RuleWithoutEnforcement() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule matches (not (action = \"enforcement\"))"))
+                .contains("role-1", "role-2")
+                .doesNotContain("role-3", "policy-1");   // their only rule has enforcement
+    }
+
+    @Test
+    public void test640ConditionsApplyToOneRule() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule matches (constraint = \"exclusion\" and action = \"enforcement\")"))
+                .contains("policy-1")
+                .doesNotContain("role-1", "role-3");     // role-1: exclusion without enforcement; role-3: the reverse
+    }
+
+    @Test
+    public void test690UnknownConstraintFindsNothing() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule/constraint = \"noSuchConstraint\""))
+                .isEmpty();
+    }
+
+    @Test
     public void test900DeletingObjectDeletesItsIndex() throws Exception {
         OperationResult result = createOperationResult();
 
@@ -773,5 +831,13 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                 .map(ref -> ref.targetOid.toString())
                 .toList();
     }
+    private List<String> searchNames(Class<? extends ObjectType> type, String axiomQuery) throws Exception {
+        ObjectFilter filter = prismContext.createQueryParser().parseFilter(type, axiomQuery);
+        ObjectQuery query = prismContext.queryFactory().createQuery(filter);
+        return repositoryService.searchObjects(type, query, null, createOperationResult()).stream()
+                .map(o -> o.getName().getOrig())
+                .toList();
+    }
+
 
 }

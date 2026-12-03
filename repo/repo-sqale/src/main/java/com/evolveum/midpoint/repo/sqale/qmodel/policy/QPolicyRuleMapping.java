@@ -39,8 +39,6 @@ public class QPolicyRuleMapping<OR extends MObject>
     public static final String DEFAULT_ALIAS_NAME = "pr";
     private static QPolicyRuleMapping<?> instance;
 
-    // private final MContainerType containerType;
-    //private final ItemPath path;
 
     public static <OR extends MObject> QPolicyRuleMapping<OR> init(@NotNull SqaleRepoContext ctx) {
         if (needsInitialization(instance, ctx)) {

@@ -12,6 +12,9 @@ import java.util.Collection;
 import java.util.UUID;
 import javax.xml.namespace.QName;
 
+import com.evolveum.midpoint.schema.constants.SchemaConstants;
+
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
 import com.evolveum.midpoint.repo.sqale.SqaleRepoContext;
@@ -40,6 +43,18 @@ public final class PolicyRuleIndexSupport {
         return names.stream()
                 .map(name -> repositoryContext.processCacheableUri(QNameUtil.qNameToUri(name)))
                 .toArray(Integer[]::new);
+    }
+
+    /**
+     * ID of a constraint or action name for searching, without registering it.
+     * A name without namespace, as written in a query, means the common namespace.
+     * A name never stored gives UNKNOWN_ID, so the filter matches nothing.
+     */
+    static Integer uriIdForSearch(SqaleRepoContext ctx, QName name) {
+        QName qualified = StringUtils.isEmpty(name.getNamespaceURI())
+                ? new QName(SchemaConstants.NS_C, name.getLocalPart())
+                : name;
+        return ctx.searchCachedUriId(qualified);
     }
 
     /**

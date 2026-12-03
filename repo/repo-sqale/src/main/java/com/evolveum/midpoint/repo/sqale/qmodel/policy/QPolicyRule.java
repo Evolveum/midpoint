@@ -42,6 +42,9 @@ public class QPolicyRule<OR extends MObject> extends QContainer<MPolicyRule, OR>
     public QPolicyRule(String variable, String schema, String table) {
         super(MPolicyRule.class, variable, schema, table);
     }
+    public QPolicyRule(String variable,  String table) {
+        super(MPolicyRule.class, variable, DEFAULT_SCHEMA_NAME, table);
+    }
 
     @Override
     public BooleanExpression isOwnedBy(OR ownerRow) { return ownerOid.eq(ownerRow.oid); }

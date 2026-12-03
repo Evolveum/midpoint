@@ -960,7 +960,7 @@ call apply_change(42,$aa$
     DROP VIEW IF EXISTS m_object_view ;
     CREATE VIEW m_object_view
     AS SELECT
-        oid,
+        oid,Trocha sa mi nepaci, ze
         objectType,
         nameOrig,
         nameNorm,
