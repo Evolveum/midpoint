@@ -57,6 +57,12 @@ public class SqaleDatabaseInitializer {
      */
     private static final long INITIALIZATION_LOCK_KEY = 0x6D706462696E6974L;
 
+    /**
+     * Maximum time to wait for the lock held by another process.
+     * TODO review: the value of the timeout (5 minutes); is it necessary at all?
+     */
+    private static final int INITIALIZATION_LOCK_TIMEOUT_SECONDS = 300;
+
     private final DataSource dataSource;
     private final SqaleUtils.VersionedComponent component;
 
@@ -118,10 +124,12 @@ public class SqaleDatabaseInitializer {
         LOGGER.debug("Acquiring database initialization lock, waiting if it is held by another process.");
         try (PreparedStatement stmt = connection.prepareStatement("SELECT pg_advisory_lock(?)")) {
             stmt.setLong(1, INITIALIZATION_LOCK_KEY);
+            stmt.setQueryTimeout(INITIALIZATION_LOCK_TIMEOUT_SECONDS);
             stmt.execute();
         } catch (SQLException e) {
             throw new SystemException("Couldn't acquire database initialization lock for "
-                    + component.humanReadableName + ": " + e.getMessage(), e);
+                    + component.humanReadableName + " (another process may still be initializing the database): "
+                    + e.getMessage(), e);
         }
     }
 
