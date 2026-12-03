@@ -120,6 +120,12 @@ public class SqaleRepositoryBeanConfig {
             SqaleRepositoryConfiguration repositoryConfiguration,
             SchemaService schemaService,
             DataSource dataSource) {
+        if (repositoryConfiguration.isInitialize()) {
+            // Must be done before the repository context checks the DB schema version.
+            new SqaleDatabaseInitializer(dataSource, SqaleUtils.VersionedComponent.REPOSITORY)
+                    .initializeIfEmpty();
+        }
+
         QueryModelMappingRegistry mappingRegistry = new QueryModelMappingRegistry();
         SqaleRepoContext repositoryContext = new SqaleRepoContext(
                 repositoryConfiguration, dataSource, schemaService, mappingRegistry,
