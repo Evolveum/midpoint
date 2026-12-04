@@ -20,6 +20,7 @@ import com.evolveum.midpoint.repo.sqale.qmodel.assignment.MAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.policy.QIndexedPolicyRuleMapping;
 
+import com.evolveum.midpoint.repo.sqale.qmodel.ref.QReferenceMapping;
 import com.evolveum.midpoint.repo.sqlbase.mapping.TableRelationResolver;
 
 import com.evolveum.midpoint.xml.ns._public.common.common_3.IndexedPolicyRulesType;
@@ -92,6 +93,10 @@ public class QAssignmentHolderMapping<
                 TableRelationResolver.usingSubquery(
                         indexedRuleMapping,
                         (o, r) -> o.oid.eq(r.ownerOid)));
+        // policyRef of task activities; other assignment holders have no rows in m_ref_task_policy
+//noinspection unchecked,rawtypes
+        indexedPolicyRules.addRefMapping(IndexedPolicyRulesType.F_POLICY_REF,
+                (QReferenceMapping) QObjectReferenceMapping.initForTaskPolicy(repositoryContext));
     }
 
     @Override

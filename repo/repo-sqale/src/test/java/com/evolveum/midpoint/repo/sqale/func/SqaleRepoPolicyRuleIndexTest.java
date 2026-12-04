@@ -846,6 +846,18 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     }
 
     @Test
+    public void test680TaskByPolicyRef() throws Exception {
+        assertThat(searchNames(TaskType.class,
+                "indexedPolicyRules/policyRef matches (oid = \"" + ROLE_Y_OID + "\")"))
+                .contains("task-1")                       // policyRef to Y after test480
+                .doesNotContain("task-2", "task-3");
+
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRef matches (oid = \"" + ROLE_Y_OID + "\")"))
+                .isEmpty();                               // roles have no activity policyRef
+    }
+
+    @Test
     public void test690UnknownConstraintFindsNothing() throws Exception {
         assertThat(searchNames(AbstractRoleType.class,
                 "indexedPolicyRules/policyRule/constraint = \"noSuchConstraint\""))
