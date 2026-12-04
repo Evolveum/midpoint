@@ -775,6 +775,59 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     }
 
     @Test
+    public void test650ExclusionTargetIsNotRequirementTarget() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule/exclusion/targetRef matches (oid = \"" + ROLE_Y_OID + "\")"))
+                .contains("role-1", "policy-1")
+                .doesNotContain("role-2", "role-3");
+
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule/requirement/targetRef matches (oid = \"" + ROLE_X_OID + "\")"))
+                .contains("role-2")
+                .doesNotContain("role-1", "role-3");      // role-3 refers to X too, but by hasAssignment
+    }
+
+    @Test
+    public void test655HasAssignmentTarget() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule/hasAssignment/targetRef matches (oid = \"" + ROLE_X_OID + "\")"))
+                .contains("role-3")
+                .doesNotContain("role-2");                // requirement of the same target
+    }
+
+    @Test
+    public void test657ArchetypeTarget() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule/exclusion/targetArchetypeRef matches (oid = \"" + ARCHETYPE_OID + "\")"))
+                .contains("policy-1")
+                .doesNotContain("role-1");
+    }
+
+    @Test
+    public void test660MarkRef() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule/markRef matches (oid = \"" + TARGET_MARK_OID + "\")"))
+                .contains("role-3")                       // inducement added in test430
+                .doesNotContain("role-1");                // its mark was removed with the rule in test420
+    }
+
+    @Test
+    public void test662MarkRuleTarget() throws Exception {
+        assertThat(searchNames(MarkType.class,
+                "indexedPolicyRules/policyRule/hasAssignment/targetRef matches (oid = \"" + ROLE_Y_OID + "\")"))
+                .contains("mark-1");                      // rule 5 from test450, through m_ref_policy_rule
+    }
+
+    @Test
+    public void test665ReferenceAndActionOnOneRule() throws Exception {
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule matches (action = \"enforcement\""
+                        + " and exclusion/targetRef matches (oid = \"" + ROLE_Y_OID + "\"))"))
+                .contains("policy-1")
+                .doesNotContain("role-1");                // exclusion of Y, but only notification
+    }
+
+    @Test
     public void test670SearchTaskActivityRule() throws Exception {
         assertThat(searchNames(TaskType.class,
                 "indexedPolicyRules/policyRule matches (location = \"activity\" and constraint = \"modification\")"))

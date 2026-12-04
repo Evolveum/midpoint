@@ -1738,13 +1738,13 @@ call apply_change(72, $aa$
             FROM m_policy_rule;
 
     CREATE VIEW m_ref_indexed_policy_rule AS
-        SELECT ownerOid, ownerType, assignmentCid AS ruleCid, policyReferenceType,
-                referenceType, targetOid, targetType, relationId
-            FROM m_ref_assignment_policy_rule
-        UNION ALL
-        SELECT ownerOid, ownerType, policyRuleCid AS ruleCid, policyReferenceType,
-                referenceType, targetOid, targetType, relationId
-            FROM m_ref_policy_rule;
+    SELECT ownerOid, ownerType, assignmentCid AS policyRuleCid, policyReferenceType,
+            referenceType, targetOid, targetType, relationId
+        FROM m_ref_assignment_policy_rule
+    UNION ALL
+    SELECT ownerOid, ownerType, policyRuleCid, policyReferenceType,
+            referenceType, targetOid, targetType, relationId
+        FROM m_ref_policy_rule;
 $aa$);
 
 

@@ -4130,13 +4130,13 @@ CREATE VIEW m_indexed_policy_rule AS
 
 -- @description: Presents references of policy rules from both storages as one read-only relation for searching.
 CREATE VIEW m_ref_indexed_policy_rule AS
-    SELECT ownerOid, ownerType, assignmentCid AS ruleCid, policyReferenceType,
-            referenceType, targetOid, targetType, relationId
-        FROM m_ref_assignment_policy_rule
-    UNION ALL
-    SELECT ownerOid, ownerType, policyRuleCid AS ruleCid, policyReferenceType,
-            referenceType, targetOid, targetType, relationId
-        FROM m_ref_policy_rule;
+SELECT ownerOid, ownerType, assignmentCid AS policyRuleCid, policyReferenceType,
+       referenceType, targetOid, targetType, relationId
+FROM m_ref_assignment_policy_rule
+UNION ALL
+SELECT ownerOid, ownerType, policyRuleCid, policyReferenceType,
+       referenceType, targetOid, targetType, relationId
+FROM m_ref_policy_rule;
 -- endregion
 
 

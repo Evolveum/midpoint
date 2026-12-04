@@ -51,6 +51,10 @@ public class QPolicyRuleReference extends QReference<MPolicyRuleReference, MPoli
         super(MPolicyRuleReference.class, variable, schema, table);
     }
 
+    public QPolicyRuleReference(String variable, String table) {
+        super(MPolicyRuleReference.class, variable, DEFAULT_SCHEMA_NAME, table);
+    }
+
     @Override
     public BooleanExpression isOwnedBy(MPolicyRule ownerRow) {
         return ownerOid.eq(ownerRow.ownerOid)

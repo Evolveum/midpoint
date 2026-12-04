@@ -6,10 +6,16 @@
 
 package com.evolveum.midpoint.repo.sqale.qmodel.policy;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import javax.xml.namespace.QName;
 
+import com.evolveum.midpoint.prism.path.ItemPath;
+import com.evolveum.midpoint.repo.sqale.mapping.SqaleNestedMapping;
 import com.evolveum.midpoint.repo.sqlbase.mapping.DefaultItemSqlMapper;
+
+import com.evolveum.midpoint.xml.ns._public.common.common_3.IndexedPolicyConstraintTargetsType;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -72,6 +78,26 @@ public class QIndexedPolicyRuleMapping<OR extends MObject>
                 null));
         addItemMapping(IndexedPolicyRuleType.F_LOCATION,
                 new DefaultItemSqlMapper<>(ctx -> new PolicyRuleLocationFilterProcessor(ctx)));
+        // references: one ref mapping per reference type, placed at its path under policyRule
+        Map<QName, SqaleNestedMapping<IndexedPolicyConstraintTargetsType, QPolicyRule<OR>, MPolicyRule>>
+                constraintMappings = new HashMap<>();
+        for (MPolicyReferenceType type : MPolicyReferenceType.values()) {
+            QIndexedPolicyRuleReferenceMapping<OR> refMapping =
+                    QIndexedPolicyRuleReferenceMapping.initForType(type, repositoryContext);
+            ItemPath path = type.getPath();
+            if (path.size() == 1) {
+                // markRef directly in the rule
+                addRefMapping(path.firstName(), refMapping);
+            } else {
+                // exclusion/targetRef, …: nested mapping per constraint kind, created once
+                constraintMappings
+                        .computeIfAbsent(path.firstName(),
+                                name -> addNestedMapping(name, IndexedPolicyConstraintTargetsType.class))
+                        .addRefMapping(path.lastName(), refMapping);
+            }
+        }
+
+
 
 
     }
