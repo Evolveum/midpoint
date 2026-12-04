@@ -9,6 +9,8 @@ package com.evolveum.midpoint.repo.sqale.qmodel.policy;
 import java.util.Objects;
 import javax.xml.namespace.QName;
 
+import com.evolveum.midpoint.repo.sqlbase.mapping.DefaultItemSqlMapper;
+
 import org.jetbrains.annotations.NotNull;
 
 import com.evolveum.midpoint.prism.PrismConstants;
@@ -68,6 +70,8 @@ public class QIndexedPolicyRuleMapping<OR extends MObject>
                 q -> q.policyRuleActions, Integer.class, "INTEGER",
                 (QName name) -> PolicyRuleIndexSupport.uriIdForSearch(repositoryContext, name),
                 null));
+        addItemMapping(IndexedPolicyRuleType.F_LOCATION,
+                new DefaultItemSqlMapper<>(ctx -> new PolicyRuleLocationFilterProcessor(ctx)));
 
 
     }

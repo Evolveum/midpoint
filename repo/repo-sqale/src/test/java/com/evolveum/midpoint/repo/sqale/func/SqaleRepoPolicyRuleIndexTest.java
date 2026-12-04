@@ -763,6 +763,36 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
     }
 
     @Test
+    public void test645SearchByLocation() throws Exception {
+        // rule with exclusion in an inducement, not in an assignment
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule matches (location = \"inducement\" and constraint = \"exclusion\")"))
+                .contains("role-1", "policy-1");
+        assertThat(searchNames(AbstractRoleType.class,
+                "indexedPolicyRules/policyRule matches (location = \"assignment\")"))
+                .contains("role-2")                         // requirement in an assignment
+                .doesNotContain("role-1", "role-3", "policy-1");
+    }
+
+    @Test
+    public void test670SearchTaskActivityRule() throws Exception {
+        assertThat(searchNames(TaskType.class,
+                "indexedPolicyRules/policyRule matches (location = \"activity\" and constraint = \"modification\")"))
+                .contains("task-1")                         // rule 200 after test480
+                .doesNotContain("task-2", "task-3");
+    }
+
+    @Test
+    public void test675SearchMarkRuleByLocation() throws Exception {
+        assertThat(searchNames(MarkType.class,
+                "indexedPolicyRules/policyRule matches (location = \"mark\" and constraint = \"hasAssignment\")"))
+                .contains("mark-1");
+        assertThat(searchNames(MarkType.class,
+                "indexedPolicyRules/policyRule matches (location = \"activity\")"))
+                .doesNotContain("mark-1");                  // a mark has no activity rules
+    }
+
+    @Test
     public void test690UnknownConstraintFindsNothing() throws Exception {
         assertThat(searchNames(AbstractRoleType.class,
                 "indexedPolicyRules/policyRule/constraint = \"noSuchConstraint\""))
