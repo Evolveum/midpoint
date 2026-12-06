@@ -22,12 +22,9 @@ import com.evolveum.midpoint.gui.impl.component.tile.TileTablePanel;
 import com.evolveum.midpoint.gui.impl.component.wizard.collapse.CollapsedItem;
 import com.evolveum.midpoint.gui.impl.component.wizard.collapse.DrawerModel;
 import com.evolveum.midpoint.gui.impl.prism.wrapper.ExpressionWrapper;
-import com.evolveum.midpoint.model.common.expression.ExpressionProfileManager;
 import com.evolveum.midpoint.prism.PrismContext;
 
 import com.evolveum.midpoint.schema.expression.ExpressionProfile;
-import com.evolveum.midpoint.task.api.Task;
-import com.evolveum.midpoint.util.exception.SecurityViolationException;
 import com.evolveum.midpoint.web.component.AjaxButton;
 import com.evolveum.midpoint.web.component.AjaxIconButton;
 import com.evolveum.midpoint.web.component.data.Table;
@@ -48,6 +45,7 @@ import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.EnumChoiceRenderer;
 import org.apache.wicket.model.IModel;
+import org.apache.wicket.model.LambdaModel;
 import org.apache.wicket.model.Model;
 
 import com.evolveum.midpoint.gui.api.component.BasePanel;
@@ -91,40 +89,48 @@ public class ExpressionPanel extends BasePanel<ExpressionType> {
 
     public enum RecognizedEvaluator {
 
-        AS_IS(ExpressionEvaluatorType.AS_IS, null, null),
+        AS_IS(ExpressionEvaluatorType.AS_IS, null, null, null),
         LITERAL(ExpressionEvaluatorType.LITERAL,
                 SimpleValueExpressionPanel.class,
-                "ExpressionEvaluatorType.LITERAL.show.button"),
+                "ExpressionEvaluatorType.LITERAL.show.button",
+                "ExpressionEvaluatorType.LITERAL.apply"),
         SCRIPT(ExpressionEvaluatorType.SCRIPT,
                 ScriptExpressionPanel.class,
-                "ExpressionEvaluatorType.SCRIPT.show.button"),
+                "ExpressionEvaluatorType.SCRIPT.show.button",
+                "ExpressionEvaluatorType.SCRIPT.apply"),
         GENERATE(ExpressionEvaluatorType.GENERATE,
                 GenerateExpressionPanel.class,
-                "ExpressionEvaluatorType.GENERATE.show.button"),
+                "ExpressionEvaluatorType.GENERATE.show.button",
+                "ExpressionEvaluatorType.GENERATE.apply"),
         ASSOCIATION_FROM_LINK(ExpressionEvaluatorType.ASSOCIATION_FROM_LINK,
-                AssociationFromLinkPanel.class,
-                null),
+                AssociationFromLinkPanel.class, null, null),
         SHADOW_OWNER_REFERENCE_SEARCH(ExpressionEvaluatorType.SHADOW_OWNER_REFERENCE_SEARCH,
                 ShadowOwnerReferenceSearchExpressionPanel.class,
-                "ExpressionEvaluatorType.SHADOW_OWNER_REFERENCE_SEARCH.show.button"),
+                "ExpressionEvaluatorType.SHADOW_OWNER_REFERENCE_SEARCH.show.button",
+                "ExpressionEvaluatorType.SHADOW_OWNER_REFERENCE_SEARCH.apply"),
         PATH(ExpressionEvaluatorType.PATH,
                 PathExpressionPanel.class,
-                "ExpressionEvaluatorType.PATH.show.button"),
+                "ExpressionEvaluatorType.PATH.show.button",
+                "ExpressionEvaluatorType.PATH.apply"),
         FILTER(ExpressionEvaluatorType.FILTER,
                 FilterExpressionPanel.class,
-                "ExpressionEvaluatorType.FILTER.show.button"),
-        NULL(ExpressionEvaluatorType.NULL,
-                null, null);
+                "ExpressionEvaluatorType.FILTER.show.button",
+                "ExpressionEvaluatorType.FILTER.apply"),
+        NULL(ExpressionEvaluatorType.NULL, null, null, null);
 
         private final ExpressionEvaluatorType type;
         private final Class<? extends EvaluatorExpressionPanel> evaluatorPanel;
         private final String buttonLabelKeyPrefix;
+        private final String applyButtonLabel;
 
         RecognizedEvaluator(
-                ExpressionEvaluatorType type, Class<? extends EvaluatorExpressionPanel> evaluatorPanel, String buttonLabelKeyPrefix) {
+                ExpressionEvaluatorType type,
+                Class<? extends EvaluatorExpressionPanel> evaluatorPanel,
+                String buttonLabelKeyPrefix, String applyButtonLabel) {
             this.type = type;
             this.evaluatorPanel = evaluatorPanel;
             this.buttonLabelKeyPrefix = buttonLabelKeyPrefix;
+            this.applyButtonLabel = applyButtonLabel;
         }
     }
 
@@ -382,14 +388,8 @@ public class ExpressionPanel extends BasePanel<ExpressionType> {
                 helpModel.reset();
             }
         });
-
-        dropDown.getBaseFormComponent().add(AttributeAppender.append("style", (IModel<String>) () -> {
-            if (isButtonShow()) {
-                return "border-bottom-right-radius: 0; border-top-right-radius: 0;";
-            }
-            return null;
-        }));
-
+        dropDown.getBaseFormComponent().add(AttributeAppender.append(
+                "style", "border-bottom-right-radius: 0; border-top-right-radius: 0;"));
         return dropDown;
     }
 
@@ -424,27 +424,18 @@ public class ExpressionPanel extends BasePanel<ExpressionType> {
         return dropDown;
     }
 
-    private boolean isButtonShow() {
-        RecognizedEvaluator type = typeModel.getObject();
-        return type != null && type.evaluatorPanel != null && type.buttonLabelKeyPrefix != null && !isReadOnly();
-    }
+//    private boolean isButtonShow() {
+//        RecognizedEvaluator type = typeModel.getObject();
+//        return type != null && type.evaluatorPanel != null && type.buttonLabelKeyPrefix != null && !isReadOnly();
+//    }
 
     private AjaxIconButton createTypeButton() {
-        RecognizedEvaluator type = typeModel.getObject();
-
-        AjaxIconButton typeButton = new AjaxIconButton(ID_TYPE_BUTTON, Model.of("fa fa-gear"),
-                () -> type != null
-                        ? getPageBase().createStringResource(
-                        type.buttonLabelKeyPrefix + "." + isEvaluatorPanelExpanded()).getString() : "") {
+        AjaxIconButton typeButton = new AjaxIconButton(
+                ID_TYPE_BUTTON, Model.of("fa fa-gear"), LambdaModel.of(ExpressionPanel.this::getTypeButtonTitle)) {
             @Override
             public void onClick(AjaxRequestTarget target) {
                 if (isInTable()) {
-                    if (RecognizedEvaluator.SCRIPT.equals(typeModel.getObject())) {
-                        showScriptDrawer(target);
-                        return;
-                    }
-                    DrawerModel drawerModel = new DrawerModel(Model.ofList(getDrawerCollapsedItems()));
-                    getPageBase().showDrawer(drawerModel, target);
+                    showEvaluatorDrawer(target);
                 } else {
                     isEvaluatorPanelExpanded = !isEvaluatorPanelExpanded;
                     if (ExpressionPanel.this.getModelObject() != null
@@ -461,33 +452,58 @@ public class ExpressionPanel extends BasePanel<ExpressionType> {
                 }
             }
         };
-        typeButton.add(new VisibleBehaviour(this::isButtonShow));
         typeButton.setOutputMarkupId(true);
         return typeButton;
     }
 
-    private void showScriptDrawer(AjaxRequestTarget target) {
-        ExpressionType expression = getModelObject();
-        editedExpression = Model.of(expression != null ? expression.clone() : new ExpressionType());
+    private String getTypeButtonTitle() {
+        RecognizedEvaluator type = typeModel.getObject();
+        String key;
+        if (type != null && StringUtils.isNotEmpty(type.buttonLabelKeyPrefix)) {
+            key = type.buttonLabelKeyPrefix + "." + isEvaluatorPanelExpanded();
+        } else {
+            key = "EvaluatorExpressionPanel.editDescription";
+        }
+        return getPageBase().createStringResource(key).getString();
+    }
 
-        DrawerModel drawerModel = new ScriptExpressionDrawerModel(
-                Model.ofList(getDrawerCollapsedItems()), editedExpression) {
+    private void showEvaluatorDrawer(AjaxRequestTarget target) {
+        initEditedExpressionModel();
+        DrawerModel drawerModel = new EvaluatorExpressionDrawerModel(
+                Model.ofList(getDrawerCollapsedItems()), getDrawerEditModel(), createApplyLabelModel()) {
 
             @Override
             protected void storePerformed(ExpressionType edited, AjaxRequestTarget target) {
-                getModel().setObject(ExpressionUtil.hasEvaluatorContent(edited) ? edited : null);
-                closeScriptDrawer(target);
+                storeExpressionFromDrawer(edited, target);
             }
 
             @Override
             protected void closePerformed(AjaxRequestTarget target) {
-                closeScriptDrawer(target);
+                closeExpressionDrawer(target);
             }
         };
         getPageBase().showDrawer(drawerModel, target);
     }
 
-    private void closeScriptDrawer(AjaxRequestTarget target) {
+    private IModel<String> createApplyLabelModel() {
+        RecognizedEvaluator type = typeModel.getObject();
+        if (type != null && StringUtils.isNotEmpty(type.applyButtonLabel)) {
+            return createStringResource(type.applyButtonLabel);
+        }
+        return createStringResource("EvaluatorExpressionPanel.applyDescription");
+    }
+
+    private void storeExpressionFromDrawer(ExpressionType edited, AjaxRequestTarget target) {
+        getModel().setObject(ExpressionUtil.hasDescription(edited) || ExpressionUtil.hasEvaluatorContent(edited) ? edited : null);
+        closeExpressionDrawer(target);
+    }
+
+    private void initEditedExpressionModel() {
+        ExpressionType expression = getModelObject();
+        editedExpression = Model.of(expression != null ? expression.clone() : new ExpressionType());
+    }
+
+    private void closeExpressionDrawer(AjaxRequestTarget target) {
         editedExpression = null;
         getPageBase().hideDrawer(target);
 
@@ -529,28 +545,30 @@ public class ExpressionPanel extends BasePanel<ExpressionType> {
     }
 
     private WebMarkupContainer createEvaluatorPanel(String id, boolean isInPopup, IModel<ExpressionType> model) {
+        BasePanel<ExpressionType> evaluatorPanel = null;
+
         RecognizedEvaluator type = typeModel.getObject();
         if (type != null && type.evaluatorPanel != null) {
             try {
                 Constructor<? extends BasePanel<ExpressionType>> constructor =
                         type.evaluatorPanel.getConstructor(String.class, IModel.class, IModel.class, IModel.class);
-                BasePanel<ExpressionType> evaluatorPanel =
-                        constructor.newInstance(id, model, parent, (IModel<QName>) this::resolveExpressionTargetType);
-                evaluatorPanel.setOutputMarkupId(true);
-                evaluatorPanel.add(new VisibleBehaviour(() -> isInPopup || isEvaluatorPanelExpanded()));
-                if (!isInTable()) {
-                    evaluatorPanel.add(AttributeAppender.append("class", "ps-3"));
-                }
-                return evaluatorPanel;
+                evaluatorPanel = constructor.newInstance(id, model, parent, (IModel<QName>) this::resolveExpressionTargetType);
             } catch (NoSuchMethodException | InstantiationException | IllegalAccessException | InvocationTargetException e) {
                 LOGGER.error("Couldn't create panel for expression evaluator by constructor for class {} with parameters type: "
                         + "String, IModel, IModel", type.evaluatorPanel.getSimpleName());
             }
         }
-        WebMarkupContainer invisiblePanel = new WebMarkupContainer(id);
-        invisiblePanel.add(VisibleBehaviour.ALWAYS_INVISIBLE);
-        invisiblePanel.setOutputMarkupId(true);
-        return invisiblePanel;
+
+        if (evaluatorPanel == null) {
+            evaluatorPanel = new EvaluatorExpressionPanel(id, model, (IModel<QName>) this::resolveExpressionTargetType);
+        }
+
+        evaluatorPanel.setOutputMarkupId(true);
+        evaluatorPanel.add(new VisibleBehaviour(() -> isInPopup || isEvaluatorPanelExpanded()));
+        if (!isInTable()) {
+            evaluatorPanel.add(AttributeAppender.append("class", "ps-3"));
+        }
+        return evaluatorPanel;
     }
 
     private boolean isEvaluatorPanelExpanded() {
