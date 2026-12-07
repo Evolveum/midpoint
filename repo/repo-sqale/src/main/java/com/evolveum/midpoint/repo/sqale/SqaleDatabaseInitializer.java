@@ -171,9 +171,9 @@ public class SqaleDatabaseInitializer {
         }
 
         LOGGER.warn("Database initialization for {} was requested, but the database is not empty"
-                        + " and doesn't contain initialized {}. Skipping initialization,"
-                        + " the database must be cleaned up (e.g. by dropping the schema) or re-initialized.",
-                component.humanReadableName, component.humanReadableName);
+                        + " and there is no midPoint schema version. The creation scripts were not run."
+                        + "Use an empty database, or drop the existing tables, and restart midPoint.",
+                component.humanReadableName);
         return false;
     }
 
