@@ -153,17 +153,15 @@ public class ConnectorAdvisoryRefreshActivityHandler
     public void refreshResource(@NotNull String resourceOid, @NotNull Task task, @NotNull OperationResult result) throws CommonException {
         AvailabilitySnapshot snapshot = createAvailabilitySnapshot(getConnectors(result), getNodes(result));
         PrismObject<ResourceType> resourceObject = getResource(resourceOid, result);
-        if (ResourceTypeUtil.isAbstract(resourceObject.asObjectable())) {
-            result.addReturn("connectorAdvisoryRefreshSkippedAbstractResource", true);
-            return;
-        }
         refreshResource(resourceObject, snapshot, task, result);
     }
 
     ResourceRefreshResult refreshResource(PrismObject<ResourceType> resourceObject, AvailabilitySnapshot snapshot,
             Task task, OperationResult result) throws CommonException {
         ResourceType resource = resourceObject.asObjectable();
-        var references = resolveConnectorReferences(resource, result);
+        var references = ResourceTypeUtil.isAbstract(resource)
+                ? List.<ResourceManager.ResolvedConnectorReference>of()
+                : resolveConnectorReferences(resource, result);
         references.forEach(reference ->
                 LOGGER.debug("Resolved connector reference on resource {}: holder={}, path={}, connectorOid={}",
                         resource.getOid(), reference.holderRef(), reference.path(), reference.connectorOid()));

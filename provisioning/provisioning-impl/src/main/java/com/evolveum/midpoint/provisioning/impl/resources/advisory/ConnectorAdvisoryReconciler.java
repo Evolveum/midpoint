@@ -21,6 +21,7 @@ import com.evolveum.midpoint.prism.xml.XmlTypeConverter;
 import com.evolveum.midpoint.provisioning.impl.resources.ResourceManager;
 import com.evolveum.midpoint.repo.api.PreconditionViolationException;
 import com.evolveum.midpoint.schema.result.OperationResult;
+import com.evolveum.midpoint.schema.util.ResourceTypeUtil;
 import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil;
 import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil.AdvisoryIdentity;
 import com.evolveum.midpoint.util.exception.CommonException;
@@ -71,7 +72,9 @@ final class ConnectorAdvisoryReconciler {
             OperationResult result) throws CommonException {
         PrismObject<ResourceType> currentResourceObject = activityHandler.getResource(resourceOid, result);
         ResourceType currentResource = currentResourceObject.asObjectable();
-        if (!Objects.equals(evaluatedResourceVersion, currentResource.getVersion())) {
+        if (ResourceTypeUtil.isAbstract(currentResource)) {
+            references = List.of();
+        } else if (!Objects.equals(evaluatedResourceVersion, currentResource.getVersion())) {
             references = activityHandler.resolveConnectorReferences(currentResource, result);
         }
 

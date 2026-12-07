@@ -15,7 +15,6 @@ import com.evolveum.midpoint.repo.common.activity.run.ActivityRunInstantiationCo
 import com.evolveum.midpoint.repo.common.activity.run.ActivityRunResult;
 import com.evolveum.midpoint.repo.common.activity.run.LocalActivityRun;
 import com.evolveum.midpoint.schema.result.OperationResult;
-import com.evolveum.midpoint.schema.util.ResourceTypeUtil;
 import com.evolveum.midpoint.task.api.RunningTask;
 import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.logging.Trace;
@@ -117,11 +116,6 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
                     return standardRunResult();
                 }
                 ResourceType resource = resourceObject.asObjectable();
-                if (ResourceTypeUtil.isAbstract(resource)) {
-                    incrementOutcomeProgress(ItemProcessingOutcomeType.SKIP);
-                    continue;
-                }
-
                 OperationResult resourceResult = result.createMinorSubresult(OP_REFRESH_RESOURCE_ADVISORIES);
                 resourceResult.addParam("resourceOid", resource.getOid());
                 try {
