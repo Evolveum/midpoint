@@ -122,6 +122,7 @@ public class QSimulationResultMapping
 
     @Override
     protected void customizeFullObjectItemsToSkip(PathSet mutableSet) {
+        super.customizeFullObjectItemsToSkip(mutableSet);
         mutableSet.add(F_PROCESSED_OBJECT);
     }
 

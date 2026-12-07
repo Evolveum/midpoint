@@ -98,6 +98,7 @@ public class QLookupTableMapping
 
     @Override
     protected void customizeFullObjectItemsToSkip(PathSet mutableSet) {
+        super.customizeFullObjectItemsToSkip(mutableSet);
         mutableSet.add(F_ROW);
     }
 

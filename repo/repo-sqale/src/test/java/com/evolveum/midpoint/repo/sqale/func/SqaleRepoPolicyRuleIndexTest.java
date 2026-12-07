@@ -25,6 +25,7 @@ import com.evolveum.midpoint.schema.policy.IndexedRef;
 import com.evolveum.midpoint.schema.result.OperationResult;
 
 import com.evolveum.midpoint.util.exception.SchemaException;
+import com.evolveum.midpoint.util.exception.SystemException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
 import org.testng.annotations.BeforeClass;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
 
@@ -862,6 +864,67 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
         assertThat(searchNames(AbstractRoleType.class,
                 "indexedPolicyRules/policyRule/constraint = \"noSuchConstraint\""))
                 .isEmpty();
+    }
+
+    @Test
+    public void test700ReplacingWrapperIsRejected() {
+        assertThatThrownBy(() -> repositoryService.modifyObject(RoleType.class, role1Oid,
+                prismContext.deltaFor(RoleType.class)
+                        .item(RoleType.F_INDEXED_POLICY_RULES)
+                        .replace(new IndexedPolicyRulesType())
+                        .asItemDeltas(),
+                createOperationResult()))
+                .isInstanceOf(SystemException.class)
+                .hasMessageContaining("maintained by the repository");
+    }
+
+    @Test
+    public void test710AddingRuleUnderWrapperIsRejected() {
+        assertThatThrownBy(() -> repositoryService.modifyObject(RoleType.class, role1Oid,
+                prismContext.deltaFor(RoleType.class)
+                        .item(RoleType.F_INDEXED_POLICY_RULES, IndexedPolicyRulesType.F_POLICY_RULE)
+                        .add(new IndexedPolicyRuleType())
+                        .asItemDeltas(),
+                createOperationResult()))
+                .isInstanceOf(SystemException.class)
+                .hasMessageContaining("maintained by the repository");
+    }
+
+    @Test
+    public void test720AddingObjectWithWrapperIsRejected() throws Exception {
+        RoleType role = new RoleType()
+                .name("role-with-wrapper")
+                .indexedPolicyRules(new IndexedPolicyRulesType()
+                        .policyRule(new IndexedPolicyRuleType()
+                                .constraint(PolicyConstraintsType.F_EXCLUSION)));
+
+        assertThatThrownBy(() -> repositoryService.addObject(role.asPrismObject(), null, createOperationResult()))
+                .isInstanceOf(SchemaException.class)
+                .hasMessageContaining("maintained by the repository");
+
+        and("nothing was stored");
+        assertThat(searchNames(RoleType.class, "name = \"role-with-wrapper\"")).isEmpty();
+    }
+
+    @Test
+    public void test730WrapperIsNeverReturnedButCanBeSearched() throws Exception {
+        OperationResult result = createOperationResult();
+
+        when("objects with indexed rules are read");
+        RoleType role = repositoryService.getObject(RoleType.class, role1Oid, null, result).asObjectable();
+        TaskType task = repositoryService.getObject(TaskType.class, task1Oid, null, result).asObjectable();
+        MarkType mark = repositoryService.getObject(MarkType.class, mark1Oid, null, result).asObjectable();
+
+        then("the wrapper is not part of the object");
+        assertThat(role.getIndexedPolicyRules()).isNull();
+        assertThat(task.getIndexedPolicyRules()).isNull();      // QTaskMapping now calls super
+        assertThat(mark.getIndexedPolicyRules()).isNull();
+
+        and("the objects can still be searched by it");
+        assertThat(searchNames(AbstractRoleType.class, "indexedPolicyRules/policyRule exists"))
+                .contains("role-1");
+        assertThat(searchNames(TaskType.class, "indexedPolicyRules/policyRule exists"))
+                .contains("task-1");
     }
 
     @Test

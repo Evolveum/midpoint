@@ -14,10 +14,14 @@ import java.util.Objects;
 import com.evolveum.midpoint.prism.Containerable;
 import com.evolveum.midpoint.prism.PrismContainer;
 
+import com.evolveum.midpoint.prism.path.PathSet;
 import com.evolveum.midpoint.repo.sqale.SqaleUtils;
+import com.evolveum.midpoint.repo.sqale.mapping.SqaleItemSqlMapper;
 import com.evolveum.midpoint.repo.sqale.mapping.SqaleNestedMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.MAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignment;
+import com.evolveum.midpoint.repo.sqale.qmodel.policy.IndexedPolicyRulesDeltaProcessor;
+import com.evolveum.midpoint.repo.sqale.qmodel.policy.IndexedPolicyRulesResolver;
 import com.evolveum.midpoint.repo.sqale.qmodel.policy.QIndexedPolicyRuleMapping;
 
 import com.evolveum.midpoint.repo.sqale.qmodel.ref.QReferenceMapping;
@@ -88,6 +92,8 @@ public class QAssignmentHolderMapping<
         QIndexedPolicyRuleMapping<R> indexedRuleMapping = QIndexedPolicyRuleMapping.init(repositoryContext);
         SqaleNestedMapping<IndexedPolicyRulesType, Q, R> indexedPolicyRules =
                 addNestedMapping(F_INDEXED_POLICY_RULES, IndexedPolicyRulesType.class);
+        addRelationResolver(F_INDEXED_POLICY_RULES,new IndexedPolicyRulesResolver<>(indexedPolicyRules));
+        addItemMapping(F_INDEXED_POLICY_RULES,new SqaleItemSqlMapper<>(IndexedPolicyRulesDeltaProcessor::new));
         // an object has many rules → EXISTS subquery, not JOIN
         indexedPolicyRules.addRelationResolver(IndexedPolicyRulesType.F_POLICY_RULE,
                 TableRelationResolver.usingSubquery(
@@ -135,6 +141,11 @@ public class QAssignmentHolderMapping<
     @Override
     public void storeRelatedEntities(
             @NotNull R row, @NotNull S schemaObject, @NotNull JdbcSession jdbcSession) throws SchemaException {
+
+        if (schemaObject.getIndexedPolicyRules() != null) {
+            throw new SchemaException(
+                    "Indexed policy rules are maintained by the repository and cannot be provided: " + schemaObject);
+        }
         super.storeRelatedEntities(row, schemaObject, jdbcSession);
 
         List<AssignmentType> assignments = schemaObject.getAssignment();
@@ -150,4 +161,13 @@ public class QAssignmentHolderMapping<
         storeRefs(row, schemaObject.getRoleMembershipRef(),
                 QObjectReferenceMapping.getForRoleMembership(), jdbcSession);
     }
+
+    @Override
+    protected void customizeFullObjectItemsToSkip(PathSet mutableSet) {
+        super.customizeFullObjectItemsToSkip(mutableSet);
+        mutableSet.add(F_INDEXED_POLICY_RULES);   // derived from the tables, never stored in the object
+    }
+
+
+
 }

@@ -90,6 +90,7 @@ public class QAccessCertificationCampaignMapping
 
     @Override
     protected void customizeFullObjectItemsToSkip(PathSet mutableSet) {
+        super.customizeFullObjectItemsToSkip(mutableSet);
         mutableSet.add(F_CASE);
     }
 
