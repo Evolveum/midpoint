@@ -51,7 +51,7 @@ function resolvePatchedFile(packageName, patchPath) {
     const relative = patchPath.replaceAll('\\', '/').replace(/^\/+/, '');
     const packageRoot = path.join(nodeModulesDir, packageName);
     const file = path.resolve(nodeModulesDir, relative);
-    if (!file.startsWith(packageRoot + path.sep)) {
+    if (!packageRoot.startsWith(nodeModulesDir + path.sep) || !file.startsWith(packageRoot + path.sep)) {
         throw new Error(`path "${patchPath}" is not inside package ${packageName}`);
     }
     return file;
@@ -74,6 +74,15 @@ function applyAll() {
         }
         const packageName = match[1].replaceAll('+', '/');
         const patchVersion = match[2];
+
+        if (!PACKAGE_NAME.test(packageName)) {
+            errors.push(`${patchFile}: "${packageName}" is not a valid package name`);
+            continue;
+        }
+        if (!VERSION.test(patchVersion)) {
+            errors.push(`${patchFile}: "${patchVersion}" is not a valid version`);
+            continue;
+        }
         const version = installedVersion(packageName);
         if (version === null) {
             errors.push(`${patchFile}: package ${packageName} is not installed (remove the patch if it is no longer needed)`);
