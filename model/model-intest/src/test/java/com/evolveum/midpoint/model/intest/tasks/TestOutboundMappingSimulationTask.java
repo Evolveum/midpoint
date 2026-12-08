@@ -7,6 +7,9 @@
 
 package com.evolveum.midpoint.model.intest.tasks;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.testng.Assert.expectThrows;
+
 import java.io.File;
 import java.util.Arrays;
 import java.util.Map;
@@ -77,9 +80,15 @@ public class TestOutboundMappingSimulationTask extends AbstractEmptyModelIntegra
     private static final String SIMULATION_TASK_OID = "1c670eb2-e07f-477d-a2cd-b5377d2827ff";
     private static final File RANGE_SIMULATION_TASK = new File(TEST_DIR, "task-mapping-simulation-range.xml");
     private static final String RANGE_SIMULATION_TASK_OID = "6c4f3a2e-3f0b-4c3e-9a1d-5e1361700001";
+    private static final File NO_OUTBOUND_SIMULATION_TASK = new File(TEST_DIR, "task-mapping-simulation-no-outbound.xml");
+    private static final String NO_OUTBOUND_SIMULATION_TASK_OID = "6c4f3a2e-3f0b-4c3e-9a1d-5e1361900001";
+    private static final File OUTBOUND_MAPPING_RESOURCE = new File(TEST_DIR, "resource-outbound-mapping.xml");
+    private static final String CONFIGURED_MAPPING_TASK_OID = "6c4f3a2e-3f0b-4c3e-9a1d-5e1361900002";
+    private static final String CONFIGURED_MAPPING_TASK_IDENTIFIER = "10000000-0000-0000-5656-56560000a211";
 
     private TestTask mappingTask;
     private TestTask rangeMappingTask;
+    private TestTask noOutboundMappingTask;
     private DummyTestResource resource;
 
     @Override
@@ -92,6 +101,7 @@ public class TestOutboundMappingSimulationTask extends AbstractEmptyModelIntegra
         this.resource.init(this, initTask, initResult);
         this.mappingTask = TestTask.fromFile(SIMULATION_TASK, SIMULATION_TASK_OID);
         this.rangeMappingTask = TestTask.fromFile(RANGE_SIMULATION_TASK, RANGE_SIMULATION_TASK_OID);
+        this.noOutboundMappingTask = TestTask.fromFile(NO_OUTBOUND_SIMULATION_TASK, NO_OUTBOUND_SIMULATION_TASK_OID);
         repoAddObjectsFromFile(USERS, UserType.class, initResult);
         assertUsers(9); // Including one admin.
     }
@@ -323,6 +333,59 @@ public class TestOutboundMappingSimulationTask extends AbstractEmptyModelIntegra
                         SystemObjectsType.MARK_ITEM_VALUE_REMOVED.value()))
                 .then(assertContainsEventMark(shadowNameToOidMap.get("rambo"),
                         SystemObjectsType.MARK_ITEM_VALUE_MODIFIED.value()));
+    }
+
+    /**
+     * The outbound mapping of an inline mapping is mandatory. Without it, there is nothing to simulate.
+     * The task is rejected with a message that says it, and not with a bare {@code NoSuchElementException}.
+     */
+    @Test
+    void inlineMappingWithoutOutboundMapping_addSimulationTask_taskShouldBeRejectedWithClearMessage() {
+        final OperationResult result = getTestOperationResult();
+
+        given("Mapping simulation task has an inline mapping with a reference to an attribute.");
+        and("The inline mapping does not contain any outbound mapping.");
+
+        when("Mapping simulation task is added.");
+        final IllegalArgumentException exception = expectThrows(IllegalArgumentException.class,
+                () -> noOutboundMappingTask.initWithOverwrite(this, getTestTask(), result));
+
+        then("Task should be rejected, because there is no mapping to simulate.");
+        assertThat(exception.getMessage()).contains("nothing to simulate");
+    }
+
+    /**
+     * The mapping is taken from the configuration of a resource, as a user has it there, and put to the task.
+     */
+    @Test
+    void outboundMappingConfiguredInResource_simulateMappings_resultShouldBeSameAsForMappingDefinedInTask()
+            throws Exception {
+        final OperationResult result = getTestOperationResult();
+
+        given("Outbound mapping of an attribute, as it is configured in a resource.");
+        final ResourceType configuredResource =
+                prismContext.parserFor(OUTBOUND_MAPPING_RESOURCE).parseRealValue(ResourceType.class);
+        final ResourceAttributeDefinitionType attribute =
+                configuredResource.getSchemaHandling().getObjectType().get(0).getAttribute().get(0);
+
+        and("Mapping simulation task, which has this mapping instead of its own.");
+        final TaskType taskBean = prismContext.parserFor(SIMULATION_TASK).parseRealValue(TaskType.class);
+        taskBean.setOid(CONFIGURED_MAPPING_TASK_OID);
+        taskBean.setTaskIdentifier(CONFIGURED_MAPPING_TASK_IDENTIFIER);
+        final InlineOutboundMappingsDefinitionType inlineMapping = taskBean.getActivity().getWork()
+                .getOutboundMappingsSimulation().getInlineMappings().get(0);
+        inlineMapping.getOutbound().clear();
+        inlineMapping.getOutbound().add(attribute.getOutbound().clone());
+        final TestTask configuredMappingTask = TestTask.of(taskBean);
+        configuredMappingTask.initWithOverwrite(this, getTestTask(), result);
+
+        when("Mapping simulation task is run on the resource.");
+        configuredMappingTask.rerun(result);
+
+        then("The result is the same as for the mapping that is written directly in the task.");
+        assertSimulationResult(configuredMappingTask.oid, "Assert mapping simulation result metrics.")
+                .assertObjectsProcessed(9)
+                .assertObjectsModified(5);
     }
 
     @DataProvider

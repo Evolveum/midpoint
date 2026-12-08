@@ -71,7 +71,7 @@ public class OutboundMappingProcessingTest extends AbstractEmptyInternalModelTes
     @Test
     public void mappingUsesAsIsExpression_mappingIsEvaluated_sourceValueShouldBeAppliedToTarget() throws Exception {
         given("Mapping is of an As Is type with 'full name' as a source property.");
-        final MappingType mappingBean = new MappingType()
+        final OutboundMappingType mappingBean = new OutboundMappingType()
                 .name("Test Outbound Mapping")
                 .source(new VariableBindingDefinitionType()
                         .path(new ItemPathType(UserType.F_FULL_NAME)))
@@ -117,7 +117,7 @@ public class OutboundMappingProcessingTest extends AbstractEmptyInternalModelTes
     @Test
     public void mappingUsesScriptExpression_mappingIsEvaluated_expressionResultShouldBeAppliedToTarget() throws Exception {
         given("Mapping is of an Script Expression type with 'givenName' and 'familyName' as a source properties.");
-        final MappingType mappingBean = new MappingType()
+        final OutboundMappingType mappingBean = new OutboundMappingType()
                 .name("Test Outbound Mapping")
                 .source(new VariableBindingDefinitionType()
                         .path(new ItemPathType(UserType.F_GIVEN_NAME)))

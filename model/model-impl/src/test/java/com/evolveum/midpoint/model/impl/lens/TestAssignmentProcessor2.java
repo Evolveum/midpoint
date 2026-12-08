@@ -2138,7 +2138,7 @@ public class TestAssignmentProcessor2 extends AbstractLensTest {
         c.setResourceRef(ObjectTypeUtil.createObjectRef(RESOURCE_DUMMY_EMPTY_OID, ObjectTypes.RESOURCE));
         ResourceAttributeDefinitionType nameDef = new ResourceAttributeDefinitionType();
         nameDef.setRef(new ItemPathType(ItemPath.create(new QName(SchemaConstants.NS_ICF_SCHEMA, "name"))));
-        MappingType outbound = new MappingType();
+        OutboundMappingType outbound = new OutboundMappingType();
         outbound.setName(name);
         ExpressionType expression = new ExpressionType();
         ScriptExpressionEvaluatorType script = new ScriptExpressionEvaluatorType();
