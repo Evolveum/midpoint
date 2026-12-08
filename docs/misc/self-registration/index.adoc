@@ -320,6 +320,20 @@ Mail is not a secure channel and the message is sent to an address that was not 
 
 ----
 
+.Plain text password option
+[NOTE]
+====
+If your registration flow does not allow users to choose their own password and you need to send it to them in plain text, use the following line in the notification message instead of the confirmation link:
+
+[source]
+----
+"password: " + plainTextPassword+ "\n\n"
+----
+
+Avoid sending passwords in plain text unless absolutely necessary.
+If you must send it, give it an as short xref:/midpoint/reference/security/security-policy/[expiration period] as possible.
+====
+
 To make _Invitation_ scenario working, one more notifier should be configured.
 This notifier will send invitation link to the user by call for `midpoint.createInvitationLink(userType);` method.
 In the following example Simple user notifier is used to send the invitation link.
