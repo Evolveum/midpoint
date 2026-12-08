@@ -293,6 +293,7 @@ Mail is not a secure channel and the message is sent to an address that was not 
             </recipientExpression>
             <bodyExpression>
                <script>
+                  <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#Groovy</language>
                   <code>
 
                         import com.evolveum.midpoint.notifications.api.events.ModelEvent
@@ -323,11 +324,15 @@ Mail is not a secure channel and the message is sent to an address that was not 
 .Plain text password option
 [NOTE]
 ====
-If your registration flow does not allow users to choose their own password and you need to send it to them in plain text, use the following line in the notification message instead of the confirmation link:
+If your registration flow does not allow users to choose their own password and
+you need to send it to them in plain text,
+add a plain text password declaration before the `bodyMessage` declaration and use the `plainTextPassword` variable in the notification message instead of the confirmation link:
 
-[source]
+[source,groovy]
 ----
-"password: " + plainTextPassword+ "\n\n"
+plainTextPassword = midpoint.getPlaintextUserPassword(userType);
+// body message declaration
+"password: " + plainTextPassword + "\n\n"
 ----
 
 Avoid sending passwords in plain text unless absolutely necessary.
