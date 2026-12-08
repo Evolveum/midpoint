@@ -269,6 +269,31 @@ public class TestMelExpressions extends AbstractScriptTest {
     }
 
     @Test
+    public void testDefaultAuthoritativeSourceFromIdentity() throws Exception {
+        var userDefinition = prismContext.getSchemaRegistry().findObjectDefinitionByCompileTimeClass(UserType.class);
+        PrismContainerDefinition<FocusIdentityType> identityDefinition =
+                userDefinition.findContainerDefinition(SchemaConstants.PATH_FOCUS_IDENTITY);
+        PrismContainer<FocusIdentityType> identity = identityDefinition.instantiate();
+        identity.add(new FocusIdentityType()
+                .source(new FocusIdentitySourceType().tag("first"))
+                .asPrismContainerValue());
+
+        ItemDefinition<?> outputDefinition =
+                userDefinition.findItemDefinition(SchemaConstants.PATH_FOCUS_DEFAULT_AUTHORITATIVE_SOURCE);
+
+        List<? extends PrismValue> values = executeScript(
+                parseScriptType("expression-default-authoritative-source.xml"),
+                outputDefinition,
+                createVariables("identity", identity, identityDefinition),
+                getTestName(),
+                createOperationResult());
+
+        assertEquals("Wrong number of returned values", 1, values.size());
+        var source = (FocusIdentitySourceType) ((PrismContainerValue<?>) values.get(0)).asContainerable();
+        assertEquals("Wrong source tag", "first", source.getTag());
+    }
+
+    @Test
     public void testReferenceValueMetadata() throws Exception {
         var definition = prismContext.getSchemaRegistry()
                 .findObjectDefinitionByCompileTimeClass(UserType.class)

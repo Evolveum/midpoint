@@ -97,13 +97,13 @@ public class OutputValuesConvertor {
                     (Collection<? extends V>) PrismValueCollectionsUtil.cloneCollection(
                             ((PrismProperty<T>) rawResult).getValues()));
 
-        } else if (rawResult instanceof PrismReferenceValue referenceValue) {
+        } else if (rawResult instanceof PrismReferenceValue || rawResult instanceof PrismContainerValue<?>) {
 
             // Ugly hack. MEL executor returns prism values (at least in some cases).
             // We should treat this more systematically. See #12504.
 
             //noinspection unchecked
-            values.add((V) referenceValue);
+            values.add((V) ((PrismValue) rawResult).clone());
 
         } else if (rawResult != null) {
 
