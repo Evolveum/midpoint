@@ -142,15 +142,16 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
             }
             getActivityHandler().closeCasesForDeletedResources(runningTask, result);
 
-            String summary = ("Connector advisory refresh: connectorObjects=%d, nodes=%d, aliveNodes=%d, "
-                    + "availableOnAllNodes=%d, availableOnSomeNodes=%d, unavailable=%d, "
-                    + "availabilityUpdates=%d, resources=%d, resourcesWithRefreshErrors=%d, "
-                    + "resourceAdvisoryUpdates=%d")
+            String summary = ("Connector advisory refresh completed. Resources evaluated: %d; "
+                    + "resources with refresh errors: %d; resources whose advisory reconciliation reported updates: %d. "
+                    + "Connector availability across %d alive of %d nodes (%d connector objects): "
+                    + "available on all alive nodes: %d; available on some alive nodes: %d; unavailable: %d. "
+                    + "Connector availability records updated: %d.")
                     .formatted(
-                            connectors.size(), nodes.size(), aliveNodes,
+                            resources.size(), resourcesWithRefreshErrors, resourceAdvisoryUpdates,
+                            aliveNodes, nodes.size(), connectors.size(),
                             availableOnAllNodes, availableOnSomeNodes, unavailable,
-                            availabilityUpdates, resources.size(), resourcesWithRefreshErrors,
-                            resourceAdvisoryUpdates);
+                            availabilityUpdates);
             LOGGER.info(summary);
             result.addReturn("connectorCount", connectors.size());
             result.addReturn("nodeCount", nodes.size());
@@ -163,7 +164,7 @@ final class ConnectorAdvisoryRefreshActivityRun extends LocalActivityRun<Connect
             result.addReturn("resourcesWithRefreshErrorsCount", resourcesWithRefreshErrors);
             result.addReturn("resourceAdvisoryUpdateCount", resourceAdvisoryUpdates);
 
-            return standardRunResult();
+            return standardRunResult().message(summary);
         } finally {
             runningTask.setExecutionSupport(null);
         }
