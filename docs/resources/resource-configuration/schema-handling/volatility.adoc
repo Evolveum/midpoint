@@ -105,7 +105,8 @@ An (experimental) `volatility` object-level property influences processing in th
 This should help if the attribute-level volatility is not enough.
 (It should be used in addition to it.)
 
-. If set to `explosive`, midPoint invokes full focus recompute/reconcile after the current operation finishes.
+. If set to `explosive`, midPoint performs an additional recompute of the focus after the current operation finishes, reconciling *all* the projections (i.e. re-reading their current state from the resources).
+See xref:/midpoint/reference/concepts/clockwork/clockwork-and-projector/#_reconcile_all_projections[Reconcile All Projections].
 This is meant for the hardest situations.
 It is quite inefficient.
 But it may be the only option to reliably manage data in some resources.
