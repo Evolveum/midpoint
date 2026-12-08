@@ -41,9 +41,10 @@ If the list is empty or no eligible candidate can be recommended, the response c
 
 == Example
 
+=== Request
+
 This request omits the optional schema.
 
-.Request
 [source,json]
 ----
 {
@@ -64,7 +65,8 @@ This request omits the optional schema.
 }
 ----
 
-.Response
+=== Response
+
 [source,json]
 ----
 {
