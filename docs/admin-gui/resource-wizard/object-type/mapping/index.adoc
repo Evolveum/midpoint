@@ -50,8 +50,8 @@ image::mapping-rules-setup-entry-point-via-accounts-configure-menu.webp["Access 
 +
 The mapping configuration screen contains two tabs:
 
-* [.nowrap]#icon:arrow-right-to-bracket[] *Inbound mappings* (to midPoint)#
-* [.nowrap]#icon:arrow-right-from-bracket[] *Outbound mappings* (to resource)#
+* [.nowrap]#icon:arrow-right-to-bracket[] *Inbound mappings* (to MidPoint)#
+* [.nowrap]#icon:arrow-right-from-bracket[] *Outbound mappings* (to Resource)#
 
 +
 .A list of configured inbound mappings
@@ -62,14 +62,16 @@ image::step-2-mappings-inbound.webp["A screen listing all inbound mappings"]
 . You can:
 
 * Create mappings manually by clicking [.nowrap]#icon:circle-plus[] btn:[Add inbound]# or [.nowrap]#icon:circle-plus[] btn:[Add outbound]#.
-* Use an artificial intelligence (AI) assistant to help you create mappings - See <<use-ai-to-generate-mappings>> and then return here to continue modifying the AI suggested mappings if needed.
+* Use the xref:/midpoint/reference/midpilot/smart-integration/recommendations/[smart recommendations] assistant to help you create mappings - See <<use-ai-to-generate-mappings>> and then return here to continue modifying the artificial intelligence (AI) suggested mappings if needed.
 
 . Configure the mapping:
 
 * *Name*: Name your mapping descriptively.
     This is convenient during troubleshooting and when using xref:/midpoint/reference/resources/resource-configuration/inheritance/[resource template inheritance].
-* *From resource attribute* (inbound mapping): Select a resource attribute that is used as an input for the mapping.
-* *Source* (outbound mapping): Select a midPoint focus property to be used as an input for the mapping.
+* *Resource attribute* (inbound mapping): Select a resource attribute that is used as an input for the mapping.
+* *MidPoint property*:
+** For outbound mapping - Select a midPoint focus property to be used as an input for the mapping.
+** For inbound mapping - Select a midPoint property in which to store the mapping output.
 * *Expression*: Select how to handle the source attribute value.
     Refer to xref:/midpoint/reference/expressions/expressions/#expression-evaluators[] for more details.
     ** _As is_ (default): Copy values without changes.
@@ -82,8 +84,7 @@ image::step-2-mappings-inbound.webp["A screen listing all inbound mappings"]
         *** _Universally Unique Identifier_: Generate a random unique identifier (UUID).
 // The UUID mode does not take any policy, selected or not, into account. The related schema docs: https://github.com/Evolveum/midpoint/blob/a6d3e857d2f989822d157f06dce84cc4be55d4b3/infra/schema/src/main/resources/xml/ns/public/common/common-core-3.xsd#L6525 @dakle 2026-01-13
     ** _Path_: Reference a property or a variable upon clicking btn:[Show path].
-* *Target* (inbound mapping): Select a midPoint property in which to store the mapping output.
-* *To resource attribute* (outbound mapping): Select a resource property in which to store the mapping output.
+* *Resource attribute* (outbound mapping): Select a resource property in which to store the mapping output.
 * *Lifecycle state*: Select the xref:/midpoint/reference/concepts/object-lifecycle/[lifecycle state] of the mapping.
 
 . To check that your mapping configuration works as expected, you can run a <<simulation,simulation>>.
@@ -114,22 +115,46 @@ See xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/advan
 | icon:rotate[role=olive]
 | Mapping used for synchronization (*Use for* set to _Synchronization_).
 
-| icon:circle[style=solid]
-| Mapping with *Strength* set to _Strong_.
+|===
 
-| icon:circle-half-stroke[]
-| Mapping with *Strength* set to _Normal_.
+Based on the mapping xref:/midpoint/reference/expressions/mappings/#_mapping_strength[strength] and xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/advanced-mappings/#range-configuration[range], midPoint classifies mappings into the following types based on their authoritativeness:
 
-| icon:circle[style=regular]
-| Mapping with *Strength* set to _Weak_.
+.Mapping types based on authoritativeness
+[%autowidth]
+|===
+| Icon | Mapping type
+
+| icon:circle[]
+| The mapping is *fully authoritative* for target values.
+It always enforces the produced values and removes values that were not produced by the mapping.
+(Strength = strong; Range = all)
+
+| icon:bullseye[]
+| The mapping is *selectively authoritative* - It is authoritative only for values within its defined range.
+It does not affect values outside the range.
+(Strength = strong; Range = provenance metadata (inbound), or an expression)
+
+| icon:circle-o[]
+| The mapping only provides *initial values*.
+In only applies when the target property/attribute has no value and there is no other change on the target property/attribute.
+(Strength = weak)
+
+| +++<i class="fer fe-circle-dashed"></i>+++
+| The mapping provides but *does not enforce values*.
+It does not remove extra target values.
+Use this if unsure of the mapping authoritativeness.
+(Strength = normal; Range = none)
 
 |===
+
 
 
 
 [[use-ai-to-generate-mappings]]
 == Use AI to generate mappings
 To configure mappings faster and more efficiently, use the midPoint AI assistant to generate mappings based on your resource and midPoint schema.
+
+This feature requires that you have xref:/midpoint/reference/midpilot/smart-integration/configuration/[smart recommendations configured].
 
 image::mapping-enable-ai.webp[title="Enable AI assistant for mapping generation"]
 
@@ -144,18 +169,14 @@ You will be able to see more details about the suggestions, such as used express
 . Take action on the generated suggestions:
 ** [.nowrap]#icon:check[] btn:[Accept]# them so that you can open them for editing.
 By accepting at this point, you are only accepting the mapping suggestions, and you still remain in control as you will be able to review and modify the suggested mappings before saving them.
-** [.nowrap]#icon:x[] btn:[Dismiss]# the suggestions if you do not want to use them at all.
+** [.nowrap]#icon:x[] btn:[Discard]# the suggestions if you do not want to use them at all.
 
 +
-If you have dismissed some suggestions by mistake, or have made changes you are not happy with, you can always remove the corrupted mappings and click [.nowrap]#icon:arrows-rotate[] btn:[Re-generate]# to get new suggestions.
+If you have discarded some suggestions by mistake, or have made changes you are not happy with, you can always remove the corrupted mappings and click [.nowrap]#icon:arrows-rotate[] btn:[Re-generate]# to get new suggestions.
 
 +
 image::mapping-re-generate.webp[title="Re-generate suggestions if you are not happy with the current ones. This will not affect any of the rules you have already accepted."]
-
-+
-TIP: [.nowrap]#icon:check[] btn:[Accept all]# suggestions so that you can review and edit them all at once.
-
-. Once you have accepted or dismissed the suggestions, you can continue <<configure-mapping-rules,configuring the mappings>>.
+. Once you have accepted or discarded the suggestions, you can continue <<configure-mapping-rules,configuring the mappings>>.
 . [.nowrap]#icon:check[] btn:[Save mappings]# to save your configuration when done.
 
 [[simulation]]
@@ -165,13 +186,13 @@ After you set up your mappings, you can run a simulation to check how they work 
 
 image::mapping-simulation.webp[title="Run a mapping simulation"]
 
-In mappings list, at the top of the page:
+For a mapping:
 
-. Click [.nowrap]#icon:flask[] btn:[Simulate]#.
-. Select the environment you want to run the simulation in, and click [.nowrap]#icon:check[] btn:[Save and execute]#.
+. Click the icon:ellipsis-h[] dropdown button menu at the far right of the row with the mapping you want to simulate.
+. In the menu, select [.nowrap]#icon:flask[] btn:[Simulate mapping]#.
+. Configure the size of the sample to run the simulation on, and click [.nowrap]#icon:check[] btn:[Run simulation]#.
+You can specify queries to narrow down your samples.
 . Wait for the simulation to finish, and check the results.
-+
-TIP: You can always review the simulation results in your mappings by clicking the dropdown menu for [.nowrap]#icon:flask[] btn:[Simulate]#.
 
 [[attribute_override]]
 == Attribute overrides
@@ -186,7 +207,12 @@ To configure attribute overrides:
 
 . In icon:database[] *Resources* > icon:database[] *All Resources*, select your resource.
 . In icon:male[] *Accounts*, click icon:cog[] btn:[Configure] > icon:retweet[] *Mappings*.
-. Click [.nowrap]#icon:shuffle[] btn:[Attribute overrides]#
+. Navigate to [.nowrap]#icon:arrow-right-to-bracket[] *Inbound mappings (to MidPoint)*# or [.nowrap]#icon:arrow-right-from-bracket[] *Outbound mappings (to Resource)*#.
+. Click btn:[Settings].
+
++
+image::advanced-mapping-settings.webp["Access attribute override settings by clicking the Settings button in the resource mappings list"]
+. In the menu, select [.nowrap]#icon:shuffle[] btn:[Attribute overrides]#
 . To add a new override, click [.nowrap]#icon:circle-plus[] btn:[Add override]#.
 
 [NOTE]
