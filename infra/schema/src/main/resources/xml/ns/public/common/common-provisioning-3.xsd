@@ -2468,7 +2468,7 @@
                             </xsd:appinfo>
                         </xsd:annotation>
                     </xsd:element>
-                    <xsd:element name="outbound" type="tns:MappingType" minOccurs="0">
+                    <xsd:element name="outbound" type="tns:OutboundMappingType" minOccurs="0">
                         <xsd:annotation>
                             <xsd:documentation>
                                 Defines how the attribute value is constructed in case of information flow from IDM to the
@@ -3429,7 +3429,7 @@
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
-            <xsd:element name="outbound" type="tns:MappingType" minOccurs="0" maxOccurs="unbounded">
+            <xsd:element name="outbound" type="tns:OutboundMappingType" minOccurs="0" maxOccurs="unbounded">
                 <xsd:annotation>
                     <xsd:documentation>
                         Outbound mapping(s) for the association.

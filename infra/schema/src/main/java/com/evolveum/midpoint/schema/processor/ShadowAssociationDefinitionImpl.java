@@ -12,6 +12,7 @@ import static com.google.common.collect.ImmutableSetMultimap.flatteningToImmutab
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -433,12 +434,12 @@ public class ShadowAssociationDefinitionImpl
     }
 
     @Override
-    public @NotNull Collection<MappingType> getOutboundMappingBeans() {
+    public @NotNull List<OutboundMappingType> getOutboundMappingBeans() {
         if (legacyInformation != null) {
             return MiscUtil.asListExceptForNull(legacyInformation.outboundMappingBean());
         }
         if (modernAssociationDefinitionBean != null) {
-            return modernAssociationDefinitionBean.getOutbound();
+            return new ArrayList<>(modernAssociationDefinitionBean.getOutbound());
         }
         return List.of();
     }
@@ -1114,7 +1115,7 @@ public class ShadowAssociationDefinitionImpl
 
     /** Content is immutable. */
     private record LegacyAssociationTypeInformation(
-            @Nullable MappingType outboundMappingBean,
+            @Nullable OutboundMappingType outboundMappingBean,
             @NotNull List<InboundMappingType> inboundMappingBeans) implements Serializable {
     }
 

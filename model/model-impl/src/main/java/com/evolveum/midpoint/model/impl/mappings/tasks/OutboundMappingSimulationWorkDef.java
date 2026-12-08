@@ -44,6 +44,8 @@ class OutboundMappingSimulationWorkDef extends AbstractWorkDefinition
         MiscUtil.argNonNull(this.resourceObjects.getResourceRef(), "Resource reference has to be defined.");
         MiscUtil.argCheck(workDef.getInlineMappings() != null && !workDef.getInlineMappings().isEmpty(),
                 "Inline mappings are required for the outbound mappings simulation.");
+        MiscUtil.argCheck(workDef.getInlineMappings().stream().anyMatch(item -> !item.getOutbound().isEmpty()),
+                "None of the inline mappings has an outbound mapping, there is nothing to simulate.");
 
         final String intent = this.resourceObjects.getIntent();
         final ShadowKindType kind = this.resourceObjects.getKind();

@@ -363,7 +363,7 @@ public class TestIteration extends AbstractInitializedModelIntegrationTest {
         ConstructionType constructionType = assignmentType.getConstruction();
         ResourceAttributeDefinitionType attributeDefinitionType = new ResourceAttributeDefinitionType();
         attributeDefinitionType.setRef(new ItemPathType(ItemPath.create(getDummyResourceController(RESOURCE_DUMMY_PINK_NAME).getAttributeWeaponQName())));
-        MappingType mappingType = new MappingType();
+        OutboundMappingType mappingType = new OutboundMappingType();
         mappingType.setStrength(MappingStrengthType.STRONG);
         ExpressionType expressionType = new ExpressionType();
         expressionType.getExpressionEvaluator().add(new ObjectFactory().createValue(RawType.create("pistol")));

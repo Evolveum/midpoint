@@ -2567,7 +2567,7 @@ public class TestConsistencyMechanism extends AbstractModelIntegrationTest {
         JAXBElement<?> val = of.createValue(raw);
         expression.getExpressionEvaluator().add(val);
 
-        MappingType mapping = new MappingType();
+        OutboundMappingType mapping = new OutboundMappingType();
         mapping.setExpression(expression);
 
         ResourceAttributeDefinitionType attrDefType = new ResourceAttributeDefinitionType();

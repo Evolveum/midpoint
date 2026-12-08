@@ -225,7 +225,7 @@ public class TestWrapperDelta extends AbstractInitializedGuiIntegrationTest {
         ResourceAttributeDefinitionType expectedvalue = new ResourceAttributeDefinitionType(locator.getPrismContext());
         expectedvalue.setRef(new ItemPathType(ItemPath.create(SchemaConstants.ICFS_NAME)));
         expectedvalue.setMatchingRule(PrismConstants.STRING_IGNORE_CASE_MATCHING_RULE_NAME);
-        MappingType expectedMapping = new MappingType();
+        OutboundMappingType expectedMapping = new OutboundMappingType();
         expectedMapping.setExpression(createAsIsExpression());
         expectedvalue.setOutbound(expectedMapping);
 

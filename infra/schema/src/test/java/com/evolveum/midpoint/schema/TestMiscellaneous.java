@@ -198,4 +198,27 @@ public class TestMiscellaneous extends AbstractSchemaTest {
                 .as("relation in assignment")
                 .isEqualTo(SchemaConstants.ORG_APPROVER);
     }
+
+    /**
+     * The outbound mappings of a resource attribute and of an association have the outbound mapping type.
+     * The mapping simulation takes only that type, so a mapping of the plain type would be skipped.
+     */
+    @Test
+    public void resourceAttributeAndAssociation_findOutboundMappingDefinition_typeIsOutboundMappingType() {
+        var schemaRegistry = getPrismContext().getSchemaRegistry();
+
+        var attributeOutbound = schemaRegistry
+                .findComplexTypeDefinitionByCompileTimeClass(ResourceAttributeDefinitionType.class)
+                .findContainerDefinition(ResourceAttributeDefinitionType.F_OUTBOUND);
+        var associationOutbound = schemaRegistry
+                .findComplexTypeDefinitionByCompileTimeClass(ShadowAssociationDefinitionType.class)
+                .findContainerDefinition(ShadowAssociationDefinitionType.F_OUTBOUND);
+
+        assertThat(attributeOutbound.getCompileTimeClass())
+                .as("type of the outbound mapping of an attribute")
+                .isEqualTo(OutboundMappingType.class);
+        assertThat(associationOutbound.getCompileTimeClass())
+                .as("type of the outbound mapping of an association")
+                .isEqualTo(OutboundMappingType.class);
+    }
 }

@@ -28,7 +28,7 @@ public class OutboundAttributeMappingWrapperFactory extends PrismContainerWrappe
 
     @Override
     public <C extends Containerable> boolean match(ItemDefinition<?> def, PrismContainerValue<C> parent) {
-        return QNameUtil.match(def.getTypeName(), MappingType.COMPLEX_TYPE)
+        return QNameUtil.match(def.getTypeName(), OutboundMappingType.COMPLEX_TYPE)
                 && QNameUtil.match(def.getItemName(),ResourceAttributeDefinitionType.F_OUTBOUND)
                 && parent != null
                 && ItemPath.create(ResourceType.F_SCHEMA_HANDLING,
