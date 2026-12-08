@@ -7,6 +7,7 @@
 package com.evolveum.midpoint.model.common.expression.script.groovy;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -126,8 +127,10 @@ public class GroovyScriptExecutor extends AbstractCachingScriptExecutor<GroovyCl
         if (!languageProfile.isTypeChecking()) {
             if (languageProfile.hasRestrictions()) {
                 throw new SecurityViolationException(
-                        "Requested to apply restrictions to groovy script, but the script is not set to type checking mode, in "
-                                + context.getContextDescription());
+                        "Groovy restrictions cannot be enforced (applied expression profile '%s': permission profile is set but typeChecking is off) in %s"
+                                .formatted(
+                                        context.getExpressionProfile().getIdentifier(),
+                                        context.getContextDescription()));
             }
             return;
         }
@@ -146,6 +149,7 @@ public class GroovyScriptExecutor extends AbstractCachingScriptExecutor<GroovyCl
         if (errors == null) {
             return null;
         }
+        List<String> sandboxErrors = new ArrayList<>();
         for (Object error : errors) {
             if (!(error instanceof SyntaxErrorMessage)) {
                 continue;
@@ -164,9 +168,17 @@ public class GroovyScriptExecutor extends AbstractCachingScriptExecutor<GroovyCl
             if (i < 0) {
                 continue;
             }
-            return causeMessage.substring(i + SANDBOX_ERROR_PREFIX.length());
+            sandboxErrors.add(causeMessage.substring(i + SANDBOX_ERROR_PREFIX.length()).replaceAll("\\s+", " ").trim());
         }
-        return null;
+        if (sandboxErrors.isEmpty()) {
+            return null;
+        }
+        int others = sandboxErrors.size() - 1;
+        if (others == 0) {
+            return sandboxErrors.get(0);
+        }
+        return "%s (and %d more denied %s, see the cause or the log)".formatted(
+                sandboxErrors.get(0), others, others == 1 ? "access" : "accesses");
     }
 
     @Override
