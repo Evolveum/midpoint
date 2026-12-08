@@ -8,6 +8,8 @@
 :page-wiki-metadata-modify-date: 2017-11-27T09:47:53.529+01:00
 :page-upkeep-status: green
 :page-toc: top
+:page-description: This page provides a summary of expression variables.
+:page-keywords: expression, variable, mapping, policy, focus, script
 
 == Introduction
 
