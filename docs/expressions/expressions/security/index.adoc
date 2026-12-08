@@ -370,6 +370,18 @@ Deployments upgraded from earlier versions keep their existing system configurat
 It is recommended to add these settings to such deployments, for example by merging the system configuration with the current xref:/midpoint/reference/deployment/initial-objects/[initial objects] using the xref:/midpoint/reference/deployment/ninja/command/initial-objects/[Ninja initial-objects command].
 (But be sure to change these settings only after thorough testing of whether existing expressions - in mappings, reports, etc. - work well under restricted execution profiles!)
 
+=== Helper Archetypes
+
+To make it easier to set an expression profile for a particular object, midPoint provides a set of auxiliary archetypes among the initial objects, one for each default expression profile:
+
+* `Expression profile - prohibitive`
+* `Expression profile - safe`
+* `Expression profile - reporting`
+* `Expression profile - configuration`
+* `Expression profile - permissive`
+
+An administrator can assign such an archetype to an object to apply the respective profile to it, without the need to create a custom archetype.
+
 // === Migration
 //
 // TODO
