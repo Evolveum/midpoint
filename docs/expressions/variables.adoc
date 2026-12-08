@@ -286,8 +286,6 @@ E.g. the variables specific to assignment processing are described in the xref:/
 The value of the `object` variable depends on the evaluation context, it always contains the focus of the current evaluation.
 
 * In *policy constraint expression*, the `object` variable contains the object against which the policy constraint evaluates.
-    It contains the focal object in the old or new state as per policy transition specification.
-    See <<null-focus>> for details.
 
 * In *approver expressions*, the `object` variable contains the focus of the request, i.e., the object referenced by the approval case — e.g., the user who is getting a role assigned.
 
