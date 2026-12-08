@@ -8,6 +8,7 @@
 package com.evolveum.midpoint.smart.impl;
 
 import com.evolveum.midpoint.schema.processor.AssociationPair;
+
 import java.util.Set;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -742,6 +743,40 @@ public class SmartIntegrationServiceImpl implements SmartIntegrationService {
         } finally {
             result.closeWithSummarizedSuccesses();
         }
+    }
+
+    @Override
+    public @Nullable ObjectReferenceType suggestArchetype(
+            String resourceOid, ResourceObjectTypeDefinitionType typeDefinition,
+            List<DataAccessPermissionType> permissions, Task task, OperationResult parentResult) throws CommonException {
+        var result = parentResult.subresult(CLASS_DOT + "suggestArchetype").build();
+        try {
+            authorizeSmartIntegration(task, result);
+            ArchetypeSuggestionOperation.checkPermissions(permissions);
+            var focus = typeDefinition.getFocus();
+            if (focus == null || focus.getType() == null) {
+                return null;
+            }
+            try (var client = clientFactory.getServiceClient(result)) {
+                var ctx = OperationContext.init(client, resourceOid, typeDefinition.getDelineation().getObjectClass(), task, result);
+                return new ArchetypeSuggestionOperation(ctx, modelService, modelInteractionService)
+                        .suggest(typeDefinition, focus.getType(),
+                                permissions.contains(DataAccessPermissionType.SCHEMA_ACCESS), result);
+            }
+        } catch (CommonException | RuntimeException e) {
+            result.recordException(e);
+            throw e;
+        } finally {
+            result.closeWithSummarizedSuccesses();
+        }
+    }
+
+    @Override
+    public boolean isSuggestedArchetypeEligible(QName focusType, String archetypeOid, Task task, OperationResult result)
+            throws CommonException {
+        var holderClass = ArchetypeSuggestionOperation.getHolderClass(focusType);
+        var archetype = modelService.getObject(ArchetypeType.class, archetypeOid, null, task, result).asObjectable();
+        return ArchetypeSuggestionOperation.isEligible(archetype, holderClass);
     }
 
     @Override

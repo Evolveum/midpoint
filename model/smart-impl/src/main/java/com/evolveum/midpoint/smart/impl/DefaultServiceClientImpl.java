@@ -49,6 +49,7 @@ public class DefaultServiceClientImpl implements ServiceClient {
     private static final String API_KEY_HEADER = "X-Gravitee-Api-Key";
     private static final String METHOD_SUGGEST_OBJECT_TYPES = "objectType/suggestObjectType"; // TODO This should be plural!
     private static final String METHOD_SUGGEST_FOCUS_TYPE = "focusType/suggestFocusType";
+    private static final String METHOD_SUGGEST_ARCHETYPE = "archetype/suggestArchetype";
     private static final String METHOD_MATCH_SCHEMA = "matching/matchSchema";
     private static final String METHOD_SUGGEST_MAPPING = "mapping/suggestMapping";
     private static final String METHOD_SUGGEST_CATEGORICAL_MAPPING = "mapping/suggestCategoricalMapping";
@@ -183,6 +184,7 @@ public class DefaultServiceClientImpl implements ServiceClient {
         return switch (method) {
             case SUGGEST_OBJECT_TYPES -> URL_PREFIX + METHOD_SUGGEST_OBJECT_TYPES;
             case SUGGEST_FOCUS_TYPE -> URL_PREFIX + METHOD_SUGGEST_FOCUS_TYPE;
+            case SUGGEST_ARCHETYPE -> URL_PREFIX + METHOD_SUGGEST_ARCHETYPE;
             case MATCH_SCHEMA -> URL_PREFIX + METHOD_MATCH_SCHEMA;
             case SUGGEST_MAPPING -> URL_PREFIX + METHOD_SUGGEST_MAPPING;
             case SUGGEST_CATEGORICAL_MAPPING -> URL_PREFIX + METHOD_SUGGEST_CATEGORICAL_MAPPING;

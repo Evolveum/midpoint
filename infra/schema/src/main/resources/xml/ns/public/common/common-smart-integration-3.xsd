@@ -1012,6 +1012,22 @@
                     </xsd:appinfo>
                 </xsd:annotation>
             </xsd:enumeration>
+            <xsd:enumeration value="objectTypeDetailsAccess">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <xsd:documentation>Permission to share resource object type details and delineation filters for archetype suggestions.</xsd:documentation>
+                        <jaxb:typesafeEnumMember name="OBJECT_TYPE_DETAILS_ACCESS"/>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:enumeration>
+            <xsd:enumeration value="archetypeAccess">
+                <xsd:annotation>
+                    <xsd:appinfo>
+                        <xsd:documentation>Permission to share candidate archetype OIDs, names, and descriptions with the suggestion service.</xsd:documentation>
+                        <jaxb:typesafeEnumMember name="ARCHETYPE_ACCESS"/>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:enumeration>
             <xsd:enumeration value="statisticsAccess">
                 <xsd:annotation>
                     <xsd:appinfo>
@@ -1382,6 +1398,42 @@
     </xsd:complexType>
 
     <!-- suggestFocusType method -->
+
+    <xsd:complexType name="SiSuggestArchetypeRequestType">
+        <xsd:sequence>
+            <xsd:element name="focusTypeName" type="xsd:string"/>
+            <xsd:element name="objectType" type="tns:SiArchetypeObjectTypeType"/>
+            <xsd:element name="candidates" type="tns:SiArchetypeCandidateType" maxOccurs="unbounded"/>
+            <xsd:element name="schema" type="tns:SiObjectSchemaType" minOccurs="0"/>
+        </xsd:sequence>
+    </xsd:complexType>
+
+    <xsd:complexType name="SiArchetypeObjectTypeType">
+        <xsd:sequence>
+            <xsd:element name="kind" type="xsd:string"/>
+            <xsd:element name="intent" type="xsd:string"/>
+            <xsd:element name="objectClass" type="xsd:string"/>
+            <xsd:element name="displayName" type="xsd:string" minOccurs="0"/>
+            <xsd:element name="description" type="xsd:string" minOccurs="0"/>
+            <xsd:element name="filters" type="xsd:string" minOccurs="0" maxOccurs="unbounded"/>
+            <xsd:element name="baseContextFilter" type="xsd:string" minOccurs="0"/>
+        </xsd:sequence>
+    </xsd:complexType>
+
+    <xsd:complexType name="SiArchetypeCandidateType">
+        <xsd:sequence>
+            <xsd:element name="id" type="xsd:string"/>
+            <xsd:element name="name" type="xsd:string"/>
+            <xsd:element name="description" type="xsd:string" minOccurs="0"/>
+        </xsd:sequence>
+    </xsd:complexType>
+
+    <xsd:complexType name="SiSuggestArchetypeResponseType">
+        <xsd:sequence>
+            <xsd:element name="candidateId" type="xsd:string" minOccurs="0"/>
+            <xsd:element name="reason" type="xsd:string"/>
+        </xsd:sequence>
+    </xsd:complexType>
 
     <xsd:complexType name="SiSuggestFocusTypeRequestType">
         <xsd:annotation>

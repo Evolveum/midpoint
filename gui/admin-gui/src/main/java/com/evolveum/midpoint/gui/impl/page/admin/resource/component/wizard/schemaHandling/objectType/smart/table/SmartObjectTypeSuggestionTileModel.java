@@ -12,11 +12,15 @@ import com.evolveum.midpoint.gui.api.page.PageBase;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismContainerValueWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismContainerWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismPropertyWrapper;
+import com.evolveum.midpoint.gui.api.util.WebComponentUtil;
+import com.evolveum.midpoint.gui.api.util.WebModelServiceUtils;
 import com.evolveum.midpoint.gui.impl.component.tile.TemplateTile;
 import com.evolveum.midpoint.gui.impl.page.admin.resource.component.wizard.basic.ObjectClassWrapper;
 import com.evolveum.midpoint.schema.util.SmartMetadataUtil;
 import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.web.component.util.SelectableBean;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ArchetypeType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceObjectFocusSpecificationType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceObjectReferenceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceObjectTypeDefinitionType;
@@ -87,8 +91,31 @@ public class SmartObjectTypeSuggestionTileModel<T extends PrismContainerValueWra
         addChip(pageBase, chips, SmartObjectTypeSuggestionTileModel.Keys.FOCUS_TYPE,
                 focusType != null && focusType.getLocalPart() != null ? focusType.getLocalPart() : unknownText);
 
+        var focus = value.getFocus();
+        var archetype = focus != null ? focus.getArchetypeRef() : null;
+        if (archetype != null) {
+            addChip(pageBase, chips, Keys.ARCHETYPE, resolveArchetypeName(pageBase, archetype));
+        }
+
         return Collections.unmodifiableList(chips);
     }
+    private static String resolveArchetypeName(PageBase pageBase, ObjectReferenceType ref) {
+        String oid = ref.getOid();
+        if (oid != null && !oid.isBlank()) {
+            var task = pageBase.createSimpleTask(SmartObjectTypeSuggestionTileModel.class.getName() + ".resolveArchetypeName");
+            var archetype = WebModelServiceUtils.loadObject(ArchetypeType.class, oid, pageBase, task, task.getResult());
+            String name = WebComponentUtil.getDisplayNameOrName(archetype);
+            if (name != null && !name.isBlank() && !name.equals(oid)) {
+                return name;
+            }
+        }
+
+        String targetName = ref.getTargetName() != null
+                ? WebComponentUtil.getTranslatedPolyString(ref.getTargetName())
+                : null;
+        return targetName != null && !targetName.equals(oid) ? targetName : null;
+    }
+
     private static void addChip(
             PageBase pageBase,
             List<IModel<String>> chips,
@@ -104,6 +131,7 @@ public class SmartObjectTypeSuggestionTileModel<T extends PrismContainerValueWra
         static final String INTENT = "SmartSuggestObjectTypeTileModel.intent";
         static final String OBJECT_CLASS = "SmartSuggestObjectTypeTileModel.delineationClass";
         static final String FOCUS_TYPE = "SmartSuggestObjectTypeTileModel.focusType";
+        static final String ARCHETYPE = "SmartSuggestObjectTypeTileModel.archetype";
 
         private Keys() {
         }

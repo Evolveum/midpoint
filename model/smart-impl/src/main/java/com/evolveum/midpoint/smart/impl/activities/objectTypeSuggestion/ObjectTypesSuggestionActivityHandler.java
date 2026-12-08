@@ -35,6 +35,7 @@ public class ObjectTypesSuggestionActivityHandler
     private static final String ID_STATISTICS_COMPUTATION = "statisticsComputation";
     private static final String ID_OBJECT_TYPES_SUGGESTION = "objectTypesSuggestion";
     private static final String ID_FOCUS_TYPE_SUGGESTION = "focusTypeSuggestion";
+    private static final String ID_ARCHETYPE_SUGGESTION = "archetypeSuggestion";
 
     @PostConstruct
     public void register() {
@@ -87,6 +88,13 @@ public class ObjectTypesSuggestionActivityHandler
                 (context, result) -> new ObjectTypesSuggestionFocusTypesActivityRun(context),
                 null,
                 (i) -> ID_FOCUS_TYPE_SUGGESTION,
+                ActivityStateDefinition.normal(),
+                parentActivity));
+        children.add(EmbeddedActivity.create(
+                ActivityHandlerUtils.cloneWithoutIdForChildActivity(parentActivity.getDefinition()),
+                (context, result) -> new ObjectTypesSuggestionArchetypesActivityRun(context),
+                null,
+                (i) -> ID_ARCHETYPE_SUGGESTION,
                 ActivityStateDefinition.normal(),
                 parentActivity));
         return children;
