@@ -25,8 +25,9 @@ To access advanced configuration options for your mappings:
 . In icon:database[] *Resources* > icon:database[] *All Resources*, select your resource.
 . In icon:male[] *Accounts*, click icon:cog[] btn:[Configure] > icon:retweet[] *Mappings*.
 . Select the [.nowrap]#icon:arrow-right-to-bracket[] *Inbound*# or [.nowrap]#icon:arrow-right-from-bracket[] *Outbound*# mappings tab.
-. Click [.nowrap]#icon:edit[] btn:[Edit]# at the far right of the row with the mapping you wish to configure.
-. In the two-screen wizard that opens, adjust the advanced mapping options as needed.
+. Click the [.nowrap]#icon:ellipsis-h[]# dropdown button menu at the far right of the row with the mapping you want to configure.
+. Select [.nowrap]#icon:edit[] btn:[Edit]# in the menu.
+. In the wizard that opens, adjust the advanced mapping options as needed.
 
 .Enter advanced mapping settings by clicking the Edit button on the row with the particular mapping
 image::advanced-mappings-entry-point.webp["Enter advanced mapping settings by clicking the Edit button on the row with the particular mapping in the mapping list"]
@@ -34,7 +35,7 @@ image::advanced-mappings-entry-point.webp["Enter advanced mapping settings by cl
 [[main-configuration]]
 === 1. Main configuration
 
-* *From resource attribute* (inbound mappings), *To resource attribute* (outbound mappings): This is the same field you see in the basic xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/[mapping configuration screen].
+* *Resource attribute*: This is the same field you see in the basic xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/[mapping configuration screen].
 * *Strength*: Define how aggressively the mapping is applied.
     Refer to xref:/midpoint/reference/expressions/mappings/#_mapping_strength[] for details.
 * *Use for*: You can limit mappings to specific operational contexts—correlation and synchronization.
@@ -59,7 +60,20 @@ image::advanced-mappings-entry-point.webp["Enter advanced mapping settings by cl
 .Advanced mapping options wizard screen with the main settings
 image::advanced-mappings-wizard01-main.webp["Advanced mapping options wizard screen with the main settings"]
 
-=== 2. Optional configuration
+[[range-configuration]]
+=== 2. Range configuration
+
+The mapping range represents a set of values that are considered valid outputs of the mapping.
+The mapping is considered authoritative for all values in its range.
+If the target item contains values that belong to the mapping range, it is assumed that the values were created by the mapping.
+This means that if a mapping contains values that belong to the mapping range, and the mapping does not produce such values as its output, such values are removed.
+
+For more details, see xref:/midpoint/reference/expressions/mappings/range/[].
+
+image::advanced-mappings-wizard01-range.webp["Advanced mapping options wizard screen with the range settings"]
+
+
+=== 3. Optional configuration
 
 These are the options on the second wizard screen:
 
@@ -84,9 +98,13 @@ image::advanced-mappings-wizard01-optional.webp["Advanced mapping options wizard
 
 In addition to the xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/index.adoc#attribute_override[basic attribute override settings], you can use a more advanced configuration.
 
-. In your xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/[resource mappings], click [.nowrap]#icon:shuffle[] btn:[Attribute overrides]#.
+. In your xref:/midpoint/reference/admin-gui/resource-wizard/object-type/mapping/[resource mappings], click btn:[Settings].
+
++
+image::advanced-mapping-settings.webp["Access attribute override settings by clicking the Settings button in the resource mappings list"]
+. In the menu, select [.nowrap]#icon:shuffle[] btn:[Attribute overrides]#.
 . Click [.nowrap]#icon:edit[] btn:[Edit]# at the far right of the row with the override you wish to configure.
-. In the two-screen wizard that opens, adjust the advanced override options as needed.
+. In the wizard that opens, adjust the advanced override options as needed.
 
 .Enter advanced attribute override options by clicking the Edit button on the row with the particular override
 image::mappings-advanced-attribute-override-entry-point.webp["Enter advanced attribute override options by clicking the Edit button on the row with the particular override in the override list"]
