@@ -42,14 +42,21 @@ import com.evolveum.midpoint.gui.api.util.WebComponentUtil;
 import com.evolveum.midpoint.gui.api.util.WebModelServiceUtils;
 import com.evolveum.midpoint.gui.impl.component.data.provider.SelectableBeanObjectDataProvider;
 import com.evolveum.midpoint.gui.impl.component.icon.CompositedIconBuilder;
+import com.evolveum.midpoint.gui.impl.component.search.Search;
+import com.evolveum.midpoint.gui.impl.component.search.SearchValue;
+import com.evolveum.midpoint.gui.impl.component.search.wrapper.ChoicesSearchItemWrapper;
+import com.evolveum.midpoint.gui.impl.component.search.wrapper.PropertySearchItemWrapper;
 import com.evolveum.midpoint.gui.impl.page.admin.AbstractPageObjectDetails;
 import com.evolveum.midpoint.gui.impl.page.admin.resource.PageResource;
 import com.evolveum.midpoint.gui.impl.util.ProvisioningObjectsUtil;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.delta.ObjectDelta;
+import com.evolveum.midpoint.prism.path.ItemPath;
+import com.evolveum.midpoint.prism.query.ObjectFilter;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.schema.GetOperationOptions;
 import com.evolveum.midpoint.schema.SelectorOptions;
+import com.evolveum.midpoint.schema.expression.VariablesMap;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.result.OperationResultStatus;
 import com.evolveum.midpoint.schema.util.WorkItemId;
@@ -58,6 +65,7 @@ import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil;
 import com.evolveum.midpoint.security.api.AuthorizationConstants;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.MiscUtil;
+import com.evolveum.midpoint.util.DisplayableValue;
 import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.logging.LoggingUtils;
 import com.evolveum.midpoint.util.logging.Trace;
@@ -125,6 +133,8 @@ public class PageResources extends PageAdmin {
     private static final String OPERATION_LOAD_UPGRADE_CASES = DOT_CLASS + "loadUpgradeCases";
 
     private static final String PANEL_RESOURCE_CONNECTOR_ADVISORIES = "resourceConnectorAdvisories";
+    private static final ItemPath CONNECTOR_ADVISORY_SEVERITY_PATH = ItemPath.create(
+            ResourceType.F_CONNECTOR_ADVISORY, ResourceConnectorAdvisoryType.F_SEVERITY);
 
     private static final String ID_MAIN_FORM = "mainForm";
     private static final String ID_TABLE = "table";
@@ -220,6 +230,18 @@ public class PageResources extends PageAdmin {
             @Override
             protected List<InlineMenuItem> createInlineMenu() {
                 return PageResources.this.createRowMenuItems();
+            }
+
+            @Override
+            protected Search createSearch() {
+                Search search = super.createSearch();
+                boolean severityFilterPresent = search.getItems().stream()
+                        .anyMatch(item -> item instanceof PropertySearchItemWrapper<?> propertyItem
+                                && CONNECTOR_ADVISORY_SEVERITY_PATH.equivalent(propertyItem.getPath()));
+                if (!severityFilterPresent) {
+                    search.getItems().add(PageResources.this.createConnectorAdvisorySeveritySearchItem());
+                }
+                return search;
             }
         };
         table.setOutputMarkupId(true);
@@ -585,6 +607,69 @@ public class PageResources extends PageAdmin {
             }
         }
         return highest;
+    }
+
+    private HighestConnectorAdvisorySeveritySearchItem createConnectorAdvisorySeveritySearchItem() {
+        List<DisplayableValue<ConnectorAdvisorySeverityType>> values = List.of(
+                new SearchValue<>(ConnectorAdvisorySeverityType.HIGH,
+                        createStringResource("PageResources.search.connectorAdvisorySeverity.high").getString()),
+                new SearchValue<>(ConnectorAdvisorySeverityType.MEDIUM,
+                        createStringResource("PageResources.search.connectorAdvisorySeverity.medium").getString()),
+                new SearchValue<>(ConnectorAdvisorySeverityType.LOW,
+                        createStringResource("PageResources.search.connectorAdvisorySeverity.low").getString()));
+        HighestConnectorAdvisorySeveritySearchItem item =
+                new HighestConnectorAdvisorySeveritySearchItem(values);
+        item.setName(createStringResource("PageResources.search.highestConnectorAdvisorySeverity"));
+        item.setVisible(false);
+        item.setCanConfigure(true);
+        return item;
+    }
+
+    private static class HighestConnectorAdvisorySeveritySearchItem
+            extends ChoicesSearchItemWrapper<ConnectorAdvisorySeverityType> {
+
+        @Serial private static final long serialVersionUID = 1L;
+
+        private HighestConnectorAdvisorySeveritySearchItem(
+                List<DisplayableValue<ConnectorAdvisorySeverityType>> availableValues) {
+            super(CONNECTOR_ADVISORY_SEVERITY_PATH, availableValues);
+        }
+
+        @Override
+        public ObjectFilter createFilter(Class type, PageBase pageBase, VariablesMap variables) {
+            ConnectorAdvisorySeverityType severity = getValue().getValue();
+            if (severity == null) {
+                return null;
+            }
+
+            ObjectFilter selectedSeverity = createActiveAdvisorySeverityFilter(type, severity);
+            var queryFactory = PrismContext.get().queryFactory();
+            return switch (severity) {
+                case HIGH -> selectedSeverity;
+                case MEDIUM -> queryFactory.createAnd(
+                        selectedSeverity,
+                        queryFactory.createNot(
+                                createActiveAdvisorySeverityFilter(type, ConnectorAdvisorySeverityType.HIGH)));
+                case LOW -> queryFactory.createAnd(
+                        selectedSeverity,
+                        queryFactory.createNot(
+                                createActiveAdvisorySeverityFilter(type, ConnectorAdvisorySeverityType.MEDIUM)),
+                        queryFactory.createNot(
+                                createActiveAdvisorySeverityFilter(type, ConnectorAdvisorySeverityType.HIGH)));
+            };
+        }
+
+        private ObjectFilter createActiveAdvisorySeverityFilter(
+                Class type, ConnectorAdvisorySeverityType severity) {
+            return PrismContext.get().queryFor(type)
+                    .exists(ResourceType.F_CONNECTOR_ADVISORY)
+                    .block()
+                    .item(ResourceConnectorAdvisoryType.F_IGNORED).eq(false)
+                    .and()
+                    .item(ResourceConnectorAdvisoryType.F_SEVERITY).eq(severity)
+                    .endBlock()
+                    .buildFilter();
+        }
     }
 
     private String getConnectorAdvisoryIconCssClass(ConnectorAdvisorySeverityType severity) {

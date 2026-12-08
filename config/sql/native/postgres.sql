@@ -74,6 +74,7 @@ CREATE TYPE ContainerType AS ENUM (
     'LOOKUP_TABLE_ROW',
     'OPERATION_EXECUTION',
     'OUTLIER_PARTITION',
+    'RESOURCE_CONNECTOR_ADVISORY',
     'SIMULATION_RESULT_PROCESSED_OBJECT',
     'TRIGGER');
 
@@ -179,6 +180,16 @@ CREATE TYPE AvailabilityStatusType AS ENUM ('DOWN', 'UP', 'BROKEN');
 -- @description: Stores correlation situation values used by shadow identity matching.
 -- @type: http://midpoint.evolveum.com/xml/ns/public/common/common-3#CorrelationSituationType
 CREATE TYPE CorrelationSituationType AS ENUM ('UNCERTAIN', 'EXISTING_OWNER', 'NO_OWNER', 'ERROR');
+
+-- @description: Stores connector advisory kinds indexed for resource searches.
+-- @type: http://midpoint.evolveum.com/xml/ns/public/common/common-3#ConnectorAdvisoryKindType
+CREATE TYPE ConnectorAdvisoryKindType AS ENUM (
+    'UPGRADEAVAILABLE', 'DOWNGRADEAVAILABLE', 'CONNECTORUNAVAILABLE',
+    'CONNECTORPARTIALLYAVAILABLE', 'CATALOGVERSIONAVAILABLE', 'CONNECTORLEGACY', 'SECURITYADVISORY');
+
+-- @description: Stores connector advisory severities indexed for resource searches.
+-- @type: http://midpoint.evolveum.com/xml/ns/public/common/common-3#ConnectorAdvisorySeverityType
+CREATE TYPE ConnectorAdvisorySeverityType AS ENUM ('LOW', 'MEDIUM', 'HIGH');
 
 -- @description: Stores execution mode values used by tasks, simulations, and repository-side reporting.
 -- @type: http://midpoint.evolveum.com/xml/ns/public/common/common-3#ExecutionModeType
@@ -1569,6 +1580,36 @@ CREATE INDEX m_resource_createTimestamp_idx ON m_resource (createTimestamp);
 -- @description: Speeds up filtering or ordering by modification time.
 -- @usedFor: modification time filters and ordering
 CREATE INDEX m_resource_modifyTimestamp_idx ON m_resource (modifyTimestamp);
+
+-- @description: Stores searchable fields from ResourceType/connectorAdvisory containers.
+CREATE TABLE m_resource_connector_advisory (
+    -- @description: OID of the resource owning the advisory.
+    ownerOid UUID NOT NULL REFERENCES m_object_oid(oid) ON DELETE CASCADE,
+    -- @description: Persistent Prism container value identifier.
+    cid BIGINT NOT NULL,
+    containerType ContainerType GENERATED ALWAYS AS ('RESOURCE_CONNECTOR_ADVISORY') STORED
+        CHECK (containerType = 'RESOURCE_CONNECTOR_ADVISORY'),
+    -- @description: Connector advisory kind.
+    kind ConnectorAdvisoryKindType NOT NULL,
+    -- @description: Connector advisory severity, absent for advisories such as downgrade offers.
+    severity ConnectorAdvisorySeverityType,
+    -- @description: Whether the advisory was ignored by an administrator.
+    ignored BOOLEAN NOT NULL,
+
+    PRIMARY KEY (ownerOid, cid)
+)
+    INHERITS (m_container);
+
+-- @description: Supports filtering resources by connector advisory kind.
+-- @usedFor: connector advisory kind filters
+CREATE INDEX m_resource_connector_advisory_kind_idx
+    ON m_resource_connector_advisory (kind, ownerOid);
+
+-- @description: Supports highest active connector advisory severity filters.
+-- @usedFor: non-ignored connector advisory severity filters
+CREATE INDEX m_resource_connector_advisory_active_severity_idx
+    ON m_resource_connector_advisory (severity, ownerOid)
+    WHERE ignored = false AND severity IS NOT NULL;
 
 -- stores ResourceType/business/approverRef
 -- @description: Stores approver references for resource business configuration.
@@ -4327,4 +4368,4 @@ END $$;
 -- This is important to avoid applying any change more than once.
 -- Also update SqaleUtils.CURRENT_SCHEMA_CHANGE_NUMBER
 -- repo/repo-sqale/src/main/java/com/evolveum/midpoint/repo/sqale/SqaleUtils.java
-call apply_change(67, $$ SELECT 1 $$, true);
+call apply_change(69, $$ SELECT 1 $$, true);

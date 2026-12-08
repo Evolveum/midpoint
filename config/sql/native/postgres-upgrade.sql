@@ -1603,6 +1603,46 @@ call apply_change(67, $aa$
         ON m_smart_integration_artifact (resourceRefTargetOid, objectClassId);
 $aa$);
 
+-- @change: Adds the resource connector advisory container category.
+-- @since: 4.12.0
+-- @affects: enum ContainerType | Modified enum type | Adds `RESOURCE_CONNECTOR_ADVISORY`.
+call apply_change(68, $aa$
+    ALTER TYPE ContainerType ADD VALUE IF NOT EXISTS 'RESOURCE_CONNECTOR_ADVISORY' AFTER 'OUTLIER_PARTITION';
+$aa$);
+
+-- @change: Adds searchable resource connector advisory fields.
+-- @since: 4.12.0
+-- @affects: type ConnectorAdvisoryKindType | New enum type | Stores connector advisory kinds.
+-- @affects: type ConnectorAdvisorySeverityType | New enum type | Stores connector advisory severities.
+-- @affects: table m_resource_connector_advisory | New table | Stores searchable resource connector advisory fields.
+-- @affects: index m_resource_connector_advisory_kind_idx | New index | Supports connector advisory kind filters.
+-- @affects: index m_resource_connector_advisory_active_severity_idx | New partial index | Supports active severity filters.
+call apply_change(69, $aa$
+    CREATE TYPE ConnectorAdvisoryKindType AS ENUM (
+        'UPGRADEAVAILABLE', 'DOWNGRADEAVAILABLE', 'CONNECTORUNAVAILABLE',
+        'CONNECTORPARTIALLYAVAILABLE', 'CATALOGVERSIONAVAILABLE', 'CONNECTORLEGACY', 'SECURITYADVISORY');
+
+    CREATE TYPE ConnectorAdvisorySeverityType AS ENUM ('LOW', 'MEDIUM', 'HIGH');
+
+    CREATE TABLE m_resource_connector_advisory (
+        ownerOid UUID NOT NULL REFERENCES m_object_oid(oid) ON DELETE CASCADE,
+        cid BIGINT NOT NULL,
+        containerType ContainerType GENERATED ALWAYS AS ('RESOURCE_CONNECTOR_ADVISORY') STORED
+            CHECK (containerType = 'RESOURCE_CONNECTOR_ADVISORY'),
+        kind ConnectorAdvisoryKindType NOT NULL,
+        severity ConnectorAdvisorySeverityType,
+        ignored BOOLEAN NOT NULL,
+        PRIMARY KEY (ownerOid, cid)
+    )
+        INHERITS (m_container);
+
+    CREATE INDEX m_resource_connector_advisory_kind_idx
+        ON m_resource_connector_advisory (kind, ownerOid);
+    CREATE INDEX m_resource_connector_advisory_active_severity_idx
+        ON m_resource_connector_advisory (severity, ownerOid)
+        WHERE ignored = false AND severity IS NOT NULL;
+$aa$);
+
 ---
 -- WRITE CHANGES ABOVE ^^
 -- IMPORTANT: update apply_change number at the end of postgres-new.sql

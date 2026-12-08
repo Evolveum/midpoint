@@ -92,6 +92,8 @@ public class SqaleRepoContext extends SqlRepoContext {
         querydslConfig.register(new EnumAsObjectType<>(ChangeType.class)); // used in old audit
         querydslConfig.register(new EnumAsObjectType<>(ChangeTypeType.class));
         querydslConfig.register(new EnumAsObjectType<>(CorrelationSituationType.class));
+        querydslConfig.register(new EnumAsObjectType<>(ConnectorAdvisoryKindType.class));
+        querydslConfig.register(new EnumAsObjectType<>(ConnectorAdvisorySeverityType.class));
         querydslConfig.register(new EnumAsObjectType<>(LockoutStatusType.class));
         querydslConfig.register(new EnumAsObjectType<>(MContainerType.class));
         querydslConfig.register(new EnumAsObjectType<>(MExtItemHolderType.class));

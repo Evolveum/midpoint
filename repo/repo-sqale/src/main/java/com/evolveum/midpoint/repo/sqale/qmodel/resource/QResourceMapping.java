@@ -68,6 +68,10 @@ public class QResourceMapping
         addItemMapping(F_TEMPLATE, booleanMapper(q -> q.template));
         addItemMapping(F_ABSTRACT, booleanMapper(q -> q.abstractValue));
 
+        addContainerTableMapping(F_CONNECTOR_ADVISORY,
+                QResourceConnectorAdvisoryMapping.init(repositoryContext),
+                joinOn((r, a) -> r.oid.eq(a.ownerOid)));
+
         // Super ref mapping
         addNestedMapping(F_SUPER, SuperResourceDeclarationType.class)
             .addRefMapping(SuperResourceDeclarationType.F_RESOURCE_REF,
@@ -137,6 +141,10 @@ public class QResourceMapping
             storeRefs(row, business.getApproverRef(),
                     QObjectReferenceMapping.getForResourceBusinessConfigurationApprover(),
                     jdbcSession);
+        }
+
+        for (ResourceConnectorAdvisoryType advisory : schemaObject.getConnectorAdvisory()) {
+            QResourceConnectorAdvisoryMapping.get().insert(advisory, row, jdbcSession);
         }
     }
 }
