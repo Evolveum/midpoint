@@ -1,0 +1,18 @@
+<!--
+  ~ Copyright (c) 2026 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  -->
+
+<archetype xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        oid="582e34b3-f82d-48b4-b0ad-1bb4fa1d5db0">
+    <name>Expression profile - safe</name>
+    <description>
+        Auxiliary archetype that applies the "safe" expression profile to an object.
+        Only expression evaluators that are generally considered safe are allowed, with basic MEL modules.
+    </description>
+    <archetypePolicy>
+        <expressionProfile>safe</expressionProfile>
+    </archetypePolicy>
+    <archetypeType>auxiliary</archetypeType>
+</archetype>
