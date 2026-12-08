@@ -25,6 +25,9 @@ A running microservice serves the interactive API documentation on `/docs` (Swag
 | xref:suggest-focus-type.adoc[`POST /api/v1/focusType/suggestFocusType`]
 | xref:../../recommendations/focus-type/focus-type-recommendation.adoc[Focus type recommendation]
 
+| xref:suggest-archetype.adoc[`POST /api/v1/archetype/suggestArchetype`]
+| xref:../../recommendations/archetype/archetype-recommendation.adoc[Archetype recommendation]
+
 | xref:match-schema.adoc[`POST /api/v1/matching/matchSchema`]
 | xref:../../schema-match.adoc[Schema match]
 
@@ -52,7 +55,7 @@ If midPoint needs to correct a previous result, it sends the previous result and
 
 === Response metadata
 
-Every successful response contains a `metadata` object with the configured AI provider name and model:
+Endpoints that return `metadata` use it to report the configured AI provider name and model.
 
 [source,json]
 ----
