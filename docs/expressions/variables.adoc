@@ -192,6 +192,13 @@ In other expressions that have a single source this variable has the same value 
 | Represents xref:/midpoint/reference/schema/focus-and-projections/[projection] in a form of xref:/midpoint/reference/resources/shadow/[shadow].
 This is usually the account.
 
+| `object`
+| subclasses of `ObjectType`
+| policy constraint expressions, approval-related expressions
+|
+| Holds the object against which the expression is evaluated.
+The variable is context-specific: its exact meaning is defined by the current evaluation context.
+See <<object-variable>> for details.
 
 | `resource`
 | ResourceType
@@ -295,6 +302,23 @@ Used in the inbound script expression when there is a need to manage group membe
 In addition to these variables there are other special purpose variables.
 These are documented on a separate pages that document the mechanism.
 E.g. the variables specific to assignment processing are described in the xref:/midpoint/reference/roles-policies/roles/assignment/configuration/[Assignment Configuration] page.
+
+[[object-variable]]
+== Object Variable
+
+The value of the `object` variable depends on the evaluation context, it always contains the focus of the current evaluation.
+
+* In *policy constraint expression*, the `object` variable contains the object against which the policy constraint evaluates.
+    It contains the focal object in the old or new state as per policy transition specification.
+    See <<null-focus>> for details.
+
+* In *approver expressions*, the `object` variable contains the focus of the request, i.e., the object referenced by the approval case — e.g., the user who is getting a role assigned.
+
+.Example: approver expression designating the requestee's managers as approvers
+[source,mel]
+----
+midpoint.getManagersOidsExceptUser(object)
+----
 
 == Alternative Variable Names and Missing Variables
 
