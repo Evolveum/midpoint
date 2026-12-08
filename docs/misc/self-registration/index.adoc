@@ -13,6 +13,8 @@ doc-type: config
 :page-since: "4.6"
 :page-upkeep-status: yellow
 :page-toc: top
+:page-description: Self registration in midPoint provides possibility for unauthenticated user to enroll to midPoint and request assignments.
+:page-keywords: registration, password, policy, notification, authentication
 
 Self registration in midPoint provides possibility for unauthenticated user to enroll to midPoint and request assignments.
 
