@@ -434,7 +434,7 @@ public class ShadowAssociationDefinitionImpl
     }
 
     @Override
-    public @NotNull Collection<MappingType> getOutboundMappingBeans() {
+    public @NotNull List<OutboundMappingType> getOutboundMappingBeans() {
         if (legacyInformation != null) {
             return MiscUtil.asListExceptForNull(legacyInformation.outboundMappingBean());
         }
@@ -1115,7 +1115,7 @@ public class ShadowAssociationDefinitionImpl
 
     /** Content is immutable. */
     private record LegacyAssociationTypeInformation(
-            @Nullable MappingType outboundMappingBean,
+            @Nullable OutboundMappingType outboundMappingBean,
             @NotNull List<InboundMappingType> inboundMappingBeans) implements Serializable {
     }
 
