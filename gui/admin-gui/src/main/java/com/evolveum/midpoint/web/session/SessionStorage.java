@@ -18,8 +18,11 @@ import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 
 import com.evolveum.midpoint.gui.impl.page.self.requestAccess.RequestAccess;
+import com.evolveum.midpoint.prism.util.CloneUtil;
 import com.evolveum.midpoint.util.DebugDumpable;
 import com.evolveum.midpoint.util.DebugUtil;
+import com.evolveum.midpoint.util.logging.Trace;
+import com.evolveum.midpoint.util.logging.TraceManager;
 
 /**
  * @author lazyman
@@ -27,6 +30,8 @@ import com.evolveum.midpoint.util.DebugUtil;
 public class SessionStorage implements Serializable, DebugDumpable {
 
     @Serial private static final long serialVersionUID = 1L;
+
+    private static final Trace LOGGER = TraceManager.getTrace(SessionStorage.class);
 
     public static final String KEY_SIMULATION = "simulation";
     public static final String KEY_CONFIGURATION = "configuration";
@@ -112,6 +117,31 @@ public class SessionStorage implements Serializable, DebugDumpable {
             storageByWindowId.put(windowId, browserTabSessionStorage);
         }
         return browserTabSessionStorage;
+    }
+
+    /**
+     * Gives a browser tab a copy of the storage of another browser tab, e.g. when the tab is a duplicate of the other one.
+     * The tabs then go on independently. Nothing is copied when the tab already has its storage
+     * or the other tab has none. If the storage can't be copied, the tab starts with an empty storage.
+     *
+     * The search item models of the other tab are detached first, so that the objects they have loaded aren't copied.
+     */
+    public void copyBrowserTabSessionStorage(@NotNull String fromWindowId, @NotNull String toWindowId) {
+        BrowserTabSessionStorage source = storageByWindowId.get(fromWindowId);
+        if (source == null || storageByWindowId.containsKey(toWindowId)) {
+            return;
+        }
+        source.getPageStorageMap().values().forEach(PageStorage::detachSearchItemWrappersModels);
+
+        BrowserTabSessionStorage copy;
+        try {
+            copy = CloneUtil.clone(source);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Couldn't copy the session storage of browser tab {} to browser tab {}, it starts with an empty one",
+                    fromWindowId, toWindowId, e);
+            copy = new BrowserTabSessionStorage();
+        }
+        storageByWindowId.put(toWindowId, copy);
     }
 
     public void clearAllBrowserTabsStorages() {

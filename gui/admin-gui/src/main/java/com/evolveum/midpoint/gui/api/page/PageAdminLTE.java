@@ -38,6 +38,7 @@ import org.apache.wicket.injection.Injector;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
+import org.apache.wicket.markup.head.PriorityHeaderItem;
 import org.apache.wicket.markup.html.TransparentWebMarkupContainer;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.WebPage;
@@ -48,8 +49,11 @@ import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.model.StringResourceModel;
 import org.apache.wicket.protocol.http.servlet.ServletWebRequest;
+import org.apache.wicket.request.Url;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
+import org.apache.wicket.request.resource.ResourceReference;
+import org.apache.wicket.request.resource.UrlResourceReference;
 import org.apache.wicket.spring.injection.annot.SpringBean;
 import org.apache.wicket.util.string.StringValue;
 import org.jetbrains.annotations.Contract;
@@ -185,6 +189,19 @@ public abstract class PageAdminLTE extends WebPage implements ModelServiceLocato
 
     //used for the cases when no window identifier is found, e.g. in tests
     private static final String SINGLE_SESSION_STORAGE_KEY = "singleSessionStorageKey";
+
+    /**
+     * Window id of the tab that a duplicated browser tab was copied from, see {@link #WINDOW_ID_SCRIPT}.
+     * It has to match ORIGINAL_WINDOW_ID_PARAM in window-id.js.
+     */
+    private static final String PARAM_ORIGINAL_WINDOW_ID = "wFrom";
+
+    /**
+     * Script that gives the browser tab its own window id ("w"), under which the server keeps the UI state of the tab.
+     * It's loaded first in the page head, so it runs before the page is shown. See window-id.js for details.
+     */
+    private static final ResourceReference WINDOW_ID_SCRIPT =
+            new UrlResourceReference(Url.parse("static/window-id.js")).setContextRelative(true);
 
     /**
      * See https://www.javadoc.io/doc/com.googlecode.owasp-java-html-sanitizer/owasp-java-html-sanitizer/20191001.1/org/owasp/html/HtmlPolicyBuilder.html
@@ -337,6 +354,9 @@ public abstract class PageAdminLTE extends WebPage implements ModelServiceLocato
 
         setStatelessHint(false);
 
+        // Used only once, see getBrowserTabSessionStorage(), it must not get into links to this page
+        getPageParameters().remove(PARAM_ORIGINAL_WINDOW_ID);
+
         LOGGER.debug("Initializing page {}", this.getClass());
 
         Injector.get().inject(this);
@@ -355,9 +375,10 @@ public abstract class PageAdminLTE extends WebPage implements ModelServiceLocato
             @Override
             public void renderHead(final Component component, final IHeaderResponse response) {
                 super.renderHead(component, response);
-                boolean shouldReloadOnFirstLoad = reloadIfWindowParameterIsAdded();
-                String js = "MidPointTheme.initWindowId(" + shouldReloadOnFirstLoad + ");";
-                response.render(OnDomReadyHeaderItem.forScript(js));
+                response.render(new PriorityHeaderItem(JavaScriptHeaderItem.forReference(WINDOW_ID_SCRIPT)));
+                response.render(new PriorityHeaderItem(JavaScriptHeaderItem.forScript(
+                        "MidPointWindowId.init(" + reloadIfWindowParameterIsAdded() + ");", "windowId")));
+                response.render(OnDomReadyHeaderItem.forScript("MidPointTheme.sendWindowIdInAjaxCalls();"));
             }
 
             @Override
@@ -1241,15 +1262,33 @@ public abstract class PageAdminLTE extends WebPage implements ModelServiceLocato
     }
 
     /**
-     * @return the storage information which is browser windows/tab specific,
+     * Returns the storage information which is browser windows/tab specific,
      * e.g. object list page search data, specific details page navigation menu data etc.
+     *
+     * A duplicated browser tab is loaded with its own window id and with the window id of the original tab
+     * (see {@link #WINDOW_ID_SCRIPT}), so it starts with a copy of the original tab's storage.
      */
     public BrowserTabSessionStorage getBrowserTabSessionStorage() {
         String windowId = getWindowIdPageParameter();
         if (windowId == null) {
             windowId = SINGLE_SESSION_STORAGE_KEY;
+        } else {
+            String originalWindowId = getOriginalWindowIdParameter();
+            if (originalWindowId != null) {
+                getSessionStorage().copyBrowserTabSessionStorage(originalWindowId, windowId);
+            }
         }
         return MidPointAuthWebSession.get().getBrowserTabSessionStorage(windowId);
+    }
+
+    /**
+     * Returns the window id of the browser tab that this (duplicated) tab was copied from, or null.
+     */
+    private String getOriginalWindowIdParameter() {
+        org.apache.wicket.request.IRequestParameters parameters = RequestCycle.get() != null ?
+                RequestCycle.get().getRequest().getRequestParameters() : null;
+        StringValue paramValue = parameters != null ? parameters.getParameterValue(PARAM_ORIGINAL_WINDOW_ID) : null;
+        return paramValue != null ? paramValue.toString() : null;
     }
 
     protected String getWindowIdPageParameter() {
@@ -1321,13 +1360,13 @@ public abstract class PageAdminLTE extends WebPage implements ModelServiceLocato
 
     /**
      * After window id parameter was introduced for multi-tab support, the first load of the page in a new
-     * tab leads to the page reloading (see {@code initWindowId(shouldReloadOnFirstLoad)} defined in midpoint-theme.js)
-     * in order to apply the new window id.
+     * tab leads to the page reloading (see {@link #WINDOW_ID_SCRIPT}) in order to apply the new window id.
+     * The same applies to a duplicated tab, which gets its own window id instead of the one copied from the original tab.
      * But there are cases when we don't want to reload the page because it contains important information
      * and reloading of the page will lead to the data losing (e.g. error feedback message).
      * One of the use cases is redirecting to login page from another auth. module with an error message. In this case
      * it is important to show the error message to the user.
-     * @return true if the page should be reloaded on the first load in a new browser tab/window
+     * @return true if the page should be reloaded when it gets a new window id (new or duplicated browser tab/window)
      */
     protected boolean reloadIfWindowParameterIsAdded() {
        return true;

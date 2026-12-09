@@ -15,6 +15,9 @@ module.exports = {
         "vendors-passwords": [
             './src/frontend/js/vendors-passwords.js',
         ],
+        "window-id": [
+            './src/frontend/js/window-id.js',
+        ],
         "vendors-fonts": [
             './src/frontend/scss/vendors-fonts.scss',
         ],
