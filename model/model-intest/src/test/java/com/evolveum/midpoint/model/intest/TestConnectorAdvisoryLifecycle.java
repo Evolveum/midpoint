@@ -34,6 +34,7 @@ import org.testng.annotations.Test;
 import com.evolveum.midpoint.model.api.CaseService;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.path.ItemPath;
+import com.evolveum.midpoint.prism.xml.XmlTypeConverter;
 import com.evolveum.midpoint.provisioning.api.ConnectorAdvisoryRefreshService;
 import com.evolveum.midpoint.schema.constants.TestResourceOpNames;
 import com.evolveum.midpoint.schema.result.OperationResult;
@@ -53,6 +54,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorAdvisorySev
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorInstanceSpecificationType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeLocalConnectorType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeOperationalStateType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.NodeType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectReferenceType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectType;
@@ -91,6 +93,7 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
     private final Set<String> resourcesToDelete = new HashSet<>();
     private final Set<String> tasksToDelete = new HashSet<>();
     private final Set<String> connectorsToDelete = new HashSet<>();
+    private final Set<String> nodesToDelete = new HashSet<>();
     private final Map<String, Boolean> connectorAvailabilityToRestore = new HashMap<>();
 
     private String connectorDummyOid;
@@ -123,6 +126,7 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
         resourcesToDelete.clear();
         tasksToDelete.clear();
         connectorsToDelete.clear();
+        nodesToDelete.clear();
         connectorAvailabilityToRestore.clear();
         originalLocalConnectorInventory = null;
     }
@@ -141,6 +145,9 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
         }
         for (String resourceOid : resourcesToDelete) {
             deleteIfPresent(ResourceType.class, resourceOid, result);
+        }
+        for (String nodeOid : nodesToDelete) {
+            deleteIfPresent(NodeType.class, nodeOid, result);
         }
         restoreLocalConnectorInventory(result);
         restoreConnectorAvailability(result);
@@ -163,6 +170,7 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
         assertThat(upgrade.getCurrent().getVersion()).isEqualTo("1.0.fake");
         assertThat(upgrade.getProposed().getConnectorRef().getOid()).isEqualTo(connectorDummyOid);
         assertThat(upgrade.getProposed().getVersion()).isEqualTo(CONNECTOR_DUMMY_VERSION);
+        assertThat(upgrade.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.LOW);
         CaseType upgradeCase = getLinkedOpenCase(resourceOid, upgrade);
 
         when("the upgrade proposal is approved through CaseService");
@@ -187,6 +195,9 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
 
         and("the targeted post-decision refresh creates a downgrade advisory and case");
         ResourceConnectorAdvisoryType downgrade = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE);
+        assertThat(downgrade.getSeverity()).isNull();
+        assertThat(downgrade.getCurrent().getConnectorRef().getOid()).isEqualTo(connectorDummyOid);
+        assertThat(downgrade.getProposed().getConnectorRef().getOid()).isEqualTo(connectorDummyFakeOid);
         String downgradeCaseOid = getLinkedOpenCase(resourceOid, downgrade).getOid();
         Long downgradeId = downgrade.getId();
 
@@ -407,7 +418,12 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
     public void test800UnavailableConnectorCreatesHighSeverityCase() throws Exception {
         String resourceOid = addFakeResource("unavailable connector");
 
-        given("the configured connector disappears from the local node inventory");
+        given("the available connector initially has an upgrade proposal");
+        refreshResource(resourceOid);
+        ResourceConnectorAdvisoryType initialUpgrade = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.UPGRADEAVAILABLE);
+        String initialUpgradeCaseOid = getLinkedOpenCase(resourceOid, initialUpgrade).getOid();
+
+        when("the configured connector disappears from the local node inventory");
         removeLocalConnectors(Set.of(connectorDummyFakeOid));
         refreshResource(resourceOid);
 
@@ -416,8 +432,70 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
         assertThat(advisory.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.HIGH);
         assertThat(advisory.getCurrent().getConnectorRef().getOid()).isEqualTo(connectorDummyFakeOid);
         assertThat(advisory.getProposed().getConnectorRef().getOid()).isEqualTo(connectorDummyOid);
-        assertThat(getLinkedOpenCase(resourceOid, advisory).getConnectorAdvisoryContext().getAdvisory().getKind())
+        CaseType unavailableCase = getLinkedOpenCase(resourceOid, advisory);
+        assertThat(unavailableCase.getConnectorAdvisoryContext().getAdvisory().getKind())
                 .isEqualTo(ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE);
+        assertCaseClosed(initialUpgradeCaseOid, OUTCOME_RESOLVED, createOperationResult());
+
+        when("the configured connector becomes available again");
+        OperationResult restoreResult = createOperationResult();
+        restoreLocalConnectorInventory(restoreResult);
+        assertSuccess(restoreResult);
+        refreshResource(resourceOid);
+
+        then("the unavailable advisory resolves and the upgrade advisory returns");
+        ResourceConnectorAdvisoryType restoredUpgrade = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.UPGRADEAVAILABLE);
+        assertThat(restoredUpgrade.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.LOW);
+        assertThat(restoredUpgrade.getProposed().getConnectorRef().getOid()).isEqualTo(connectorDummyOid);
+        getLinkedOpenCase(resourceOid, restoredUpgrade);
+        assertCaseClosed(unavailableCase.getOid(), OUTCOME_RESOLVED, createOperationResult());
+    }
+
+    @Test
+    public void test850PartialAvailabilitySeverityAndCandidateRequirements() throws Exception {
+        String resourceOid = addFakeResource("partial connector availability");
+
+        given("the current connector is on all nodes but the newer connector is only local");
+        String secondNodeOid = addAliveNodeWithConnectors(Set.of(connectorDummyFakeOid));
+        refreshResource(resourceOid);
+
+        then("the partially available upgrade candidate is not proposed");
+        assertThat(getResource(resourceOid, createOperationResult()).getConnectorAdvisory()).isEmpty();
+
+        when("the current connector becomes partial without a fully available replacement");
+        replaceNodeConnectorInventory(secondNodeOid, Set.of());
+        refreshResource(resourceOid);
+
+        then("an informational high-severity partial-availability advisory is created");
+        ResourceConnectorAdvisoryType informational = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE);
+        assertThat(informational.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.HIGH);
+        assertThat(informational.getProposed()).isNull();
+        CaseType informationalCase = getLinkedOpenCase(resourceOid, informational);
+
+        when("the newer connector becomes available everywhere");
+        replaceNodeConnectorInventory(secondNodeOid, Set.of(connectorDummyOid));
+        refreshResource(resourceOid);
+
+        then("the partial advisory becomes actionable with a replacement proposal");
+        ResourceConnectorAdvisoryType advisory = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE);
+        assertThat(advisory.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.HIGH);
+        assertThat(advisory.getCurrent().getConnectorRef().getOid()).isEqualTo(connectorDummyFakeOid);
+        assertThat(advisory.getProposed().getConnectorRef().getOid()).isEqualTo(connectorDummyOid);
+        CaseType partialCase = getLinkedOpenCase(resourceOid, advisory);
+        assertThat(partialCase.getConnectorAdvisoryContext().getAdvisory().getKind())
+                .isEqualTo(ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE);
+        assertCaseClosed(informationalCase.getOid(), OUTCOME_SUPERSEDED, createOperationResult());
+
+        when("both connectors become available on both nodes");
+        replaceNodeConnectorInventory(secondNodeOid, Set.of(connectorDummyFakeOid, connectorDummyOid));
+        refreshResource(resourceOid);
+
+        then("the partial advisory resolves and the ordinary upgrade advisory is created");
+        ResourceConnectorAdvisoryType upgrade = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.UPGRADEAVAILABLE);
+        assertThat(upgrade.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.LOW);
+        assertThat(upgrade.getProposed().getConnectorRef().getOid()).isEqualTo(connectorDummyOid);
+        getLinkedOpenCase(resourceOid, upgrade);
+        assertCaseClosed(partialCase.getOid(), OUTCOME_RESOLVED, createOperationResult());
     }
 
     @Test
@@ -429,6 +507,7 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
         refreshResource(resourceOid);
         ResourceConnectorAdvisoryType advisory = getSingleAdvisory(resourceOid, ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE);
         assertThat(advisory.getProposed()).isNull();
+        assertThat(advisory.getSeverity()).isEqualTo(ConnectorAdvisorySeverityType.HIGH);
         CaseType advisoryCase = getLinkedOpenCase(resourceOid, advisory);
 
         when("the informational advisory is acknowledged");
@@ -667,6 +746,47 @@ public class TestConnectorAdvisoryLifecycle extends AbstractConfiguredModelInteg
                 .map(NodeLocalConnectorType::clone)
                 .toList();
         replaceLocalConnectorInventory(inventory, result);
+        assertSuccess(result);
+    }
+
+    private String addAliveNodeWithConnectors(Set<String> connectorOids) throws Exception {
+        String oid = UUID.randomUUID().toString();
+        NodeType node = new NodeType()
+                .name("Connector advisory node " + oid)
+                .nodeIdentifier(oid)
+                .operationalState(NodeOperationalStateType.UP)
+                .lastCheckInTime(XmlTypeConverter.createXMLGregorianCalendar());
+        node.setOid(oid);
+        connectorOids.stream()
+                .sorted()
+                .map(connectorOid -> new NodeLocalConnectorType()
+                        .connectorRef(connectorOid, ConnectorType.COMPLEX_TYPE)
+                        .timestamp(clock.currentTimeXMLGregorianCalendar()))
+                .forEach(node.getLocalConnector()::add);
+
+        OperationResult result = createOperationResult();
+        repositoryService.addObject(node.asPrismObject(), null, result);
+        nodesToDelete.add(oid);
+        assertSuccess(result);
+        return oid;
+    }
+
+    private void replaceNodeConnectorInventory(String nodeOid, Set<String> connectorOids) throws Exception {
+        List<NodeLocalConnectorType> inventory = connectorOids.stream()
+                .sorted()
+                .map(connectorOid -> new NodeLocalConnectorType()
+                        .connectorRef(connectorOid, ConnectorType.COMPLEX_TYPE)
+                        .timestamp(clock.currentTimeXMLGregorianCalendar()))
+                .toList();
+        OperationResult result = createOperationResult();
+        repositoryService.modifyObject(
+                NodeType.class,
+                nodeOid,
+                prismContext.deltaFor(NodeType.class)
+                        .item(NodeType.F_LOCAL_CONNECTOR)
+                        .replaceRealValues(inventory)
+                        .asItemDeltas(),
+                result);
         assertSuccess(result);
     }
 
