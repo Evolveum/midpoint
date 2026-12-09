@@ -18,7 +18,11 @@ public enum DataAccessPermission implements Describable {
     SCHEMA_ACCESS(stringResource("DataAccessPermission.schema.title"),
             stringResource("DataAccessPermission.schema.description")),
     RAW_DATA_ACCESS(stringResource("DataAccessPermission.rawData.title"),
-            stringResource("DataAccessPermission.rawData.description"));
+            stringResource("DataAccessPermission.rawData.description")),
+    OBJECT_TYPE_DETAILS_ACCESS(stringResource("DataAccessPermission.objectTypeDetails.title"),
+            stringResource("DataAccessPermission.objectTypeDetails.description")),
+    ARCHETYPE_ACCESS(stringResource("DataAccessPermission.archetype.title"),
+            stringResource("DataAccessPermission.archetype.description"));
 
     private final StringResourceModel title;
     private final StringResourceModel description;
@@ -45,6 +49,8 @@ public enum DataAccessPermission implements Describable {
             case SCHEMA_ACCESS -> DataAccessPermissionType.SCHEMA_ACCESS;
             case RAW_DATA_ACCESS -> DataAccessPermissionType.RAW_DATA_ACCESS;
             case STATISTICS_ACCESS -> DataAccessPermissionType.STATISTICS_ACCESS;
+            case OBJECT_TYPE_DETAILS_ACCESS -> DataAccessPermissionType.OBJECT_TYPE_DETAILS_ACCESS;
+            case ARCHETYPE_ACCESS -> DataAccessPermissionType.ARCHETYPE_ACCESS;
         };
     }
 }

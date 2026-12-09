@@ -218,6 +218,15 @@ public interface SmartIntegrationService {
             throws SchemaException, ExpressionEvaluationException, SecurityViolationException, CommunicationException,
             ConfigurationException, ObjectNotFoundException, InsufficientPermissionsException, SubscriptionComplianceException;
 
+    /** Checks whether a recommended archetype is still eligible for the focus type. */
+    boolean isSuggestedArchetypeEligible(QName focusType, String archetypeOid, Task task, OperationResult result)
+            throws CommonException;
+
+    /** Recommends a structural archetype for a draft with a selected focus type. */
+    @Nullable ObjectReferenceType suggestArchetype(
+            String resourceOid, ResourceObjectTypeDefinitionType typeDefinition,
+            List<DataAccessPermissionType> permissions, Task task, OperationResult result) throws CommonException;
+
     /**
      * Suggests correlation rules for the given resource object type and focus type.
      * The method returns the correlation rules along with any missing mappings that are needed for the rules to work.

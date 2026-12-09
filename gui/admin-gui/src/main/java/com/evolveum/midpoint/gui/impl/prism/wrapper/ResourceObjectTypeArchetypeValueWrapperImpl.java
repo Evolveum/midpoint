@@ -21,6 +21,7 @@ import com.evolveum.midpoint.prism.path.ItemName;
 import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.ResourceTypeUtil;
+import com.evolveum.midpoint.schema.util.SmartMetadataUtil;
 import com.evolveum.midpoint.util.DOMUtil;
 import com.evolveum.midpoint.util.DisplayableValue;
 import com.evolveum.midpoint.util.exception.SchemaException;
@@ -37,6 +38,7 @@ import org.jetbrains.annotations.NotNull;
 import javax.xml.namespace.QName;
 import java.io.Serializable;
 import java.util.Collection;
+import java.util.Objects;
 
 /**
  * Wrapper for ResourceType/schemaHandling/objectType/focus/archetypeRef.
@@ -49,6 +51,16 @@ public class ResourceObjectTypeArchetypeValueWrapperImpl<T extends Referencable>
 
     public ResourceObjectTypeArchetypeValueWrapperImpl(PrismReferenceWrapper<T> parent, PrismReferenceValue value, ValueStatus status) {
         super(parent, value, status);
+    }
+
+    @Override
+    public void setRealValue(T reference) {
+        var oldOid = getNewValue().getOid();
+        super.setRealValue(reference);
+        if (!Objects.equals(oldOid, getNewValue().getOid())
+                && SmartMetadataUtil.isMarkedAsAiProvided(getNewValue())) {
+            SmartMetadataUtil.unmarkAsAiProvided(getNewValue());
+        }
     }
 
     @Override

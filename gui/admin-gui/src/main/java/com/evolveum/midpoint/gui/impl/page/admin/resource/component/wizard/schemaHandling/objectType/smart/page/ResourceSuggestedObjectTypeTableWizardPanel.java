@@ -271,6 +271,11 @@ public abstract class ResourceSuggestedObjectTypeTableWizardPanel<P extends Cont
     }
 
     @Override
+    protected boolean isSubTextEscapingEnabled() {
+        return false;
+    }
+
+    @Override
     protected IModel<String> getSubTextModel() {
         return createStringResource("ResourceSuggestedObjectTypeTableWizardPanel.subText");
     }

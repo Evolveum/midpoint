@@ -122,11 +122,11 @@ public class ACAttributeDto implements Serializable {
         } else {
             attrConstruction.setRef(new ItemPathType(definition.getItemName()));
         }
-        MappingType outbound;
+        OutboundMappingType outbound;
         if (construction != null && construction.getOutbound() != null) {
             outbound = construction.getOutbound().clone();
         } else {
-            outbound = new MappingType();
+            outbound = new OutboundMappingType();
             outbound.setStrength(MappingStrengthType.STRONG);
         }
         attrConstruction.setOutbound(outbound);

@@ -14,7 +14,9 @@ import com.evolveum.midpoint.gui.api.prism.wrapper.PrismObjectWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismReferenceWrapper;
 
 import com.evolveum.midpoint.gui.api.util.WebComponentUtil;
+import com.evolveum.midpoint.gui.api.util.WebModelServiceUtils;
 import com.evolveum.midpoint.gui.impl.component.message.Callout;
+import com.evolveum.midpoint.gui.impl.event.FormComponentUpdatingEvent;
 import com.evolveum.midpoint.gui.impl.factory.panel.ItemRealValueModel;
 import com.evolveum.midpoint.gui.impl.factory.wrapper.PrismContainerWrapperFactoryImpl;
 import com.evolveum.midpoint.gui.impl.prism.panel.ItemPanelSettingsBuilder;
@@ -22,6 +24,18 @@ import com.evolveum.midpoint.gui.impl.prism.panel.vertical.form.VerticalFormDefa
 import com.evolveum.midpoint.gui.impl.prism.panel.vertical.form.VerticalFormPanel;
 import com.evolveum.midpoint.gui.impl.prism.panel.vertical.form.VerticalFormPrismContainerPanel;
 import com.evolveum.midpoint.gui.impl.prism.wrapper.PrismReferenceValueWrapperImpl;
+import com.evolveum.midpoint.gui.api.prism.wrapper.PrismContainerValueWrapper;
+import com.evolveum.midpoint.gui.impl.prism.wrapper.ResourceObjectTypeArchetypeValueWrapperImpl;
+import com.evolveum.midpoint.gui.impl.page.admin.resource.component.wizard.schemaHandling.objectType.smart.SmartIntegrationUtils;
+import com.evolveum.midpoint.gui.impl.page.admin.resource.component.wizard.schemaHandling.objectType.smart.component.SmartSuggestButtonWithConfirmation;
+import com.evolveum.midpoint.schema.util.SmartMetadataUtil;
+import com.evolveum.midpoint.util.exception.CommonException;
+import com.evolveum.midpoint.web.component.dialog.ConfirmationOption;
+import com.evolveum.midpoint.web.component.dialog.ConfirmationResult;
+import com.evolveum.midpoint.web.component.dialog.SuggestionOption;
+import com.evolveum.midpoint.web.component.dialog.privacy.DataAccessPermission;
+import com.evolveum.midpoint.web.component.input.BlockingActionButtonWithConfirmationOptionsDialog;
+import com.evolveum.midpoint.web.component.input.ButtonWithConfirmationOptionsDialog.ButtonHandlers;
 import com.evolveum.midpoint.prism.Referencable;
 import com.evolveum.midpoint.prism.query.ObjectFilter;
 import com.evolveum.midpoint.schema.constants.ObjectTypes;
@@ -34,8 +48,10 @@ import com.evolveum.midpoint.web.component.util.VisibleBehaviour;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
 import org.apache.wicket.AttributeModifier;
+import org.apache.wicket.behavior.AttributeAppender;
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.event.Broadcast;
 import org.apache.wicket.ajax.form.AjaxFormChoiceComponentUpdatingBehavior;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
@@ -46,6 +62,7 @@ import org.apache.wicket.model.Model;
 import org.apache.wicket.util.visit.IVisitor;
 
 import javax.xml.namespace.QName;
+import java.io.Serial;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -118,11 +135,11 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
     protected void onBeforeRender() {
         super.onBeforeRender();
 
-        ((WebMarkupContainer)get(ID_CREATE_NEW_CONTAINER)).visitChildren(VerticalFormDefaultContainerablePanel.class,
+        ((WebMarkupContainer) get(ID_CREATE_NEW_CONTAINER)).visitChildren(VerticalFormDefaultContainerablePanel.class,
                 (IVisitor<VerticalFormDefaultContainerablePanel, Void>) (container, visit) -> container.getFormContainer().add(
                         AttributeModifier.replace("class", "card-body mb-0 p-3")));
 
-        ((WebMarkupContainer)get(ID_CREATE_NEW_CONTAINER)).visitChildren(VerticalFormPrismContainerPanel.class,
+        ((WebMarkupContainer) get(ID_CREATE_NEW_CONTAINER)).visitChildren(VerticalFormPrismContainerPanel.class,
                 (IVisitor<VerticalFormPrismContainerPanel, Void>) (container, visit) -> container.getContainer().add(
                         AttributeModifier.replace("class", "m-0")));
     }
@@ -161,6 +178,7 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
                 target.add(get(ID_CREATE_NEW_CONTAINER));
                 target.add(get(createComponentPath(ID_CREATE_NEW_CONTAINER, ID_CREATE_NEW_FORM)));
                 target.add(CreateObjectForReferencePanel.this);
+                notifyArchetypeChanged(target);
             }
         });
         add(radioGroup);
@@ -174,15 +192,130 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
         addCreateNewContainer();
     }
 
+    private BlockingActionButtonWithConfirmationOptionsDialog<DataAccessPermission> createArchetypeSuggestionButton() {
+        var options = SuggestionOption.aiOnly(List.of(
+                ConfirmationOption.selectedOf(DataAccessPermission.SCHEMA_ACCESS),
+                new ConfirmationOption<>(Model.of(true), DataAccessPermission.OBJECT_TYPE_DETAILS_ACCESS, null),
+                new ConfirmationOption<>(Model.of(true), DataAccessPermission.ARCHETYPE_ACCESS, null)));
+        var button = SmartSuggestButtonWithConfirmation.forBlockingActionWithIndication(
+                "suggestArchetype",
+                createStringResource("DropDownChoicePanel.suggest.label"),
+                Model.of("fa-solid fa-wand-magic-sparkles"),
+                Model.of("fa-solid fa-spinner fa-spin"),
+                createStringResource("DropDownChoicePanel.suggesting.label"),
+                options,
+                () -> new ButtonHandlers<>(target -> {
+                },
+                        (target, confirmation) -> suggestArchetype(target, confirmation.getObject())),
+                getPageBase());
+        button.showTitleAsLabel(true);
+        button.add(new VisibleBehaviour(() -> getModelObject() instanceof ResourceObjectTypeArchetypeValueWrapperImpl<?>
+                && getModelObject().isEditEnabled()
+                && SmartIntegrationUtils.isSmartIntegrationAuthorized(getPageBase())));
+        return button;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void suggestArchetype(AjaxRequestTarget target, ConfirmationResult<DataAccessPermission> confirmation) {
+        var reference = getParentWrapper();
+        var typeWrapper = reference.getParentContainerValue(ResourceObjectTypeDefinitionType.class);
+        PrismObjectWrapper<ResourceType> resource = reference.findObjectWrapper();
+        if (resource == null || resource.getObject().getOid() == null || typeWrapper == null) {
+            return;
+        }
+        var page = getPageBase();
+        var task = page.createSimpleTask("Suggest archetype");
+        var result = task.getResult();
+        var permissions = confirmation.selectedOptions().stream().map(DataAccessPermission::toSchemaType).toList();
+        try {
+            var draft = typeWrapper.getRealValue().clone();
+            var focusWrapper = reference.getParentContainerValue(ResourceObjectFocusSpecificationType.class);
+            var focusType = focusWrapper != null ? focusWrapper.findProperty(ResourceObjectFocusSpecificationType.F_TYPE) : null;
+            var focus = draft.getFocus() != null ? draft.getFocus() : new ResourceObjectFocusSpecificationType();
+            if (focusType != null && focusType.getValue() != null) {
+                focus.setType((QName) focusType.getValue().getRealValue());
+            }
+            draft.setFocus(focus);
+            var suggestion = page.getSmartIntegrationService()
+                    .suggestArchetype(resource.getObject().getOid(), draft, permissions, task, result);
+            if (suggestion != null) {
+                getModelObject().setRealValue((R) suggestion);
+                SmartMetadataUtil.markAsAiProvided(getModelObject().getNewValue());
+                currentState.setObject(State.USE_EXISTING);
+                target.add(this);
+                notifyArchetypeChanged(target);
+            } else {
+                result.recordWarning("No suitable archetype was found for the selected focus type.");
+            }
+        } catch (CommonException e) {
+            result.recordFatalError("Could not suggest an archetype.", e);
+        }
+        page.showResult(result);
+    }
+
+    public boolean isArchetypeFor(PrismContainerValueWrapper<ResourceObjectFocusSpecificationType> focus) {
+        return getModelObject() instanceof ResourceObjectTypeArchetypeValueWrapperImpl<?>
+                && getParentWrapper().getParentContainerValue(ResourceObjectFocusSpecificationType.class) == focus;
+    }
+
+    private void notifyArchetypeChanged(AjaxRequestTarget target) {
+        if (getModelObject() instanceof ResourceObjectTypeArchetypeValueWrapperImpl<?>) {
+            send(getPage(), Broadcast.DEPTH, new FormComponentUpdatingEvent(target, this));
+        }
+    }
+
     private void addUseExistingContainer() {
         WebMarkupContainer container = new WebMarkupContainer(ID_USE_EXISTING_CONTAINER);
         container.setOutputMarkupId(true);
         container.add(new VisibleBehaviour(() -> State.USE_EXISTING.equals(currentState.getObject())));
+        add(createArchetypeSuggestionButton());
         add(container);
 
-        ReferenceAutocompletePanel<R> panel = new ReferenceAutocompletePanel<R>(ID_USE_EXISTING_INPUT, new ItemRealValueModel<>(getModel())) {
+        IModel<R> referenceModel = new ItemRealValueModel<>(getModel()) {
+            @Override
+            @SuppressWarnings("unchecked")
+            public R getObject() {
+                R value = super.getObject();
+                if (!(CreateObjectForReferencePanel.this.getModelObject()
+                        instanceof ResourceObjectTypeArchetypeValueWrapperImpl<?>)
+                        || !(value instanceof ObjectReferenceType reference)
+                        || reference.getOid() == null || reference.getTargetName() != null || reference.getObject() != null) {
+                    return value;
+                }
 
-            private static final long serialVersionUID = 1L;
+                var page = getPageBase();
+                var task = page.createSimpleTask("Resolve archetype name");
+                var displayReference = reference.clone();
+                displayReference.setType(ArchetypeType.COMPLEX_TYPE);
+                var archetype = WebModelServiceUtils.<ArchetypeType>resolveReferenceNoFetch(
+                        displayReference, page, task, task.getResult());
+                if (archetype == null) {
+                    return value;
+                }
+                displayReference.setTargetName(archetype.asObjectable().getName());
+                return (R) displayReference;
+            }
+        };
+        ReferenceAutocompletePanel<R> panel = new ReferenceAutocompletePanel<R>(ID_USE_EXISTING_INPUT, referenceModel) {
+
+            @Serial private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void onInitialize() {
+                super.onInitialize();
+                if (CreateObjectForReferencePanel.this.getModelObject()
+                        instanceof ResourceObjectTypeArchetypeValueWrapperImpl<?>) {
+                    var input = getBaseFormComponent();
+                    input.add(AttributeAppender.append("class", () ->
+                            SmartMetadataUtil.isMarkedAsAiProvided(CreateObjectForReferencePanel.this.getModelObject().getNewValue())
+                                    && !input.hasErrorMessage() ? "is-ai-flag" : ""));
+                }
+            }
+
+            @Override
+            protected void onReferenceBlur(AjaxRequestTarget target) {
+                notifyArchetypeChanged(target);
+            }
 
             @Override
             protected ObjectFilter createCustomFilter() {
@@ -197,6 +330,7 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
             @Override
             protected <O extends ObjectType> void choosePerformed(AjaxRequestTarget target, O object) {
                 super.choosePerformed(target, object);
+                notifyArchetypeChanged(target);
                 getBaseFormComponent().validate();
                 FeedbackAlerts feedback = getFeedback();
                 if (feedback != null) {
@@ -213,7 +347,7 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
             public List<QName> getSupportedTypes() {
                 List<QName> targetTypeList = getParentWrapper().getTargetTypes(getPageBase());
                 if (targetTypeList == null || WebComponentUtil.isAllNulls(targetTypeList)) {
-                    return Arrays.asList(ObjectType.COMPLEX_TYPE);
+                    return List.of(ObjectType.COMPLEX_TYPE);
                 }
                 return targetTypeList;
             }
@@ -333,7 +467,7 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
     }
 
     protected boolean isHeaderOfCreateObjectVisible(IModel<PrismContainerWrapper> model) {
-        if(isHeaderVisible) {
+        if (isHeaderVisible) {
             if (model != null && model.getObject() != null
                     && PrismContainerWrapperFactoryImpl.VIRTUAL_CONTAINER.equals(model.getObject().getPath())
                     && PrismContainerWrapperFactoryImpl.VIRTUAL_CONTAINER.getLocalPart().equals(model.getObject().getDisplayName())) {

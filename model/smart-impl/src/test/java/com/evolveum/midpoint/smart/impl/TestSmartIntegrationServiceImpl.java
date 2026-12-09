@@ -17,6 +17,7 @@ import static com.evolveum.midpoint.test.util.MidPointTestConstants.TEST_RESOURC
 import static com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectClassSizeEstimationPrecisionType.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.testng.Assert.expectThrows;
 import static org.testng.AssertJUnit.assertEquals;
 import static org.testng.AssertJUnit.assertNotNull;
 
@@ -32,6 +33,7 @@ import javax.xml.namespace.QName;
 
 import com.evolveum.midpoint.schema.util.SmartIntegrationArtifactUtil;
 import com.evolveum.midpoint.smart.api.ClientCallContext;
+import com.evolveum.midpoint.smart.api.InsufficientPermissionsException;
 import com.evolveum.midpoint.smart.api.ServiceClient;
 
 import org.jetbrains.annotations.NotNull;
@@ -640,6 +642,77 @@ public class TestSmartIntegrationServiceImpl extends AbstractSmartIntegrationTes
         assertThat(context.result()).isSameAs(result.getLastSubresult());
         assertThat(context.resource()).isNotNull();
         assertThat(context.resource().getOid()).isEqualTo(resource.getOid());
+    }
+
+    @Test
+    public void test092SuggestArchetypeWithOptionalSchema() throws CommonException {
+        skipIfRealService();
+
+        var task = getTestTask();
+        var result = task.getResult();
+        var archetypeOid = addObject(
+                new ArchetypeType()
+                        .name("Employee archetype for suggestion")
+                        .assignment(new AssignmentType().assignmentRelation(
+                                new AssignmentRelationType().holderType(UserType.COMPLEX_TYPE))),
+                task, result);
+        var configuredArchetypeOid = addObject(
+                new ArchetypeType()
+                        .name("Generic user archetype for suggestion")
+                        .assignment(new AssignmentType().assignmentRelation(
+                                new AssignmentRelationType().holderType(UserType.COMPLEX_TYPE))),
+                task, result);
+        var definition = archetypeSuggestionDefinition();
+        definition.getFocus().setArchetypeRef(new ObjectReferenceType().oid(configuredArchetypeOid));
+
+        for (boolean shareSchema : List.of(false, true)) {
+            var mockClient = new MockServiceClientImpl(
+                    new SiSuggestArchetypeResponseType().candidateId(archetypeOid).reason("Matches employee intent."));
+            TestServiceClientFactory.mockServiceClient(clientFactoryMock, mockClient);
+            var permissions = new ArrayList<>(List.of(
+                    DataAccessPermissionType.OBJECT_TYPE_DETAILS_ACCESS, DataAccessPermissionType.ARCHETYPE_ACCESS));
+            if (shareSchema) {
+                permissions.add(DataAccessPermissionType.SCHEMA_ACCESS);
+            }
+
+            var suggestion = smartIntegrationService.suggestArchetype(
+                    RESOURCE_DUMMY_FOR_SUGGEST_OBJECT_TYPES.oid, definition, permissions, task, result);
+
+            assertThat(mockClient.getLastMethod()).isEqualTo(ServiceClient.Method.SUGGEST_ARCHETYPE);
+            var request = (SiSuggestArchetypeRequestType) mockClient.getLastRequest();
+            assertThat(request.getSchema() != null).as("Schema included with permission").isEqualTo(shareSchema);
+            assertThat(request.getObjectType().getIntent()).isEqualTo("employee");
+            assertThat(request.getCandidates()).extracting(SiArchetypeCandidateType::getId)
+                    .contains(archetypeOid, configuredArchetypeOid);
+            assertThat(definition.getFocus().getArchetypeRef().getOid()).isEqualTo(configuredArchetypeOid);
+            assertThat(suggestion).isNotNull();
+            assertThat(suggestion.getOid()).isEqualTo(archetypeOid);
+            assertThat(suggestion.getTargetName().getOrig()).isEqualTo("Employee archetype for suggestion");
+        }
+        assertSuccess(result);
+    }
+
+    @Test
+    public void test093SuggestArchetypeRequiresObjectTypeDetailsPermission() {
+        skipIfRealService();
+
+        var mockClient = new MockServiceClientImpl();
+        TestServiceClientFactory.mockServiceClient(clientFactoryMock, mockClient);
+        var task = getTestTask();
+
+        expectThrows(InsufficientPermissionsException.class, () -> smartIntegrationService.suggestArchetype(
+                RESOURCE_DUMMY_FOR_SUGGEST_OBJECT_TYPES.oid, archetypeSuggestionDefinition(),
+                List.of(DataAccessPermissionType.SCHEMA_ACCESS, DataAccessPermissionType.ARCHETYPE_ACCESS),
+                task, task.getResult()));
+        assertThat(mockClient.getLastRequest()).isNull();
+    }
+
+    private static ResourceObjectTypeDefinitionType archetypeSuggestionDefinition() {
+        return new ResourceObjectTypeDefinitionType()
+                .kind(ShadowKindType.ACCOUNT)
+                .intent("employee")
+                .delineation(new ResourceObjectTypeDelineationType().objectClass(OC_ACCOUNT_QNAME))
+                .focus(new ResourceObjectFocusSpecificationType().type(UserType.COMPLEX_TYPE));
     }
 
     /** Calls the remote service directly. */

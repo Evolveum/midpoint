@@ -105,6 +105,12 @@ public class OutputValuesConvertor {
             //noinspection unchecked
             values.add((V) referenceValue);
 
+        } else if (rawResult instanceof PrismContainerValue<?> containerValue
+                && outputDefinition instanceof PrismContainerDefinition<?>) {
+
+            values.add(
+                    ExpressionUtil.convertToPrismValue(containerValue, outputDefinition, contextDescription));
+
         } else if (rawResult != null) {
 
             T evalResult = convertScalarResult(javaReturnType, rawResult);

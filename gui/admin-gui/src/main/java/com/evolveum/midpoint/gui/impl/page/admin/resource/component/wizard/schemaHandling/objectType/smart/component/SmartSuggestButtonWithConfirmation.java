@@ -138,7 +138,6 @@ public class SmartSuggestButtonWithConfirmation<T extends Describable>
                         super.onDetach();
                     }
                 };
-        button.add(AttributeModifier.append("class", "btn btn-purple"));
         return button;
     }
 }

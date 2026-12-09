@@ -25,6 +25,9 @@ The user reviews them in the GUI and decides which of them to accept.
 | Focus type
 | Proposes the focus type (for example, user or role) that corresponds to a resource object type, see xref:focus-type/focus-type-recommendation.adoc[Smart focus type recommendation].
 
+| Archetype
+| Recommends an existing archetype for a resource object type with a selected focus type, see xref:archetype/archetype-recommendation.adoc[Smart archetype recommendation].
+
 | Correlation
 | Proposes correlation rules that link resource objects to existing focus objects, see xref:correlation/correlation-recommendation.adoc[Smart correlation recommendation].
 
@@ -55,6 +58,10 @@ Others can be produced by both, depending on the data access permissions and the
 | Focus type
 | -
 | Yes - the only way to get focus type recommendations.
+
+| Archetype
+| -
+| Yes - recommends one of the eligible archetypes when there is a clear match.
 
 | Correlation
 | Yes - correlators are built and evaluated locally in midPoint.

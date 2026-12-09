@@ -413,7 +413,7 @@ public abstract class AbstractScriptTest extends AbstractUnitTest
         context.setResult(result);
 
         List<PrismPropertyValue<T>> resultValues = context.execute();
-        for (PrismPropertyValue<T> resultVal : resultValues) {
+        for (PrismValue resultVal : resultValues) {
             if (resultVal != null && resultVal.getParent() != null) {
                 AssertJUnit.fail("Result value " + resultVal + " from script " + script + " has parent");
             }

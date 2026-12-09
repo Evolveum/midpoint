@@ -18,19 +18,24 @@ import com.evolveum.midpoint.gui.impl.component.wizard.collapse.DrawerModel;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ExpressionType;
 
 /**
- * Drawer of a script expression.
+ * Drawer of a expression evaluator.
  */
-public abstract class ScriptExpressionDrawerModel extends DrawerModel {
+public abstract class EvaluatorExpressionDrawerModel extends DrawerModel {
 
     /**
      * Copy the drawer works with, kept until the user applies it or closes the drawer
      */
     private final IModel<ExpressionType> editedExpression;
 
-    public ScriptExpressionDrawerModel(
-            IModel<List<CollapsedItem<DrawerModel>>> collapsedItemsModel, IModel<ExpressionType> editedExpression) {
+    private final IModel<String> applyLabel;
+
+    public EvaluatorExpressionDrawerModel(
+            IModel<List<CollapsedItem<DrawerModel>>> collapsedItemsModel,
+            IModel<ExpressionType> editedExpression,
+            IModel<String> applyLabel) {
         super(collapsedItemsModel);
         this.editedExpression = editedExpression;
+        this.applyLabel = applyLabel;
     }
 
     @Override
@@ -39,12 +44,12 @@ public abstract class ScriptExpressionDrawerModel extends DrawerModel {
 
             @Override
             protected IModel<String> createNoLabel() {
-                return createStringResource("ScriptExpressionDrawerModel.close");
+                return createStringResource("EvaluatorExpressionDrawerModel.close");
             }
 
             @Override
             protected IModel<String> createYesLabel() {
-                return createStringResource("ScriptExpressionDrawerModel.apply");
+                return applyLabel;
             }
 
             @Override

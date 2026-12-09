@@ -43,6 +43,9 @@ Moreover, midPoint 4.11.0 made a significant leap towards secure-by-default conf
 
 * Added support for JSON and YAML in initial and post-initial objects. See bug:MID-13306[].
 * Added JSON logging: a logging appender can now write records as JSON objects, e.g. for SIEM integration. See xrefv:/midpoint/reference/master/diag/logging/json-logging/[JSON Logging].
+* MidPilot Smart Integration can recommend an existing archetype when you configure a resource object type.
+See xrefv:/midpoint/reference/master/midpilot/smart-integration/recommendations/archetype/archetype-recommendation/[Smart archetype recommendation].
+
 
 ==== Security
 
@@ -56,6 +59,9 @@ See <<_behavior_changes_since_4_11,Behavior Changes>>.
 * Hardened Content Security Policy by removing unsafe-inline and unsafe-eval JavaScript permissions and restricting inline CSS in <style> elements.
 * Implemented more restrictive static resource handling in GUI.
 * Password hint field is now rendered as password input.
+* Added helper auxiliary archetypes among the initial objects, one for each default expression profile (`prohibitive`, `safe`, `reporting`, `configuration`, `permissive`).
+Administrators can assign them to objects to set the expression profile.
+See xrefv:/midpoint/reference/master/expressions/expressions/security/[Expression Security].
 
 ==== User Interface
 
@@ -451,6 +457,11 @@ For more information see xrefv:/midpoint/reference/master/upgrade/upgrade-with-n
 
 New initial objects:
 
+* 040-archetype-profile-prohibitive.xml - Auxiliary archetype that applies the `prohibitive` expression profile to an object.
+* 041-archetype-profile-safe.xml - Auxiliary archetype that applies the `safe` expression profile to an object.
+* 042-archetype-profile-reporting.xml - Auxiliary archetype that applies the `reporting` expression profile to an object.
+* 043-archetype-profile-configuration.xml - Auxiliary archetype that applies the `configuration` expression profile to an object.
+* 044-archetype-profile-permissive.xml - Auxiliary archetype that applies the `permissive` expression profile to an object.
 * 900-archetype-ai-agent.xml
 * 901-archetype-ai-model.xml
 * 902-archetype-ai-model-provider.xml
