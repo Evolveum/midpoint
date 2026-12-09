@@ -18,9 +18,9 @@ The following table summarizes current usage of value metadata:
 |===
 | Usage | Configuration | Storage/Notes
 
-| Basic Object metadata, capturing creation, modification, provenance of object. | No configuration. 
+| Basic Object metadata, capturing creation, modification, provenance of object. | No configuration.
 | Stored in objects as `@metadata` element. Replaces `metadata` element. Automaticly migrated from `metadata` type. Object can have only one set of value metadata. Introduced in 4.9.
-| Assignment metadata capturing creation, modification, provenance of object.  
+| Assignment metadata capturing creation, modification, provenance of object.
 | No configuration. Introduced in 4.9.
 | Stored in `assignment`, Assignment can have multiple sets of value metadata, each capturing different provenance of assignment (eg. added via role request and also added via mapping)-
 | Provenance metadata for multivalue properties | Enabled by default. | Stored with value inside the property. Introduced in 4.9.
@@ -136,7 +136,7 @@ In case of simple properties (string, polystring), the value with metadata is se
 [source, xml]
 ----
 <organization>
-        <_value>Evolveum s.r.o</_value>
+        <_value>Evolveum s. r. o.</_value>
         <_metadata id="62">
             <provenance>
                 <acquisition id="63">
@@ -155,7 +155,7 @@ In case of simple properties (string, polystring), the value with metadata is se
 [source, json]
 ----
 "organization" : {
-      "@value" : "Evolveum s.r.o",
+      "@value" : "Evolveum s. r. o.",
       "@metadata" : {
         "@ns" : "http://prism.evolveum.com/xml/ns/public/types-3",
         "@id" : 62,
