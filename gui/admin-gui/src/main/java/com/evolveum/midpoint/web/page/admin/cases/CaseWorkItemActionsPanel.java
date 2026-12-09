@@ -6,6 +6,8 @@
 
 package com.evolveum.midpoint.web.page.admin.cases;
 
+import static com.evolveum.midpoint.schema.constants.SchemaConstants.MODEL_APPROVAL_OUTCOME_APPROVE;
+
 import java.util.Collections;
 
 import com.evolveum.midpoint.gui.api.util.WebPrismUtil;
@@ -88,20 +90,17 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
                 OperationResult completionResult = new OperationResult(OPERATION_COMPLETE_WORK_ITEM);
                 PrismContainerValue<CaseWorkItemType> caseObj =
                         WebPrismUtil.cleanupEmptyContainerValue(getCaseWorkItemModelObject().asPrismContainerValue());
-                if (isAcknowledgeAction()) {
-                    WebComponentUtil.workItemCompletionActionPerformed(
-                            ajaxRequestTarget,
-                            caseObj.asContainerable(),
-                            getCustomForm(),
-                            getPowerDonor(),
-                            ConnectorAdvisoryCaseUtil.OUTCOME_ACKNOWLEDGE,
-                            true,
-                            completionResult,
-                            getPageBase());
-                } else {
-                    WebComponentUtil.workItemApproveActionPerformed(ajaxRequestTarget, caseObj.asContainerable(),
-                            getCustomForm(), getPowerDonor(), true, completionResult, getPageBase());
-                }
+                WebComponentUtil.workItemCompletionActionPerformed(
+                        ajaxRequestTarget,
+                        caseObj.asContainerable(),
+                        getCustomForm(),
+                        getPowerDonor(),
+                        isAcknowledgeAction()
+                                ? ConnectorAdvisoryCaseUtil.OUTCOME_ACKNOWLEDGE
+                                : MODEL_APPROVAL_OUTCOME_APPROVE,
+                        true,
+                        completionResult,
+                        getPageBase());
                 afterActionFinished(ajaxRequestTarget);
 
             }
@@ -357,6 +356,7 @@ public class CaseWorkItemActionsPanel extends BasePanel<CaseWorkItemType> {
 
     private boolean isAcknowledgeAction(@Nullable ResourceConnectorAdvisoryType advisory) {
         if (advisory == null
+                || advisory.getKind() == null
                 || advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE
                 || advisory.getKind() == ConnectorAdvisoryKindType.DOWNGRADEAVAILABLE) {
             return false;

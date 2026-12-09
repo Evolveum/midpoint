@@ -300,7 +300,13 @@ final class ConnectorAdvisoryCaseReconciler {
                 continue;
             }
             ResourceConnectorAdvisoryType current = findAdvisory(resource, resourceOid, caseIdentity);
-            if (current == null || current.isIgnored()) {
+            if (current == null) {
+                closeCase(
+                        caseObject,
+                        hasReplacementAdvisory(resource, snapshot) ? OUTCOME_SUPERSEDED : OUTCOME_RESOLVED,
+                        task,
+                        result);
+            } else if (current.isIgnored()) {
                 closeCase(caseObject, OUTCOME_RESOLVED, task, result);
             } else if (!ConnectorAdvisoryCaseSupport.hasSameMaterialDetails(snapshot, current)) {
                 closeCase(caseObject, OUTCOME_SUPERSEDED, task, result);
@@ -311,6 +317,27 @@ final class ConnectorAdvisoryCaseReconciler {
                 }
             }
         }
+    }
+
+    private boolean hasReplacementAdvisory(ResourceType resource, ResourceConnectorAdvisoryType obsolete) {
+        String currentConnectorOid = getCurrentConnectorOid(obsolete);
+        if (obsolete.getPath() == null || currentConnectorOid == null) {
+            return false;
+        }
+        return resource.getConnectorAdvisory().stream()
+                .filter(this::isManagedAdvisory)
+                .filter(current -> current.getPath() != null)
+                .anyMatch(current ->
+                        Objects.equals(getOid(obsolete.getHolderRef()), getOid(current.getHolderRef()))
+                                && obsolete.getPath().getItemPath().equivalent(current.getPath().getItemPath())
+                                && obsolete.getKind() == current.getKind()
+                                && currentConnectorOid.equals(getCurrentConnectorOid(current)));
+    }
+
+    private @Nullable String getCurrentConnectorOid(ResourceConnectorAdvisoryType advisory) {
+        return advisory.getCurrent() != null
+                ? getOid(advisory.getCurrent().getConnectorRef())
+                : null;
     }
 
     private void closeCasesForDeletedResource(String resourceOid, Task task, OperationResult result) throws CommonException {

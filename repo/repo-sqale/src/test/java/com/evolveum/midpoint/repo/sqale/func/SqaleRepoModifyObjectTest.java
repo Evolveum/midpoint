@@ -68,6 +68,8 @@ import com.evolveum.midpoint.repo.sqale.qmodel.ref.MReference;
 import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReference;
 import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReferenceMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.report.QReport;
+import com.evolveum.midpoint.repo.sqale.qmodel.resource.QResourceConnectorAdvisory;
+import com.evolveum.midpoint.repo.sqale.qmodel.resource.QResourceConnectorAdvisoryMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.role.MService;
 import com.evolveum.midpoint.repo.sqale.qmodel.role.QRole;
 import com.evolveum.midpoint.repo.sqale.qmodel.role.QService;
@@ -3144,6 +3146,126 @@ public class SqaleRepoModifyObjectTest extends SqaleRepoBaseTest {
 
         and("version is unchanged");
         assertThat(changedRow.version).isEqualTo(originalRow.version);
+    }
+
+    /**
+     * Verifies that resource connector advisories stay synchronized with their
+     * indexed repository rows after creation, modification, and removal.
+     */
+    @Test
+    public void test350ConnectorAdvisoryChildTableSynchronization() throws Exception {
+        OperationResult result = createOperationResult();
+        ResourceType resource = new ResourceType()
+                .name("resource-with-connector-advisories")
+                .connectorAdvisory(new ResourceConnectorAdvisoryType()
+                        .kind(ConnectorAdvisoryKindType.UPGRADEAVAILABLE)
+                        .severity(ConnectorAdvisorySeverityType.HIGH)
+                        .ignored(false))
+                .connectorAdvisory(new ResourceConnectorAdvisoryType()
+                        .kind(ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE)
+                        .severity(ConnectorAdvisorySeverityType.MEDIUM)
+                        .ignored(false));
+
+        when("a resource with two advisories is added");
+        String resourceOid = repositoryService.addObject(resource.asPrismObject(), null, result);
+
+        then("the serialized advisories and child rows contain the same identities and index values");
+        assertThatOperationResult(result).isSuccess();
+        ResourceType stored = getResource(resourceOid, result);
+        assertThat(stored.getConnectorAdvisory()).hasSize(2);
+        ResourceConnectorAdvisoryType upgrade = advisory(stored, ConnectorAdvisoryKindType.UPGRADEAVAILABLE);
+        ResourceConnectorAdvisoryType unavailable = advisory(stored, ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE);
+        assertThat(upgrade.getId()).isNotNull();
+        assertThat(unavailable.getId()).isNotNull();
+        assertIndexedAdvisories(resourceOid,
+                new ExpectedAdvisory(upgrade.getId(), ConnectorAdvisoryKindType.UPGRADEAVAILABLE,
+                        ConnectorAdvisorySeverityType.HIGH, false),
+                new ExpectedAdvisory(unavailable.getId(), ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE,
+                        ConnectorAdvisorySeverityType.MEDIUM, false));
+
+        when("ignored is changed using the advisory container ID");
+        repositoryService.modifyObject(
+                ResourceType.class,
+                resourceOid,
+                prismContext.deltaFor(ResourceType.class)
+                        .item(ResourceType.F_CONNECTOR_ADVISORY, upgrade.getId(),
+                                ResourceConnectorAdvisoryType.F_IGNORED)
+                        .replace(true)
+                        .asItemDeltas(),
+                result);
+
+        then("both the serialized advisory and its indexed row are updated");
+        stored = getResource(resourceOid, result);
+        ResourceConnectorAdvisoryType ignoredUpgrade = advisory(stored, ConnectorAdvisoryKindType.UPGRADEAVAILABLE);
+        assertThat(ignoredUpgrade.isIgnored()).isTrue();
+        assertThat(advisory(stored, ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE).isIgnored())
+                .isNotEqualTo(Boolean.TRUE);
+        assertIndexedAdvisories(resourceOid,
+                new ExpectedAdvisory(upgrade.getId(), ConnectorAdvisoryKindType.UPGRADEAVAILABLE,
+                        ConnectorAdvisorySeverityType.HIGH, true),
+                new ExpectedAdvisory(unavailable.getId(), ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE,
+                        ConnectorAdvisorySeverityType.MEDIUM, false));
+
+        when("one advisory is removed");
+        repositoryService.modifyObject(
+                ResourceType.class,
+                resourceOid,
+                prismContext.deltaFor(ResourceType.class)
+                        .item(ResourceType.F_CONNECTOR_ADVISORY)
+                        .replace(ignoredUpgrade.clone())
+                        .asItemDeltas(),
+                result);
+
+        then("only its serialized value and child row remain");
+        stored = getResource(resourceOid, result);
+        assertThat(stored.getConnectorAdvisory()).singleElement()
+                .matches(value -> value.getId().equals(upgrade.getId()) && Boolean.TRUE.equals(value.isIgnored()));
+        assertIndexedAdvisories(resourceOid,
+                new ExpectedAdvisory(upgrade.getId(), ConnectorAdvisoryKindType.UPGRADEAVAILABLE,
+                        ConnectorAdvisorySeverityType.HIGH, true));
+
+        when("all advisories are removed");
+        repositoryService.modifyObject(
+                ResourceType.class,
+                resourceOid,
+                prismContext.deltaFor(ResourceType.class)
+                        .item(ResourceType.F_CONNECTOR_ADVISORY)
+                        .replace()
+                        .asItemDeltas(),
+                result);
+
+        then("the serialized container and child table are empty");
+        assertThat(getResource(resourceOid, result).getConnectorAdvisory()).isEmpty();
+        assertIndexedAdvisories(resourceOid);
+
+        repositoryService.deleteObject(ResourceType.class, resourceOid, result);
+        assertThatOperationResult(result).isSuccess();
+    }
+
+    private ResourceType getResource(String oid, OperationResult result) throws Exception {
+        return repositoryService.getObject(ResourceType.class, oid, null, result).asObjectable();
+    }
+
+    private ResourceConnectorAdvisoryType advisory(ResourceType resource, ConnectorAdvisoryKindType kind) {
+        return resource.getConnectorAdvisory().stream()
+                .filter(value -> value.getKind() == kind)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void assertIndexedAdvisories(String resourceOid, ExpectedAdvisory... expected) {
+        QResourceConnectorAdvisory q = QResourceConnectorAdvisoryMapping.get().defaultAlias();
+        List<ExpectedAdvisory> actual = select(q, q.ownerOid.eq(UUID.fromString(resourceOid))).stream()
+                .map(row -> new ExpectedAdvisory(row.cid, row.kind, row.severity, Boolean.TRUE.equals(row.ignored)))
+                .toList();
+        assertThat(actual).containsExactlyInAnyOrder(expected);
+    }
+
+    private record ExpectedAdvisory(
+            Long cid,
+            ConnectorAdvisoryKindType kind,
+            ConnectorAdvisorySeverityType severity,
+            boolean ignored) {
     }
 
     @Test

@@ -50,6 +50,7 @@
             <class name="com.evolveum.midpoint.model.intest.orgstruct.TestOrgStructCaribbeanDirect"/>
             <class name="com.evolveum.midpoint.model.intest.TestSchemalessResource"/>
             <class name="com.evolveum.midpoint.model.intest.TestActivation"/>
+            <class name="com.evolveum.midpoint.model.intest.TestConnectorAdvisoryLifecycle"/>
             <class name="com.evolveum.midpoint.model.intest.TestConnectorDummyFake"/>
             <class name="com.evolveum.midpoint.model.intest.TestStrangeCases"/>
             <class name="com.evolveum.midpoint.model.intest.TestResources"/>
