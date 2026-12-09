@@ -304,6 +304,16 @@ public class ExpressionUtil {
     }
 
     /**
+     * Tells whether the expression contains description.
+     *
+     * @param expression expression to look at.
+     * @return true when the expression contains description.
+     */
+    public static boolean hasDescription(ExpressionType expression) {
+        return expression != null && StringUtils.isNotEmpty(expression.getDescription());
+    }
+
+    /**
      * @return true when the expression holds a script with a code that is not blank.
      */
     public static boolean hasScriptCode(ExpressionType expression) throws SchemaException {
