@@ -1,0 +1,276 @@
+= Policy Rule Index
+:page-nav-title: Policy Rule Index
+:page-toc: top
+:page-midpointVersion: "4.12"
+:page-description:  Searching for objects by the policy rules they define: constraint kinds, action kinds, marks and constraint targets.
+:page-upkeep-status: green
+:page-doc-type: guide
+:page-visibility: draft
+:page-search-alias: indexedPolicyRules
+:page-keywords: policy rule, search, index, native repository, indexedPolicyRules
+
+Since midPoint 4.12, the Native Repository indexes policy rules, so objects can be searched by the policy rules they define.
+Typical questions it answers:
+
+* Which policies, roles and orgs include policy rules?
+* Which roles have no policy rules, or no enforcing rule?
+* Which roles are in a segregation of duties (SoD) conflict with role X?
+* Which rules only report a situation and do not enforce anything?
+* Which rules are marked as "Unowned"?
+* Which tasks use policy P?
+
+Before 4.12, policy rules were stored only in the serialized object, and such questions required loading and reading every object.
+
+NOTE: The index records the object where a rule is *defined*, not the objects where it is evaluated or triggered.
+A role with an exclusion rule in its inducement is found; the users who have that role are not.
+For evaluated rules, use `policySituation`, `triggeredPolicyRule` or `effectiveMarkRef`.
+
+== Indexed Policy Rules
+
+[cols="5,4,2"]
+|===
+| Where the rule is defined | Object types | `location`
+
+| `assignment/policyRule`
+| any assignment holder
+| `assignment`
+
+| `inducement/policyRule`
+| abstract roles (role, org, service, archetype, policy, application)
+| `inducement`
+
+| `policyRule`
+| marks
+| `mark`
+
+| `activity/.../policies/policy`, at any depth of the activity tree, including `tailoring/change`
+| tasks
+| `activity`
+|===
+
+For each rule, the index contains:
+
+* the *constraint kinds* used in `policyConstraints`, e.g. `exclusion`, `modification`, `objectState`, `custom`.
+Constraints nested in `and`, `or`, `not` and `transition` are included; these four, and `ref`, are not indexed as kinds themselves;
+* the *action kinds* used in `policyActions`, e.g. `enforcement`, `approval`, `notification`, `record`;
+* the *marks* of the rule (`markRef`);
+* the *targets* of `exclusion`, `requirement`, `hasAssignment` and `hasNoAssignment` constraints (`targetRef`, `targetArchetypeRef`), when given by OID.
+Targets given only by a filter are not indexed.
+`targetArchetypeRef` is indexed only when `targetRef` is not set.
+
+For tasks, the index also contains the `policyRef` references of activity policies.
+
+Not indexed:
+
+* global policy rules in system configuration (`globalPolicyRule`),
+* rules that a task uses indirectly through `policyRef`; they are indexed once, on the referenced policy or role.
+
+== Searching
+
+Policy rules are searched through the item `indexedPolicyRules`, available on `AssignmentHolderType` and all its subtypes.
+It can be used anywhere midPoint search is available: in GUI object lists (advanced search), in reports, in scripts, over REST and in midPoint Studio.
+Studio must be built against midPoint 4.12 or later, see <<Limitations>>.
+
+----
+indexedPolicyRules                (single-valued)
+ ├ policyRule*                    one value per indexed rule
+ │   ├ location                   assignment | inducement | mark | activity
+ │   ├ constraint*                constraint kind, e.g. exclusion
+ │   ├ action*                    action kind, e.g. enforcement
+ │   ├ markRef*
+ │   ├ exclusion
+ │   │   └ targetRef*, targetArchetypeRef*
+ │   ├ requirement
+ │   │   └ targetRef*, targetArchetypeRef*
+ │   ├ hasAssignment
+ │   │   └ targetRef*, targetArchetypeRef*
+ │   └ hasNoAssignment
+ │       └ targetRef*, targetArchetypeRef*
+ └ policyRef*                     tasks only
+----
+
+Constraint and action kinds are element names.
+A name without a namespace prefix means the common midPoint namespace.
+An unknown name is not an error; it just finds nothing.
+
+Conditions inside one `matches` filter apply to the same rule.
+Conditions in separate filters may be satisfied by different rules of the object.
+
+=== Examples
+
+Policies, roles and orgs that include policy rules (search `AbstractRoleType`):
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule exists
+----
+
+Roles without any policy rule:
+
+[source,midpoint-query]
+----
+not (indexedPolicyRules/policyRule exists)
+----
+
+Roles with an exclusion (SoD) rule:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule/constraint = "exclusion"
+----
+
+Roles in SoD conflict with role X:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule/exclusion/targetRef matches (oid = "c0c010c0-d34d-b33f-f00d-111111111111")
+----
+
+Rules that only report and do not enforce:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule matches (not (action = "enforcement"))
+----
+
+Roles where no rule enforces:
+
+[source,midpoint-query]
+----
+not (indexedPolicyRules/policyRule/action = "enforcement")
+----
+
+[NOTE]
+====
+Mind where `not` is placed in the last two queries:
+
+* `not` inside `matches` finds an object with at least one rule that does not enforce; the object may have other rules that do.
+* `not` outside finds an object where no rule enforces; this includes objects without any policy rule.
+====
+
+Roles with an approval rule in an inducement:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule matches (location = "inducement" and action = "approval")
+----
+
+Tasks whose activity policies suspend the task (search `TaskType`):
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule matches (location = "activity" and action = "suspendTask")
+----
+
+Inducement rules that enforce SoD against role X (all conditions on the same rule):
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule matches (
+  location = "inducement"
+  and action = "enforcement"
+  and exclusion/targetRef matches (oid = "c0c010c0-d34d-b33f-f00d-111111111111")
+)
+----
+
+Rules marked by the mark named "Unowned":
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule/markRef/@/name = "Unowned"
+----
+
+Rules requiring an assignment of an archetype:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule/hasAssignment/targetArchetypeRef matches (oid = "00000000-0000-0000-0000-000000000321")
+----
+
+Tasks that use policy P:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRef matches (oid = "a2a3c3f0-5b1d-4f0e-9a5e-2f8c3b6d7e10")
+----
+
+The object type of the search decides which objects are found.
+Search `AbstractRoleType` for roles, orgs, services and policies together, `RoleType` or `PolicyType` for one of them, `MarkType` for marks and `TaskType` for tasks.
+
+== Index Is Read-Only
+
+The index is maintained by the repository on every add, modify and reindex of an object.
+`indexedPolicyRules` is used only in search:
+
+* it is never returned in objects read from the repository,
+* adding an object that contains it fails with a schema error,
+* any modification of it fails.
+
+== Upgrade
+
+The upgrade script adds the index tables and columns empty.
+Existing objects are indexed on their next modification, or by a reindex.
+Until then, searches by `indexedPolicyRules` do not find them, and queries with `not` find them wrongly, as if they had no rules.
+
+Run a reindex after upgrade to 4.12.
+Policy rules are typically defined in abstract roles, marks and tasks:
+
+.Reindex task
+[source,xml]
+----
+<task xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>Reindex policy rule holders</name>
+    <ownerRef oid="00000000-0000-0000-0000-000000000002"/>
+    <executionState>runnable</executionState>
+    <activity>
+        <composition>
+            <activity>
+                <order>1</order>
+                <work>
+                    <reindexing>
+                        <objects>
+                            <type>AbstractRoleType</type>
+                        </objects>
+                    </reindexing>
+                </work>
+            </activity>
+            <activity>
+                <order>2</order>
+                <work>
+                    <reindexing>
+                        <objects>
+                            <type>MarkType</type>
+                        </objects>
+                    </reindexing>
+                </work>
+            </activity>
+            <activity>
+                <order>3</order>
+                <work>
+                    <reindexing>
+                        <objects>
+                            <type>TaskType</type>
+                        </objects>
+                    </reindexing>
+                </work>
+            </activity>
+        </composition>
+    </activity>
+</task>
+----
+
+If policy rules are also used in assignments of users or other objects, reindex those types as well, or use `AssignmentHolderType` to reindex all objects.
+
+== Limitations
+
+* Only references given by OID are indexed; constraint targets specified by a filter cannot be searched.
+* midPoint Studio parses queries locally with the schema bundled in the plugin.
+Until Studio is built against midPoint 4.12 or later, it rejects queries with `indexedPolicyRules`.
+GUI, reports and REST are not affected, because they parse the query on the server.
+
+== See Also
+
+* xref:/midpoint/reference/roles-policies/policies/policy-rules/[Policy Rules]
+* xref:/midpoint/reference/concepts/query/midpoint-query-language/[midPoint Query Language]
+* xref:/midpoint/reference/repository/native-postgresql/[Native PostgreSQL Repository]
+* xref:/midpoint/reference/tasks/activities/work/[Work Definition (Types of Activities)], including `reindexing`

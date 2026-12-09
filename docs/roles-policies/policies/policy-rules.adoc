@@ -571,6 +571,20 @@ See xref:/midpoint/reference/roles-policies/policies/segregation-of-duties/[].
 
 |===
 
+== Searching for Policy Rules
+
+Since midPoint 4.12, objects can be searched by the policy rules they define:
+by constraint kinds, action kinds, marks and constraint targets.
+The search finds the object where a rule is defined, not the objects where it is evaluated:
+a role with an exclusion rule in its inducement is found, the users who have that role are not.
+For example, the following query finds roles with an exclusion rule against a given role:
+
+[source,midpoint-query]
+----
+indexedPolicyRules/policyRule/exclusion/targetRef matches (oid = "c0c010c0-d34d-b33f-f00d-111111111111")
+----
+
+
 
 == See Also
 
@@ -591,3 +605,6 @@ See xref:/midpoint/reference/roles-policies/policies/segregation-of-duties/[].
 * xref:/midpoint/reference/tasks/focus-policies-in-activities/[Focus policies in activities]
 
 * xref:/midpoint/reference/tasks/activity-policies/[Activity policies]
+
+* xref:/midpoint/reference/repository/native-postgresql/policy-rule-index/[Policy Rule Index] for details and more examples.
+

@@ -432,6 +432,12 @@
 
     <xsd:complexType name="IndexedPolicyRulesType">
         <xsd:annotation>
+            <xsd:documentation>
+                <p>
+                    Search-only container with the index of policy rules defined in an object.
+                    Maintained by the repository; never returned and cannot be modified.
+                </p>
+            </xsd:documentation>
             <xsd:appinfo>
                 <a:container/>
                 <a:since>4.12.0</a:since>
@@ -498,6 +504,11 @@
 
             <xsd:element name="markRef" type="tns:ObjectReferenceType" minOccurs="0" maxOccurs="unbounded">
                 <xsd:annotation>
+                    <xsd:documentation>
+                        <p>
+                            Marks of the rule (markRef of the policy rule).
+                        </p>
+                    </xsd:documentation>
                     <xsd:appinfo>
                         <a:objectReferenceTargetType>tns:MarkType</a:objectReferenceTargetType>
                     </xsd:appinfo>
@@ -515,7 +526,8 @@
     <xsd:complexType name="IndexedPolicyConstraintTargetsType">
         <xsd:annotation>
             <xsd:documentation>
-                Targets of one constraint inside the rule; one value per constraint
+                Targets of one constraint inside the rule; one value per constraint.
+                Only targets given by OID are indexed; targets given by a filter are not.
                 (a rule may contain several exclusion constraints, also inside "and" or "or").
             </xsd:documentation>
             <xsd:appinfo>
@@ -524,9 +536,23 @@
             </xsd:appinfo>
         </xsd:annotation>
         <xsd:sequence>
-            <xsd:element name="targetRef" type="tns:ObjectReferenceType" minOccurs="0"/>
+            <xsd:element name="targetRef" type="tns:ObjectReferenceType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        <p>
+                            Targets of the constraints (targetRef), given by OID.
+                        </p>
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
             <xsd:element name="targetArchetypeRef" type="tns:ObjectReferenceType" minOccurs="0">
                 <xsd:annotation>
+                    <xsd:documentation>
+                        <p>
+                            Archetype targets of the constraints (targetArchetypeRef), given by OID.
+                            Indexed only for constraints without targetRef, as the model evaluates them.
+                        </p>
+                    </xsd:documentation>
                     <xsd:appinfo>
                         <a:objectReferenceTargetType>tns:ArchetypeType</a:objectReferenceTargetType>
                     </xsd:appinfo>
@@ -542,6 +568,9 @@
                     <xsd:appinfo>
                         <jaxb:typesafeEnumMember name="ASSIGNMENT"/>
                     </xsd:appinfo>
+                    <xsd:documentation>
+                        <p>The rule is defined in an assignment (assignment/policyRule).</p>
+                    </xsd:documentation>
                 </xsd:annotation>
             </xsd:enumeration>
 
@@ -550,6 +579,9 @@
                     <xsd:appinfo>
                         <jaxb:typesafeEnumMember name="INDUCEMENT"/>
                     </xsd:appinfo>
+                    <xsd:documentation>
+                        <p>The rule is defined in an inducement of an abstract role (inducement/policyRule).</p>
+                    </xsd:documentation>
                 </xsd:annotation>
             </xsd:enumeration>
             <xsd:enumeration value="mark">
@@ -557,6 +589,9 @@
                     <xsd:appinfo>
                         <jaxb:typesafeEnumMember name="MARK"/>
                     </xsd:appinfo>
+                    <xsd:documentation>
+                        <p>The rule is a policy rule of a mark (policyRule).</p>
+                    </xsd:documentation>
                 </xsd:annotation>
             </xsd:enumeration>
 
@@ -565,6 +600,12 @@
                     <xsd:appinfo>
                         <jaxb:typesafeEnumMember name="ACTIVITY"/>
                     </xsd:appinfo>
+                    <xsd:documentation>
+                        <p>
+                            The rule is an activity policy of a task, at any depth of the activity tree,
+                            including tailoring changes.
+                        </p>
+                    </xsd:documentation>
                 </xsd:annotation>
             </xsd:enumeration>
         </xsd:restriction>
