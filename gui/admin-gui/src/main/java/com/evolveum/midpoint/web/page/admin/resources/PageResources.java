@@ -175,7 +175,9 @@ public class PageResources extends PageAdmin {
         add(mainForm);
 
         AjaxIconButton checkNow = new AjaxIconButton(
-                ID_CHECK_NOW, Model.of(GuiStyleConstants.CLASS_REFRESH), Model.of("Check now")) {
+                ID_CHECK_NOW,
+                Model.of(GuiStyleConstants.CLASS_REFRESH),
+                createStringResource("PageResources.button.checkNow")) {
             @Serial private static final long serialVersionUID = 1L;
 
             @Override

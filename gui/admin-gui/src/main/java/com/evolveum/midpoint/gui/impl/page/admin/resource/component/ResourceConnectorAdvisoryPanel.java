@@ -52,7 +52,10 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
         identifier = "resourceConnectorAdvisories",
         applicableForType = ResourceType.class,
         applicableForOperation = OperationTypeType.MODIFY,
-        display = @PanelDisplay(label = "Connector advisories", icon = "fa fa-exclamation-triangle", order = 105))
+        display = @PanelDisplay(
+                label = "ResourceConnectorAdvisoryPanel.label",
+                icon = "fa fa-exclamation-triangle",
+                order = 105))
 public class ResourceConnectorAdvisoryPanel extends AbstractObjectMainPanel<ResourceType, ResourceDetailsModel> {
 
     @Serial private static final long serialVersionUID = 1L;
@@ -309,9 +312,14 @@ public class ResourceConnectorAdvisoryPanel extends AbstractObjectMainPanel<Reso
                             ? "ResourceConnectorAdvisoryPanel.origin.inheritedAdditional"
                             : "ResourceConnectorAdvisoryPanel.origin.additional",
                     this)
-                    .setDefaultValue(fallback);
+                    .setDefaultValue(fallback)
+                    .setParameters(id != null ? " #" + id : "");
         }
-        return new StringResourceModel("ResourceConnectorAdvisoryPanel.origin.other", this)
+        return new StringResourceModel(
+                inherited
+                        ? "ResourceConnectorAdvisoryPanel.origin.inheritedOther"
+                        : "ResourceConnectorAdvisoryPanel.origin.other",
+                this)
                 .setDefaultValue(inherited ? "Inherited connector reference" : "Connector reference");
     }
 

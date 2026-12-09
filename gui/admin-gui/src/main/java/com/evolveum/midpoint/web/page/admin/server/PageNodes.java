@@ -172,7 +172,7 @@ public class PageNodes extends PageAdmin {
                 item.add(new Label(componentId, (IModel<Object>) () -> getLastCheckInTime(rowModel)));
             }
         });
-        columns.add(new AbstractColumn<>(Model.of("Local connector inventory")) {
+        columns.add(new AbstractColumn<>(createStringResource("pageTasks.node.localConnectorInventory")) {
             @Override
             public void populateItem(
                     Item<ICellPopulator<SelectableBean<NodeType>>> item,

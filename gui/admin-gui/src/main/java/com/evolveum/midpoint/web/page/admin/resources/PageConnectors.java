@@ -193,10 +193,9 @@ public class PageConnectors extends PageAdmin {
         List<IColumn<SelectableBean<ConnectorType>, String>> columns = new ArrayList<>();
 
         columns.add(new PropertyColumn(createStringResource("PageConnectors.column.displayName"), "value.displayName"));
-        columns.add(
-                new PropertyColumn(createStringResource("PageConnectors.column.connectorType"), "value.connectorType"));
+        columns.add(new PropertyColumn(createStringResource("PageConnectors.column.connectorType"), "value.connectorType"));
         columns.add(new PropertyColumn(createStringResource("PageConnectors.column.connectorVersion"), "value.connectorVersion"));
-        columns.add(new AbstractColumn<>(Model.of("Cluster availability")) {
+        columns.add(new AbstractColumn<>(createStringResource("PageConnectors.column.clusterAvailability")) {
             @Override
             public void populateItem(
                     Item<ICellPopulator<SelectableBean<ConnectorType>>> item,
@@ -213,24 +212,24 @@ public class PageConnectors extends PageAdmin {
     private String getClusterAvailability(ConnectorType connector) {
         if (connector.getConnectorHostRef() != null) {
             if (Boolean.TRUE.equals(connector.isAvailable())) {
-                return "Available (remote connector)";
+                return createStringResource("PageConnectors.availability.remote.available").getString();
             } else if (Boolean.FALSE.equals(connector.isAvailable())) {
-                return "Unavailable (remote connector)";
+                return createStringResource("PageConnectors.availability.remote.unavailable").getString();
             } else {
-                return "Unknown (remote connector)";
+                return createStringResource("PageConnectors.availability.remote.unknown").getString();
             }
         }
 
         NodeLoadResult nodeLoadResult = nodesModel.getObject();
         if (!nodeLoadResult.successful()) {
-            return "Unknown (node information could not be loaded)";
+            return createStringResource("PageConnectors.availability.unknown.nodeInformation").getString();
         }
 
         List<NodeType> aliveNodes = nodeLoadResult.nodes().stream()
                 .filter(getTaskManager()::isUpAndAlive)
                 .toList();
         if (aliveNodes.isEmpty()) {
-            return "Unknown (no UP and alive nodes)";
+            return createStringResource("PageConnectors.availability.unknown.noAliveNodes").getString();
         }
 
         long availableNodes = aliveNodes.stream()
@@ -238,15 +237,22 @@ public class PageConnectors extends PageAdmin {
                 .count();
         String aggregate;
         if (availableNodes == aliveNodes.size()) {
-            aggregate = "Available on all nodes (" + availableNodes + "/" + aliveNodes.size() + ")";
+            aggregate = createStringResource(
+                    "PageConnectors.availability.allNodes", availableNodes, aliveNodes.size()).getString();
         } else if (availableNodes > 0) {
-            aggregate = "Available on some nodes (" + availableNodes + "/" + aliveNodes.size() + ")";
+            aggregate = createStringResource(
+                    "PageConnectors.availability.someNodes", availableNodes, aliveNodes.size()).getString();
         } else {
-            aggregate = "Unavailable on all nodes (0/" + aliveNodes.size() + ")";
+            aggregate = createStringResource(
+                    "PageConnectors.availability.noNodes", availableNodes, aliveNodes.size()).getString();
         }
         String perNode = aliveNodes.stream()
                 .map(node -> getNodeName(node) + ": "
-                        + (isConnectorPresent(node, connector.getOid()) ? "present" : "absent"))
+                        + createStringResource(
+                                isConnectorPresent(node, connector.getOid())
+                                        ? "PageConnectors.availability.present"
+                                        : "PageConnectors.availability.absent")
+                                .getString())
                 .collect(Collectors.joining("; "));
         return aggregate + " — " + perNode;
     }
