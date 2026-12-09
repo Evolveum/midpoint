@@ -34,10 +34,8 @@ import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
 import org.apache.wicket.behavior.AttributeAppender;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
-import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.Serializable;
@@ -55,13 +53,9 @@ public class ScriptExpressionPanel extends EvaluatorExpressionPanel {
     private static final String ID_LANGUAGE_LABEL = "languageLabel";
     private static final String ID_INFO_DISABLED_LANGUAGE = "infoDisabledLanguage";
     private static final String ID_INFO_DISABLED_SCRIPT_EVALUATOR = "infoDisabledScriptEvaluator";
-    private static final String ID_DESCRIPTION_LABEL = "descriptionLabel";
-    private static final String ID_DESCRIPTION_INPUT = "descriptionInput";
     private static final String C_DATA_PREFIX = "<![CDATA[";
     private static final String C_DATA_SUFFIX = "]]>";
 
-    //TODO we use ExpressionType->description instead of  ExpressionType->ScriptExpressionEvaluatorType->description, why?
-    private IModel<String> descriptionModel;
     private ExpressionUtil.Language disabledDefaultLanguage;
     private IModel<PrismPropertyWrapper<ExpressionType>> property;
     private List<ExpressionUtil.Language> allowedLanguageByProfiles;
@@ -88,12 +82,8 @@ public class ScriptExpressionPanel extends EvaluatorExpressionPanel {
         allowedLanguageByProfiles = initAllowedLanguageByProfiles();
 
         IModel<ExpressionUtil.Language> languageModel = createLanguageModel();
-        descriptionModel = createDescriptionModel();
 
         SimpleAceEditorPanel codePanel = createCodeInputPanel(languageModel);
-
-        parent.add(new Label(ID_DESCRIPTION_LABEL, createStringResource("ScriptExpressionEvaluatorType.description")));
-        parent.add(createDescriptionField(descriptionModel));
 
         parent.add(new Label(ID_LANGUAGE_LABEL, createStringResource("ScriptExpressionEvaluatorType.language")));
 
@@ -160,57 +150,6 @@ public class ScriptExpressionPanel extends EvaluatorExpressionPanel {
         }
 
         return Model.of(defaultLanguage);
-    }
-
-    /**
-     * Creates a model that provides access to the current description
-     * text of the {@link ExpressionType} for both reading and updating.
-     */
-    private @NotNull IModel<String> createDescriptionModel() {
-        return new IModel<>() {
-
-            private String description = getModelObject() != null ? getModelObject().getDescription() : null;
-
-            @Override
-            public String getObject() {
-                return description;
-            }
-
-            @Override
-            public void setObject(String value) {
-                description = value;
-
-                ExpressionType expression = getModelObject();
-                if (expression == null && StringUtils.isNotEmpty(value)) {
-                    // Preserve a description entered before the script evaluator is created.
-                    expression = new ExpressionType();
-                    getModel().setObject(expression);
-                }
-
-                if (expression != null) {
-                    expression.setDescription(value);
-                }
-            }
-        };
-    }
-
-    /**
-     * Creates an editable text field for the documentation property of the expression.
-     */
-    private @NotNull Component createDescriptionField(IModel<String> model) {
-        TextField<String> documentationField = new TextField<>(ScriptExpressionPanel.ID_DESCRIPTION_INPUT, model);
-        documentationField.setOutputMarkupId(true);
-        documentationField.add(AttributeAppender.append("class", "form-control form-control-sm mb-2"));
-
-        documentationField.add(new AjaxFormComponentUpdatingBehavior("blur") {
-            @Override
-            protected void onUpdate(AjaxRequestTarget ajaxRequestTarget) {
-                // The model is updated before this callback. Avoid rerendering the
-                // unchanged field, as replacing it causes visible flickering.
-            }
-        });
-
-        return documentationField;
     }
 
     private Component createLanguageInputPanel(
@@ -341,7 +280,6 @@ public class ScriptExpressionPanel extends EvaluatorExpressionPanel {
         try {
             ScriptExpressionEvaluatorType evaluator = wrapper.language(language).toEvaluator();
             ExpressionType expression = ExpressionUtil.updateScriptExpressionValue(getModelObject(), evaluator);
-            preserveDescription(expression);
             getModel().setObject(expression);
         } catch (SchemaException ex) {
             LOGGER.error("Couldn't update generate expression values: {}", ex.getLocalizedMessage());
@@ -358,29 +296,11 @@ public class ScriptExpressionPanel extends EvaluatorExpressionPanel {
             ExpressionType expression = ExpressionUtil.updateScriptExpressionValue(
                     getModelObject(), wrapper.toEvaluator());
 
-            expression = preserveDescription(expression);
             getModel().setObject(expression);
         } catch (SchemaException ex) {
             LOGGER.error("Couldn't update script expression values: {}", ex.getLocalizedMessage());
             getPageBase().error("Couldn't update script expression values: " + ex.getLocalizedMessage());
         }
-    }
-
-    /**
-     * Restores the description after updating or recreating the expression.
-     */
-    private ExpressionType preserveDescription(@Nullable ExpressionType expression) {
-        String description = descriptionModel.getObject();
-
-        if (expression == null && StringUtils.isNotEmpty(description)) {
-            expression = new ExpressionType();
-        }
-
-        if (expression != null) {
-            expression.setDescription(description);
-        }
-
-        return expression;
     }
 
     //don't remove it, used by class and method name

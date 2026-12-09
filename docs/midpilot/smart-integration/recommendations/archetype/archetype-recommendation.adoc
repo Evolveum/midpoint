@@ -1,0 +1,41 @@
+= Smart archetype recommendation
+:page-toc: top
+:page-since: "4.12.0"
+
+== Overview
+
+Smart archetype recommendation helps you choose an existing midPoint archetype for a resource object type.
+The xref:../focus-type/focus-type-recommendation.adoc[focus type] identifies the kind of midPoint object, such as a user.
+The archetype is more specific. For example, employee and contractor accounts can both correspond to users, with a different archetype for each group.
+
+=== Execution
+
+[cols="30%,70%",options="header"]
+|===
+| Way | Description
+
+| Standalone recommendation
+| In the resource object type configuration, select a focus type and click *Suggest* next to the archetype field.
+You can review or change the suggested archetype before saving the configuration.
+
+| Part of object types recommendation
+| During xref:../object-types/object-types-recommendation.adoc[object types recommendation], midPoint also tries to recommend an archetype for each proposed object type that has a focus type and no archetype yet.
+|===
+
+You need the xref:../../security/authorization.adoc[Smart Integration authorization] and must allow sharing object type details and archetype details with the AI service.
+Sharing the resource schema is optional.
+
+== Inputs
+
+* The focus type, such as `UserType`.
+* Details about the resource object type, including its kind, intent and object class. A name, description or filter can help identify which accounts belong to the group.
+* The structural archetypes that you can read and that midPoint can assign to the selected focus type. MidPoint sends their OIDs, names and optional descriptions.
+* The resource object class schema, if supplied. The recommendation can also run without it.
+
+== Result structure
+
+The Smart Integration AI Service compares the object type details with the candidate names and descriptions.
+It returns one candidate and a short explanation when there is a clear match.
+Even a single candidate can be skipped if the available information does not support the choice.
+
+For the request and response format, see xref:../../microservice/endpoints/suggest-archetype.adoc[Suggest archetype endpoint].

@@ -33,71 +33,106 @@ Moreover, midPoint 4.11.0 made a significant leap towards secure-by-default conf
 {% include release-dedication.html content=dedicationContent %}
 ++++
 
-== Changes With Respect to Version 4.11
+== Changes With Respect to Version 4.11.0
 
 === New Features and Major Improvements
-* Added JSON logging: a logging appender can now write records as JSON objects, e.g. for SIEM integration. See xrefv:/midpoint/reference/master/diag/logging/json-logging/[JSON Logging]
 
-// TODO
+// currently empty
 
 === Other Improvements
 
+* Added support for JSON and YAML in initial and post-initial objects. See bug:MID-13306[].
+* Added JSON logging: a logging appender can now write records as JSON objects, e.g. for SIEM integration. See xrefv:/midpoint/reference/master/diag/logging/json-logging/[JSON Logging].
+* MidPilot Smart Integration can recommend an existing archetype when you configure a resource object type.
+See xrefv:/midpoint/reference/master/midpilot/smart-integration/recommendations/archetype/archetype-recommendation/[Smart archetype recommendation].
+
+
 ==== Security
 
-* Failed password reset attempts are now recorded in the audit log, improving security monitoring and troubleshooting.
-* Improved Spring Security initialization by replacing ignored URL patterns with a dedicated security filter chain, preserving existing authentication behavior.
-* Hardened Content Security Policy by removing unsafe-inline and unsafe-eval JavaScript permissions and restricting inline CSS in <style> elements.
 * The REST API and most of the Spring Boot Actuator endpoints are disabled by default and can be enabled by startup options.
 Requests to a disabled endpoint end with HTTP 404 (Not Found) before authentication.
 See <<_behavior_changes_since_4_11,Behavior Changes>>.
-// TODO
+* The `End user` role now allows only selected assignment items (`targetRef`, `description`, `activation`, `tenantRef`, `orgRef`) when requesting a role.
+See <<_behavior_changes_since_4_11,Behavior Changes>>.
+* Failed password reset attempts are now recorded in the audit log, improving security monitoring and troubleshooting.
+* Improved Spring Security initialization by replacing ignored URL patterns with a dedicated security filter chain, preserving existing authentication behavior.
+* Hardened Content Security Policy by removing unsafe-inline and unsafe-eval JavaScript permissions and restricting inline CSS in <style> elements.
+* Implemented more restrictive static resource handling in GUI.
+* Password hint field is now rendered as password input.
+* Added helper auxiliary archetypes among the initial objects, one for each default expression profile (`prohibitive`, `safe`, `reporting`, `configuration`, `permissive`).
+Administrators can assign them to objects to set the expression profile.
+See xrefv:/midpoint/reference/master/expressions/expressions/security/[Expression Security].
 
 ==== User Interface
 
 * English (Europe) is now the default locale.
 It uses the standard locale code `en_150` instead of the non-existent `en_EU`, for which neither the JDK nor browsers have locale data.
-Users who have `en_EU` stored (midPoint 4.11.0) keep English (Europe). See bug:MID-12889[]
-// TODO
+Users who use `en_EU` (labeled as English/Europe in midPoint 4.11.0) will keep English (Europe) and user interface will internally use correct `en_150`.
+Locale attribute in focus object is not updated automatically. See bug:MID-12889[]
+* Connector generator wizard can now test the generated get, create, update and delete operations on the testing resource. See bug:MID-11802[], bug:MID-12501[], bug:MID-11441[] and bug:MID-11442[].
+* Connector generator wizard can export the developed connector as a JAR or a project ZIP, either downloaded or saved to the midPoint connector directory, optionally with a new connector version. See bug:MID-11259[].
+* Improved selection of a new relationship in the connector generator wizard. See bug:MID-11791[].
+* Various other improvements in the connector generator wizard.
 
-=== Other Areas
+==== Other Areas
 
-* Assignment approval expressions can now access the assignment being approved directly through the `assignment` variable, without manually extracting it from `objectDelta`. See bug:MID-11000[]
-// TODO
+* Assignment approval expressions can now access the assignment being approved directly through the `assignment` variable, without manually extracting it from `objectDelta`. See bug:MID-11000[].
+* Upgraded LDAP and AD Connector to 4.0.0 version.
 
 === Bug Fixes
 
-* bug:MID-11658[] Fixed inconsistency in help  for ninja export command
-* Fixed distributed task workers incorrectly completing when their coordinator is suspended, preventing the task from resuming. See bug:MID-12627[]
+* Fixed inconsistency in help for ninja `export` command. See bug:MID-11658[].
+* Fixed distributed task workers incorrectly completing when their coordinator is suspended, preventing the task from resuming. See bug:MID-12627[].
 * Requests for unknown paths outside the REST API (for example under /actuator or /static) now return HTTP 404 instead of 500 with a stack trace. See bug:MID-12566[].
-* Prevented oversized string values from corrupting persisted object data and making objects unreadable. See bug:MID-12813[]
-* Fixed statistics regeneration tasks displaying the resource OID instead of its name. See bug:MID-11518[]
-* Fixed misleading messages after certification campaign actions and prevented an already closed campaign from being closed again. See bug:MID-12832[]
-* Fixed outbound mapping simulations ignoring the filter configured in the simulation sampling popup. See bug:MID-12060[]
-* Fixed multi-threaded reconciliation failures caused by concurrent group membership synchronization, preventing incorrect assignments and Prism value parent errors. See bug:MID-11746[]
-* Fixed an issue with file-based secret providers when the secret file ends with a trailing newline. See bug:MID-10836[]
-* Fixed password strength indicator showing inaccurate score that jumped up and down while typing. See bug:MID-12480[]
-* Fixed border styling of input fields with a button. See bug:MID-12469[]
-* Fixed NullPointerException when creating a new schema. See bug:MID-12407[]
-* Fixed paging and search of the Repository objects page not being kept in session storage. See bug:MID-11645[]
-* Fixed NullPointerException during export of cases. See bug:MID-12830[]
-* Fixed errors in log while editing API key. See bug:MID-12834[] and bug:MID-12779[]
-* Fixed report generation for objects without marks. See bug:MID-12814[]
-* Fixed horizontal scroll of the report preview table and expressions in the `Simulation report: Items changed` initial object. See bug:MID-12882[]
+* Prevented oversized string values from corrupting persisted object data and making objects unreadable. See bug:MID-12813[].
+* Fixed statistics regeneration tasks displaying the resource OID instead of its name. See bug:MID-11518[].
+* Fixed misleading messages after certification campaign actions and preventing an already closed campaign from being closed again. See bug:MID-12832[].
+* Fixed outbound mapping simulations ignoring the filter configured in the simulation sampling popup. See bug:MID-12060[].
+* Fixed multi-threaded reconciliation failures caused by concurrent group membership synchronization, preventing incorrect assignments and Prism value parent errors. See bug:MID-11746[].
+* Fixed an issue with file-based secret providers when the secret file ends with a trailing newline. See bug:MID-10836[].
+* Fixed password strength indicator showing inaccurate score that jumped up and down while typing. See bug:MID-12480[].
+* Fixed border styling of input fields with a button. See bug:MID-12469[].
+* Fixed NullPointerException when creating a new schema. See bug:MID-12407[].
+* Fixed paging and search of the Repository objects page not being kept in session storage, causing e.g. returning to the first page after opening an object. See bug:MID-11645[].
+* Fixed NullPointerException during export of cases. See bug:MID-12830[].
+* Fixed errors in log while editing API key. See bug:MID-12834[] and bug:MID-12779[].
+* Fixed report generation for objects without marks. See bug:MID-12814[].
+* Fixed horizontal scroll of the report preview table and expressions in the `Simulation report: Items changed` initial object. See bug:MID-12882[].
 * Fixed error 500 when opening the System Notifications panel.
-The legacy `mail` and `file` transport configuration is shown only if it is present in system configuration. See bug:MID-12776[]
-* Fixed focus mapping wizard in role wizard allowing an empty target for empty, "as is" and path expressions, and the source column in the mappings table growing when multiple values are selected. See bug:MID-13021[]
-* Fixed incorrect display names of System GUI configuration items (shadow collection views, default settings of object list views and object details). See bug:MID-11752[]
-* Fixed failures of large multipart form submissions in GUI by raising the embedded Tomcat multipart limits (`max-part-count` to 250, `max-part-header-size` to 1024). See bug:MID-12616[]
-// TODO
-
+The legacy `mail` and `file` transport configuration is shown only if it is present in system configuration. See bug:MID-12776[].
+* Fixed focus mapping wizard in role wizard allowing an empty target for empty, "as is" and path expressions, and the source column in the mappings table growing when multiple values are selected. See bug:MID-13021[].
+* Fixed incorrect display names of System GUI configuration items (shadow collection views, default settings of object list views and object details). See bug:MID-11752[].
+* Fixed failures of large multipart form submissions in GUI by raising the embedded Tomcat multipart limits (`max-part-count` to 250, `max-part-header-size` to 1024). See bug:MID-12616[].
+* Fixed container deployments (`midpoint.sh init-native`) creating `config.xml` from the legacy `config-native.xml` template.
+The same default `config.xml` is now used for all forms of deployment. See <<_behavior_changes_since_4_11>>.
+* Fixed adding a documentation URL in the connector generator wizard de-selecting documentation suggested by AI. See bug:MID-12799[].
+* Fixed Range step of the mapping wizard showing a stale value after the range is adjusted automatically. See bug:MID-12578[].
+* Fixed selecting an autocompletion suggestion with keyboard in advanced search overwriting the whole query. See bug:MID-13485[].
+* Fixed Connection tile of the connector generator wizard always showing Basic auth as the authentication method. See bug:MID-13501[].
+* Fixed the roles list in the request access role catalog showing services after "All services" was opened. See bug:MID-13480[].
+* Fixed the role catalog step of the request access wizard listing roles that cannot be requested when the step was opened directly by URL.
+The wizard now starts at the person of interest step if no person is selected. See bug:MID-13482[].
+* Fixed script language check in the editor of suggested mappings. See bug:MID-13214[].
+* Fixed help, tooltip and validator customization being ignored in the first step of the resource wizard. See bug:MID-12359[].
+* Fixed correlation authentication module showing a general error when a correlation attribute value is missing or invalid.
+The user now gets a message about the invalid input.
+* Fixed the Delta column of audit reports showing `POV:dummy` with the object reference, the reference now shows only the OID. See bug:MID-12825[].
+* Fixed error 500 after changing the language on the resource details page. See bug:MID-13215[].
+* Fixed `summaryPanel/displayName` customization being ignored. See bug:MID-13037[].
+* Fixed untranslated validation error messages in the schema extension wizard. See bug:MID-13216[].
+* Fixed the members table in Organization tree overflowing its panel. See bug:MID-13311[].
+* Fixed NullPointerException when exiting the new schema form. See bug:MID-13349[].
+* Fixed validation error messages in wizard steps remaining visible after the value was corrected. See bug:MID-13355[].
+* Fixed adding a documentation URL in the connector generator wizard. See bug:MID-13286[].
+* Fixed outbound mapping source not being saved when it was added in the mapping table. See bug:MID-11823[].
+* Fixed Retry connection in the connector generator wizard accepting an empty or invalid base URL. See bug:MID-12890[].
+* Fixed an issue with migrating application role assignments to business role assignments. See bug:MID-12679[].
 
 === Other changes
 
-// TODO
-
 === Releases Of Other Components
 
-* New version (3.10) of xref:/connectors/connectors/com.evolveum.polygon.connector.ldap.LdapConnector/[AD/LDAP Connector] was released and bundled with midPoint.
+* New version (4.0.0) of xref:/connectors/connectors/com.evolveum.polygon.connector.ldap.LdapConnector/[AD/LDAP Connector] was released and bundled with midPoint.
 ** Object class descriptions are provided in the schema.
 ** Improved configuration suggestions for OpenLDAP (e.g., `placeholderMember` attribute).
 ** Managed association pairs are ordered by relevancy and the default member attribute is suggested. See bug:MID-11447[].
@@ -258,7 +293,7 @@ We reserve the right not to support customized web browsers.
 | ConnId Connector Framework
 
 | xref:/connectors/connectors/com.evolveum.polygon.connector.ldap.LdapConnector/[LDAP connector bundle]
-| 3.10
+| 4.0.0
 | LDAP and Active Directory
 
 | xref:/connectors/connectors/com.evolveum.polygon.connector.csv.CsvConnector/[CSV connector]
@@ -294,13 +329,13 @@ Please refer to the xrefv:/midpoint/reference/master/upgrade/upgrade-guide/[] fo
 The guide describes the steps applicable for upgrades of all midPoint releases.
 Following sections provide details regarding release {release-version}.
 
-=== Upgrade From MidPoint 4.10
+=== Upgrade From MidPoint 4.11
 
 MidPoint {release-version} data model is backwards compatible with previous midPoint version.
 Please follow our xrefv:/midpoint/reference/master/upgrade/upgrade-guide/[Upgrade guide] carefully.
 
 [IMPORTANT]
-Be sure to be on the latest maintenance version for 4.10, otherwise you will not be warned about all the necessary schema changes and other possible incompatibilities.
+Be sure to be on the latest maintenance version for 4.11, otherwise you will not be warned about all the necessary schema changes and other possible incompatibilities.
 
 Note that:
 
@@ -321,7 +356,7 @@ Connector references from the resource definitions that are using the bundled co
 Upgrading from other versions than those listed above is not supported directly.
 Upgrade to the latest maintenance release of a minor version that supports upgrading to {release-version} first (listed above).
 
-=== Deprecation, Feature Removal And Major Incompatible Changes Since 4.10
+=== Deprecation, Feature Removal And Major Incompatible Changes Since 4.11
 
 NOTE: This section is relevant to the majority of midPoint deployments.
 It refers to the most significant functionality removals and changes in this version.
@@ -365,8 +400,9 @@ including the https://docs.evolveum.com/midpoint/get-started/install/containers/
 
 * General-purpose scripting languages (Groovy, JavaScript, Python, full Velocity) are now disabled by default via new default `config.xml`.
 This should NOT influence the deployments that are upgrading from previous versions of midPoint, as the `config.xml` is typically preserved in these situations.
-However, if you use midPoint in container deployment, the `config.xml` MAY get rewritten by the 4.11.0 version - depending on specifics of your deployment.
-Please check if that is the case and if so, make sure that `expressions.safeScriptingLanguagesOnly` parameter is set to `false` until you migrate all your scripts to MEL and Safe Velocity, and thus you are ready to disable all general-purpose scripting languages.
+The same applies to container deployments: an existing `config.xml` is never overwritten by the container initialization (`midpoint.sh init-native`).
+However, if your deployment does not preserve `config.xml` (e.g., it is not stored on a persistent volume), a new default one is created.
+In such a case, make sure that `expressions.safeScriptingLanguagesOnly` parameter is set to `false` until you migrate all your scripts to MEL and Safe Velocity, and thus you are ready to disable all general-purpose scripting languages.
 See xrefv:/midpoint/reference/master/expressions/expressions/security/[] for more information.
 
 * xrefv:/midpoint/reference/master/expressions/expressions/profiles/[Expression profiles] are now enforced throughout the system.
@@ -402,7 +438,7 @@ See bug:MID-11992[].
 Custom Groovy or overlay code that used it needs to be adapted.
 See bug:MID-12034[].
 
-=== Changes In Initial Objects Since 4.10
+=== Changes In Initial Objects Since 4.11
 
 NOTE: This section is relevant to the majority of midPoint deployments.
 
@@ -421,252 +457,87 @@ For more information see xrefv:/midpoint/reference/master/upgrade/upgrade-with-n
 
 New initial objects:
 
-* 064-archetype-governance-policy.xml
-* 070-initial-open-source-connectors.xml
-* 100-archetype-smart-integration-focus-object-type-statistics.xml
-* 100-archetype-smart-integration-resource-object-class-statistics.xml
-* 100-archetype-smart-integration-resource-object-type-statistics.xml
-* 100-archetype-smart-integration-schema-match.xml
-* 539-archetype-task-user-submitted.xml
-* 540-archetype-task-system-submitted.xml
-* 602-origin-artificial-intelligence.xml
-* 603-origin-system-intelligence.xml
-* 739-mark-shadow-correlation-owner-found.xml
-* 740-mark-shadow-correlation-owner-not-found.xml
-* 741-mark-shadow-correlation-owner-not-certain.xml
-* 742-mark-item-value-added.xml
-* 743-mark-item-value-removed.xml
-* 744-mark-item-value-modified.xml
-* 745-mark-item-value-not-changed.xml
-* 746-mark-item-value-change-not-applied.xml
-* 747-mark-item-value-failed.xml
-* 748-mark-projection-operational-changes-only.xml
-
-Renamed (the file name prefix was changed to fix the import order, the content and OIDs are unchanged unless stated otherwise in the _Modified_ section):
-
-* 701-archetype-object-mark.xml -> 016-archetype-object-mark.xml
-* 252-object-collection-application-role.xml -> 016-object-collection-application-role.xml
-* 253-object-collection-application.xml -> 016-object-collection-application.xml
-* 270-object-collection-audit.xml -> 016-object-collection-audit.xml
-* 280-object-collection-certification-campaign-all.xml -> 016-object-collection-certification-campaign-all.xml
-* 290-object-collection-shadow-all.xml -> 016-object-collection-shadow-all.xml
-* 250-mark-no-classification.xml -> 017-mark-no-classification.xml
-* 250-mark-privileged-access.xml -> 017-mark-privileged-access.xml
-* 250-mark-unowned.xml -> 017-mark-unowned.xml
-* 062-archetype-classification.xml -> 018-archetype-classification.xml
-* 300-classification-privileged-access.xml -> 019-classification-privileged-access.xml
-* 350-object-collection-role-all.xml -> 349-object-collection-role-all.xml
+* 040-archetype-profile-prohibitive.xml - Auxiliary archetype that applies the `prohibitive` expression profile to an object.
+* 041-archetype-profile-safe.xml - Auxiliary archetype that applies the `safe` expression profile to an object.
+* 042-archetype-profile-reporting.xml - Auxiliary archetype that applies the `reporting` expression profile to an object.
+* 043-archetype-profile-configuration.xml - Auxiliary archetype that applies the `configuration` expression profile to an object.
+* 044-archetype-profile-permissive.xml - Auxiliary archetype that applies the `permissive` expression profile to an object.
+* 900-archetype-ai-agent.xml
+* 901-archetype-ai-model.xml
+* 902-archetype-ai-model-provider.xml
+* 903-archetype-ai-tool-server.xml
+* 904-archetype-local-ai-agent.xml
+* 905-archetype-access-key.xml
+* 906-archetype-workstation.xml
+* 910-object-collection-unowned-ai-agents.xml
+* 911-object-collection-unowned-access-keys.xml
+* 920-dashboard-ai-governance.xml
 
 Modified:
 
-* 000-system-configuration.xml
-** Poly-string translation keys added.
-** Added `smartIntegration` configuration.
-** Added `rw-type-delineation` panel to resource wizard configuration.
-** Added search items for Persons view.
-** SQL logger in `functional-sql-logging` tracing profile changed to `com.evolveum.midpoint.repo.sqlbase.querydsl.SqlLogger`.
-** Removed obsolete Hibernate loggers.
-** Expression profiles were reworked: the `safe` profile was revised (allows MEL with the `mel-safe` permission profile, `null` expression evaluator allowed), new `reporting` and `configuration` expression profiles, new `mel-safe` and `mel-reporting` permission profiles, the `script-limited` permission profile was removed.
-** Added default expression profiles for object types (`defaultObjectPolicyConfiguration/expressionProfile`) and for principals and authorized objects (`expressions/defaults`).
-** MEL set as the default script language (`expressions/defaultScriptLanguage`).
-** Search item expressions in resource-related views migrated to MEL.
-** Added new logger `com.evolveum.midpoint.common.CachedResourceBundleMessageSource` with level `ERROR` to avoid log pollution.
-* 010-value-policy.xml - Replaced the default Groovy password policy expression with MEL for safe-expression compatibility.
-* 015-security-policy.xml - Added `otp` credentials policy for TOTP. Password hint is hidden by default (`passwordHintConfigurability` set to `neverConfigure`).
-* 016-object-collection-audit.xml (former 270-object-collection-audit.xml) - Delta formatting expression migrated from Groovy to MEL.
-* 017-mark-privileged-access.xml (former 250-mark-privileged-access.xml) - Added archetype.
-* 018-archetype-classification.xml (former 062-archetype-classification.xml) - Changed display icon.
-* 029-archetype-application.xml - Poly-string translation keys added.
-* 041-role-approver.xml, 042-role-reviewer.xml - Removed obsolete authorization item references (`employeeType`, `roleType`, `orgType`, `serviceType`) and added `personalNumber` alongside deprecated `employeeNumber`.
-* 050-user-administrator.xml - Added displayName.
-* 100-report-reconciliation.xml, 110-report-user-list.xml, 130-report-certification-definitions.xml, 140-report-certification-campaigns.xml, 150-report-certification-cases.xml, 160-report-certification-work-items.xml, 170-report-simulation-objects.xml, 171-report-simulation-objects-with-metrics.xml, 172-report-simulation-items-changed.xml, 173-report-simulation-values-changed.xml, 180-report-simulation-results.xml, 200-report-indirect-assignments.xml - Expressions migrated from Groovy (and `javaMethodReference`) to MEL.
-* 110-report-user-list.xml - Added displayName column.
-* 200-lookup-languages.xml - Added Slovenian (sl) and Latvian (lv) languages.
-* 210-lookup-locales.xml - Added Slovenian (sl) and Latvian (lv) locales.
-* 271-object-collection-audit-24h.xml, 272-object-collection-audit-errors-24h.xml, 273-object-collection-audit-modifications-24h.xml, 330-object-collection-my-cases.xml - Filter expressions migrated from Groovy to MEL.
-* 300-policy-require-classification.xml - Added archetype.
-* 300-policy-require-owner.xml - Added archetype.
-* 310-dashboard-admin.xml - Expressions migrated from Groovy to MEL.
-* 380-object-template-person.xml - Fixed max. iterations for the "Full name" construction. Added displayName mapping from preferredName, falling back to fullName. Added `range=all` to the mappings for `name`, `fullName`, and `displayName`. Expressions migrated from Groovy to MEL.
-* 501-archetype-task-reconciliation.xml to 509-archetype-task-iterative-bulk-action.xml, 536-archetype-task-certification-start-campaign.xml to 538-archetype-task-certification-reiterate-campaign.xml - Poly-string translation keys added.
-* 501-archetype-task-reconciliation.xml to 533-archetype-task-multi-propagation.xml (except 507-archetype-task-report.xml) - Task naming expressions migrated from Groovy to MEL (or to plain path sources).
-* 702-archetype-person.xml - Poly-string translation keys added.
-* 705-archetype-shadow-policy-mark.xml - Poly-string translation keys added.
-* 710-mark-focus-activated.xml to 716-mark-focus-role-membership-changed.xml - Added display label and help with translation keys.
-* 730-mark-projection-activated.xml to 738-mark-projection-resource-object-affected.xml - Added display label and help with translation keys.
-* 899-dashboard-compliance.xml - Widget colors updated to `--bs-*` CSS variables. Expressions migrated to MEL.
+* 040-role-enduser.xml - The `assign-requestable-roles` authorization is limited to the assignment items `targetRef`, `description`, `activation`, `tenantRef` and `orgRef` (see behavior changes below).
+* 172-report-simulation-items-changed.xml - Fixed MEL expressions of the item delta and related assignment columns and of the `relatedAssignment` subreport, so that they handle multiple values. See bug:MID-12882[].
+* 210-lookup-locales.xml - Key of the English (Europe) locale changed from `en_EU` to the standard locale code `en_150`.
 
 Please review link:https://github.com/Evolveum/midpoint/commits/master/repo/system-init/src/main/resources/initial-objects[source code history] for detailed list of changes.
 
 TIP: Copies of initial object files are located in `doc/config/initial-objects` directory of midPoint distribution packages. These files can be used as a reference during upgrades.
 On-line version can be found in https://github.com/Evolveum/midpoint/tree/v{release-version}/repo/system-init/src/main/resources/initial-objects[midPoint source code].
 
-=== Schema Changes Since 4.10
+=== Schema Changes Since 4.11
 
 NOTE: This section is relevant to the majority of midPoint deployments.
 It describes what data items were marked as deprecated, or removed altogether from the schema.
 You should at least scan through it - or use the `ninja` tool to check the deprecations for you.
 
-.Items being deprecated
-[%autowidth]
-|===
-| Type | Item or value | Note
-| `DefaultExpressionProfilesConfigurationType`
-| `bulkActions`
-| Use `unprivilegedPrincipal` for actions provided via GUI or REST, and expression profiles based on types/archetypes for actions in repository objects.
-
-| `DefaultExpressionProfilesConfigurationType`
-| `privilegedBulkActions`
-| Use `privilegedPrincipal` for actions provided via GUI or REST, and expression profiles based on types/archetypes for actions in repository objects.
-
-| `PolicyRuleType`
-| `enabled`
-| Kept for compatibility with activity policies. Use `processing` in activity `policies` to switch policies on/off for specific task.
-|===
-
-.Items being removed
-[%autowidth]
-|===
-| Type | Item or value | Note
-| `DefaultExpressionProfilesConfigurationType`
-| `customWorkflowNotifications`
-| Deprecated since 4.8.
-
-| `OidcResourceServerAuthenticationModuleType`
-| `realm`, `issuerUri`, `jwkSetUri`, `nameOfUsernameClaim`, `singleSymmetricKey`, `trustedAlgorithm`, `trustingAsymmetricCertificate`, `keyStoreTrustingAsymmetricKey`
-| Deprecated since 4.8. Use items in token definition (`jwt` or `opaqueToken`) instead.
-|===
+// .Items being deprecated
+// [%autowidth]
+// |===
+// | Type | Item or value | Note
+// |===
+//
+// .Items being removed
+// [%autowidth]
+// |===
+// | Type | Item or value | Note
+// |===
 
 .Items being added
 [%autowidth]
 |===
 | Type | Item or value | Note
-| `AuditEventRecordType`
-| `payload`
-| Generic payload (name, content type, content) attached to audit record.
+| `AppenderConfigurationType`
+| `format`, `json`
+| Output format of the logging appender (`pattern` or `json`) and settings of the JSON format.
 
-| `AuditEventTypeType`
-| `externalServiceCall`
-| New audit event type.
-
-| `SystemConfigurationAuditType`
-| `externalServices`
-| Audit of external service calls (experimental).
-
-| `UserType`
-| `displayName`, `preferredName`
-| New properties, see behavior changes below.
-
-| `EmailAddressType`, `PhoneNumberType`, `PhysicalMailingAddressType`
+| `AppenderFormatType`, `JsonFormatConfigurationType`, `JsonCustomFieldType`
 | (new types)
-| Experimental types for contact information, usable in extensions.
+| Types for the JSON format of logging appenders.
 
-| `CredentialsType`
-| `otps`
-| OTP (TOTP) credentials.
+| `AccessCertificationAssignmentReviewScopeType`
+| `includeApplications`
+| Controls whether assignments/inducements of applications are included in the certification.
 
-| `CredentialsPolicyType`
-| `otp`
-| Policy for OTP credentials.
+| `ObjectTypeRelatedSuggestionWorkDefinitionType`
+| `useAiService`
+| If `false`, only system-provided (heuristic) suggestions are generated in smart integration activities.
 
-| `AuthenticationModulesType`
-| `totp`
-| TOTP authentication module.
+| `AssociationSuggestionWorkDefinitionType`
+| `configuredAssociationPair`
+| Already configured subject/object type pairs to exclude from association suggestions, using the new `AssociationPairType`.
 
-| `PolicyConstraintsType`
-| `executionTime`, `executionAttempts`, `itemProcessingResult`
-| Activity related constraints, with corresponding `PolicyConstraintKindType` values.
+| `ConnDevExportConnectorWorkDefinitionType`
+| `saveToConnectorDirectory`, `updateConnectorVersion`
+| Options of the connector export activity (connector development).
 
-| `PolicyActionsType`
-| `restartActivity`, `skipActivity`
-| Activity related policy actions.
-
-| `PolicyRuleType`
-| `order`
-| Order of policy rule evaluation.
-
-| `ActivityPoliciesType`
-| `processing`
-| Switches activity policies processing on/off for the task.
-
-| `ActivityStateType`
-| `haltingInformation`
-| Marks activity halted by policy action.
-
-| `DefaultExpressionProfilesConfigurationType`
-| `privilegedPrincipal`, `unprivilegedPrincipal`, `authorizedObjects`, `bulkActionsInAuthorizedObjects`
-| New default expression profile settings.
-
-| `SystemConfigurationExpressionsType`
-| `defaultScriptLanguage`
-| Default language for script expressions.
-
-| `SystemConfigurationType`
-| `smartIntegration`
-| Smart integration configuration.
-
-| `AdminGuiConfigurationType`
-| `fileUploadConfiguration`
-| Upload validation and image processing configuration.
-
-| `IterationSpecificationType`
-| `start`, `end`, `useTokenOnlyOnConflict`
-| Iteration range and token evaluation control.
-
-| `TaskExecutionEnvironmentType`
-| `conflictResolution`
-| Resolution of write-write conflicts on focal objects.
-
-| `SchemaHandlingType`
-| `complexAttributeType`
-| Definition of complex attribute types.
-
-| `ShadowKindType`
-| `work`
-| New shadow kind for work items (issues, tickets).
-
-| `FileFormatConfigurationType`
-| `xlsx`
-| XLSX report file format, with `FileFormatTypeType` value `xlsx`.
-
-| `ValueMetadataType`
-| `validation`
-| Validation state of the value.
-
-| `ImportOptionsType`
-| `compatFor`
-| Object types for which compatibility mode is enabled.
-
-| `ConnectorType`
-| `discoveryTimestamp`
-| Protected timestamp of connector discovery.
-
-| `SearchItemType`
-| `displayOrder`
-| Order of search item.
-
-| `VirtualContainerItemSpecificationType`
-| `display`, `label`, `validator`
-| Display and validation of virtual container item.
-
-| `WorkDefinitionsType`
-| various
-| New activities, e.g. `correlation`, `initialDataImport`, mapping simulations, smart integration and connector development activities.
+| `ConnDevTestingType`
+| `testObject`
+| Shadows created on the testing resource while testing connector operations (connector development).
 |===
-
-New schema files `common-smart-integration-3.xsd`, `common-connector-dev-3.xsd` and `common-complex-attributes-3.xsd` were added.
 
 Other changes:
 
-* Activity policies (`activity/policies/policy`) now use common `PolicyRuleType`, `PolicyConstraintsType` and `PolicyActionsType`.
-Types `ActivityPolicyType`, `ActivityPolicyConstraintsType`, `ActivityPolicyActionsType` and related action and trigger types were removed.
-Item names did not change, existing activity policy configuration stays valid.
-* `PasswordType.hint` changed type from `string` to `ProtectedStringType`.
-* `linkRef` was moved from `FocusType` to new supertype `ProjectionHolderType`.
-`CaseType` now extends `ProjectionHolderType` as well.
-* `DefaultExpressionProfilesConfigurationType` items `bulkActions` and `privilegedBulkActions` are now optional.
-* `ShadowAssociationTypeDefinitionType.associationObject` (experimental) changed type from `AssociatedResourceObjectTypeDefinitionType` to `ResourceObjectTypeDefinitionType`.
-* `ReportDataType.data` (experimental) changed type from `string` to `anyType`.
+* `AppenderConfigurationType.pattern` is now optional, as it is not used by appenders with the `json` format.
 
 _Actions required:_
 
@@ -695,7 +566,23 @@ The connector generator is disabled unless `connectors/developmentToolsEnabled` 
 These settings prevent executing arbitrary code on the underlying operating system (e.g., via Groovy scripts or the connector generator).
 The initial system configuration assigns the `safe`, `reporting` and `configuration` expression profiles to object types, and sets MEL as the default script language.
 Existing deployments keep their `config.xml` and system configuration, but it is recommended to adapt them in a similar way.
++
+NOTE: Container deployments that were first initialized with midPoint 4.11.0 got `config.xml` created from a legacy template (`config-native.xml`) that does not contain these settings, so unsafe scripting languages are not disabled there.
+The legacy template was removed and the container initialization now uses the same default `config.xml` as other deployments (available as `doc/config/config.xml` in the distribution).
+An existing `config.xml` is not updated automatically.
+To fix such a deployment, add `<expressions><safeScriptingLanguagesOnly>true</safeScriptingLanguagesOnly></expressions>` to the `midpoint` element of `config.xml`, or set the `MP_SET_midpoint_expressions_safeScriptingLanguagesOnly=true` environment variable.
 See xrefv:/midpoint/reference/master/expressions/expressions/configuration/[], xrefv:/midpoint/reference/master/expressions/expressions/profiles/[], xrefv:/midpoint/reference/master/expressions/expressions/security/[], and xrefv:/midpoint/reference/master/connector-generator/enable/[].
+
+* The `End user` role limits the assignment items that can be requested.
++
+The `assign-requestable-roles` authorization of the `End user` role now lists the permitted assignment items: `targetRef`, `description`, `activation`, `tenantRef` and `orgRef`.
+A request for a role whose assignment contains any other item is denied.
+If your deployment lets users fill in other assignment items when requesting access (e.g. assignment extension items), add these items to the authorization.
++
+Existing deployments keep their `End user` role, as midPoint does not overwrite existing initial objects.
+It is strongly recommended to apply this change to the `End user` role, and to review all custom roles that contain `#assign` (or `#delegate`) authorization for the request phase without `item` specification.
+Also make sure that the default expression profile for authorized objects (`expressions/defaults/authorizedObjects` in the system configuration) is set to a restrictive profile.
+See xrefv:/midpoint/reference/master/security/authorization/configuration/#limiting-assignment-items[Limiting Assignment Items].
 
 * The REST API is disabled by default.
 +

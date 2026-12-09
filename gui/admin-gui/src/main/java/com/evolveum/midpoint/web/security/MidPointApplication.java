@@ -217,6 +217,8 @@ public class MidPointApplication extends AuthenticatedWebApplication implements 
     public void init() {
         super.init();
 
+        RestrictedResourceReferenceMapper.install(this);
+
         getStoreSettings().setMaxSizePerSession(Bytes.megabytes(100));
 
         getRequestCycleSettings().setTimeout(requestCycleTimeout);
@@ -286,6 +288,7 @@ public class MidPointApplication extends AuthenticatedWebApplication implements 
         mount(new MountedMapper(MOUNT_GONE_ERROR, PageError410.class, new PageParametersEncoder()));
 
         getRequestCycleListeners().add(new LoggingRequestCycleListener(this));
+        getRequestCycleListeners().add(new RerenderedPageVersioningListener());
 
         getAjaxRequestTargetListeners().add(new AjaxRequestTarget.IListener() {
 

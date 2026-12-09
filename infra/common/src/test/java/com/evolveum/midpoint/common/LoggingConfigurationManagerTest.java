@@ -19,12 +19,27 @@ import java.nio.file.Files;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.classic.util.LogbackMDCAdapter;
+
+import com.evolveum.midpoint.prism.util.PrismTestUtil;
+import com.evolveum.midpoint.schema.MidPointPrismContextFactory;
+import com.evolveum.midpoint.schema.util.SchemaDebugUtil;
+import com.evolveum.midpoint.tools.testng.AbstractUnitTest;
+
+import org.testng.annotations.BeforeSuite;
 import org.testng.annotations.Test;
 
 import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
-public class LoggingConfigurationManagerTest {
+import org.xml.sax.SAXException;
+
+public class LoggingConfigurationManagerTest extends AbstractUnitTest {
+
+    @BeforeSuite
+    public void setup() throws SchemaException, SAXException, IOException {
+        SchemaDebugUtil.initializePrettyPrinter();
+        PrismTestUtil.resetPrismContext(MidPointPrismContextFactory.FACTORY);
+    }
 
     @Test
     public void testLoggingConfigurationManagerJsonAppender() throws Exception {
@@ -191,7 +206,7 @@ public class LoggingConfigurationManagerTest {
     @Test(expectedExceptions = SchemaException.class)
     public void testJsonInvalidTimeZoneFails() throws Exception {
         AppenderConfigurationType appender = jsonAppender("JSON");
-        appender.getJson().setTimeZone("Not/AZone");
+        appender.getJson().setTimezone("Not/AZone");
         LoggingConfigurationManager.prepareCommonAppenderFooter(new StringBuilder(), appender);
     }
 
@@ -273,7 +288,7 @@ public class LoggingConfigurationManagerTest {
     @Test
     public void testJsonTimestampPatternAndTimeZoneAreApplied() throws Exception {
         JsonFormatConfigurationType json = new JsonFormatConfigurationType();
-        json.setTimeZone("UTC");
+        json.setTimezone("UTC");
         json.setTimestampPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
         String line = logExceptionThroughJsonAppender("TIMESTAMP", json);
@@ -284,7 +299,7 @@ public class LoggingConfigurationManagerTest {
     public void testJsonSettingsAreIgnoredForTextFormat() throws Exception {
         AppenderConfigurationType appender = textAppender("TEXT", "%msg%n");
         appender.setJson(new JsonFormatConfigurationType());
-        appender.getJson().setTimeZone("Not/AZone");   // would fail for the JSON format
+        appender.getJson().setTimezone("Not/AZone");   // would fail for the JSON format
 
         StringBuilder sb = new StringBuilder();
         LoggingConfigurationManager.prepareCommonAppenderFooter(sb, appender);

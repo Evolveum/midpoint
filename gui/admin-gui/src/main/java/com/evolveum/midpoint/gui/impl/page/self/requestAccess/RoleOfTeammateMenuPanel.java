@@ -113,7 +113,7 @@ public class RoleOfTeammateMenuPanel<T extends Serializable>
         add(link);
 
         Select2Choice<ObjectReferenceType> select = new Select2Choice<>(ID_INPUT, selectionModel, new ObjectReferenceProvider(this));
-        select.add(new AttributeModifier("data-component-id", select::getPageRelativePath));
+        select.add(new AttributeModifier("data-component-id", () -> select.getPageRelativePath()));
 
         Integer minInput = getAutocompleteConfiguration().getAutocompleteMinChars();
         if (minInput == null) {
@@ -146,7 +146,7 @@ public class RoleOfTeammateMenuPanel<T extends Serializable>
                 onManualSelectionPerformed(target);
             }
         };
-        manual.add(new AttributeModifier("data-component-id", manual::getPageRelativePath));
+        manual.add(new AttributeModifier("data-component-id", () -> manual.getPageRelativePath()));
         manual.setOutputMarkupId(true);
         container.add(manual);
     }

@@ -1,0 +1,76 @@
+= Suggest archetype endpoint
+:page-toc: top
+:page-since: "4.12.0"
+
+== Overview
+
+`POST /api/v1/archetype/suggestArchetype`
+
+The endpoint recommends one existing midPoint archetype for a resource object type.
+See xref:../../recommendations/archetype/archetype-recommendation.adoc[Smart archetype recommendation].
+
+== Request
+
+[cols="25%,15%,60%",options="header"]
+|===
+| Field | Required | Description
+
+| `focusTypeName`
+| yes
+| The midPoint focus type, for example `UserType`.
+
+| `objectType`
+| yes
+| The resource object type. Provide `kind`, `intent` and `objectClass`.
+You can also include `displayName`, `description`, `filters` (a string or a list of strings) and `baseContextFilter` to describe which resource objects belong to this type.
+
+| `candidates`
+| yes
+| The collection of eligible archetypes. Each candidate has an `id`, a `name` and an optional `description`.
+You can also send a single candidate object.
+
+| `schema`
+| no
+| The resource object class schema, including its attributes. The service uses it as additional context when supplied.
+|===
+
+== Response
+
+The response contains a short `reason` and, if there is a clear match, a `candidateId` from the supplied candidates.
+If the list is empty or no eligible candidate can be recommended, the response contains only `reason`.
+
+== Example
+
+=== Request
+
+This request omits the optional schema.
+
+[source,json]
+----
+{
+  "focusTypeName": "UserType",
+  "objectType": {
+    "kind": "account",
+    "intent": "employee",
+    "objectClass": "Account",
+    "filters": ["attributes/employeeType = 'employee'"]
+  },
+  "candidates": [
+    {
+      "id": "00000000-0000-0000-0000-000000000702",
+      "name": "Employee",
+      "description": "Users who are employees"
+    }
+  ]
+}
+----
+
+=== Response
+
+[source,json]
+----
+{
+  "candidateId": "00000000-0000-0000-0000-000000000702",
+  "reason": "The object type selects employee accounts."
+}
+----

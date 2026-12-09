@@ -29,6 +29,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectType;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.wicket.Component;
+import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.behavior.AttributeAppender;
 import org.apache.wicket.extensions.ajax.markup.html.autocomplete.IAutoCompleteRenderer;
 import org.apache.wicket.markup.html.basic.Label;
@@ -170,7 +171,12 @@ public class ReferenceAutocompletePanel<R extends Referencable> extends ValueCho
 
         autoComplete.getBaseFormComponent().add(new ReferenceAutocompleteValidator(autoComplete));
 
-        autoComplete.getBaseFormComponent().add(new EmptyOnBlurAjaxFormUpdatingBehaviour());
+        autoComplete.getBaseFormComponent().add(new EmptyOnBlurAjaxFormUpdatingBehaviour() {
+            @Override
+            protected void onUpdate(AjaxRequestTarget target) {
+                onReferenceBlur(target);
+            }
+        });
 
         autoComplete.getBaseFormComponent().add(
                 AttributeAppender.append("style", "border-top-right-radius:0;"));
@@ -179,6 +185,9 @@ public class ReferenceAutocompletePanel<R extends Referencable> extends ValueCho
         autoComplete.getBaseFormComponent().add(AttributeAppender.append(
                 "readonly", () -> isEditButtonEnabled() ? null : "readonly"));
         return autoComplete;
+    }
+
+    protected void onReferenceBlur(AjaxRequestTarget target) {
     }
 
     private List<Class<ObjectType>> getSupportedObjectTypes() {

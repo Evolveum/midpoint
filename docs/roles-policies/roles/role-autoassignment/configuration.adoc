@@ -8,6 +8,15 @@
 :page-wiki-metadata-modify-date: 2020-06-10T10:38:09.162+02:00
 :page-upkeep-status: yellow
 :page-moved-from: /midpoint/reference/roles-policies/role-autoassignment/configuration/
+:page-toc: top
+:page-description: Role autoassignment allows midPoint to assign roles automatically, based on conditions defined directly in the roles themselves.
+:page-keywords: role, assign, autoassign, auto assign, focus selector, mapping, global configuration
+
+Role autoassignment allows midPoint to assign (or unassign) roles automatically, based on conditions defined directly in the roles themselves.
+Each role may contain an autoassign configuration that specifies when the role should be assigned.
+Because midPoint must evaluate all assignment rules on every relevant operation, the mechanism is not enabled by default.
+You must enable it in the global system configuration.
+Moreover, each role that is to be autoassigned must be explicitly marked so with the autoassign element.
 
 == Basic Mechanism
 
@@ -19,7 +28,6 @@ Each role can have a condition when it should be assigned:
 ----
 <role>
     <name>Support</name>
-    ...
     <autoassign>
         <enabled>true</enabled>
         <focus>
@@ -61,17 +69,24 @@ Using example below, autoassignment will be applied only for the user with arche
 .Selector example
 [source,xml]
 ----
-<autoassign>
+<role>
+    <autoassign>
         <enabled>true</enabled>
         <focus>
             <selector>
                 <type>UserType</type>
-                <archetypeRef oid="7135e68c-ee53-11e8-8025-170b77da3fd6" type="ArchetypeType"> <!-- Employee archetype -->
+                <archetypeRef
+                    oid="7135e68c-ee53-11e8-8025-170b77da3fd6"
+                    type="ArchetypeType">
+                    <!-- Employee archetype -->
                 </archetypeRef>
             </selector>
-            ....
+            <mapping>
+                <strength>strong</strength>
+            </mapping>
         </focus>
-</autoassign>
+    </autoassign>
+</role>
 ----
 
 == Relation and Other Parameters

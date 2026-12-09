@@ -40,6 +40,8 @@ public record ConfirmationOption<T extends Describable>(
                 DataAccessPermission.STATISTICS_ACCESS,
                 null
         ));
+        records.add(new ConfirmationOption<>(Model.of(true), DataAccessPermission.OBJECT_TYPE_DETAILS_ACCESS, null));
+        records.add(new ConfirmationOption<>(Model.of(true), DataAccessPermission.ARCHETYPE_ACCESS, null));
         return records;
     }
 

@@ -63,7 +63,7 @@ public class ValueDisplayUtilTest extends AbstractEmptyModelIntegrationTest {
 
         ResourceAttributeDefinitionType def = new ResourceAttributeDefinitionType();
         def.ref(new ItemPathType(ItemPath.create(UserType.F_ASSIGNMENT)));
-        def.outbound(new MappingType()
+        def.outbound(new OutboundMappingType()
                 .strength(MappingStrengthType.WEAK)
                 .expression(
                         new ExpressionType()

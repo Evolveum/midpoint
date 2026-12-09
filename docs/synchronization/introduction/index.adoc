@@ -93,6 +93,55 @@ If really necessary, the policies can be configured individually for each mechan
 
 The policy configuration is essentially just a set of defined reactions for each synchronization situation.
 
+== How a Synchronization Event is Processed
+
+Regardless of which xref:/midpoint/reference/synchronization/flavors/[synchronization flavor] detected a change,
+midPoint processes it through the same pipeline.
+This is what allows a single set of xref:/midpoint/reference/synchronization/situations/[synchronization policies]
+to apply to all the flavors.
+
+You can think of the `synchronization` configuration section as the *event-handling* policy:
+it defines how the system should react when a particular situation (event) is detected on a resource.
+
+The processing of a single synchronization event goes through the following steps:
+
+. *Detection.*
+One of the change-detection mechanisms (xref:/midpoint/reference/synchronization/flavors/[synchronization flavor]) detects a change on a resource object (e.g., an account).
+The mechanism that detected the change is recorded as the xref:/midpoint/reference/concepts/channel/[channel].
+
+. *Notification.*
+The detection mechanism notifies the model about the change.
+All such notifications are handled by the same synchronization entry point.
+
+. *Situation.*
+The synchronization processing determines the xref:/midpoint/reference/synchronization/situations/[situation]
+of the changed resource object, using the existing
+xref:/midpoint/reference/roles-policies/roles/assignment/assigning-vs-linking/[links] and, if needed,
+xref:/midpoint/reference/correlation/[correlation] to find its owner (focal object).
+
+. *Reaction.*
+Based on the situation (and the channel), the appropriate
+xref:/midpoint/reference/resources/resource-configuration/schema-handling/synchronization/[reaction]
+is selected from the `synchronization` configuration.
+A reaction may define one or more actions (in practice usually just one).
+
+. *Action execution.*
+Each action runs the standard xref:/midpoint/reference/concepts/clockwork/clockwork-and-projector/[Clockwork and Projector]
+pipeline to compute and execute the changes.
+All the clockwork-based actions (`synchronize`, `link`, `addFocus`, `deleteFocus`, ...) run the *same* pipeline;
+they only differ in the options and the initial state they set up.
+(The `createCorrelationCase` action is the exception - it does not run the clockwork pipeline.)
+The action options such as `reconcile` and `reconcileAll` fine-tune this pipeline
+(see xref:/midpoint/reference/concepts/clockwork/clockwork-and-projector/#_reconcile_all_projections[Reconcile All Projections]).
+
+[NOTE]
+====
+The `synchronization` configuration is used only for changes that were *initiated or detected on the resource*.
+Changes that are initiated *within* midPoint (e.g., a user change in the GUI, a REST call, or a
+xref:/midpoint/reference/tasks/recompute-task/[recompute]) are processed by the regular model execution
+(recomputation) and do *not* go through the synchronization reactions.
+====
+
 == See Also
 
 * xref:/midpoint/reference/synchronization/examples/[Synchronization Examples]
@@ -100,3 +149,5 @@ The policy configuration is essentially just a set of defined reactions for each
 * xref:/midpoint/reference/synchronization/flavors/[Synchronization Flavors]
 
 * xref:/midpoint/reference/synchronization/situations/[Synchronization Situations]
+
+* xref:/midpoint/reference/concepts/clockwork/clockwork-and-projector/#_reconcile_all_projections[Reconcile All Projections]

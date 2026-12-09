@@ -173,7 +173,7 @@ public interface ShadowAssociationDefinition
     @Override
     <T extends ItemDefinition<?>> T findItemDefinition(@NotNull ItemPath path, @NotNull Class<T> clazz);
 
-    @NotNull Collection<MappingType> getOutboundMappingBeans();
+    @NotNull List<OutboundMappingType> getOutboundMappingBeans();
 
     @NotNull List<InboundMappingType> getInboundMappingBeans();
 

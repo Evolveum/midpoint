@@ -8,8 +8,11 @@ package com.evolveum.midpoint.gui.impl.factory.panel.qname;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Map;
 import javax.xml.namespace.QName;
 
+import com.evolveum.midpoint.gui.impl.component.form.CreateObjectForReferencePanel;
+import com.evolveum.midpoint.gui.impl.event.FormComponentUpdatingEvent;
 import com.evolveum.midpoint.web.component.dialog.ConfirmationResult;
 import com.evolveum.midpoint.gui.api.page.PageBase;
 import com.evolveum.midpoint.gui.api.util.WebComponentUtil;
@@ -27,6 +30,8 @@ import com.evolveum.midpoint.web.component.input.DropDownChoiceSuggestPanel;
 
 import jakarta.annotation.PostConstruct;
 import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.event.IEvent;
+import org.apache.wicket.validation.Validatable;
 import org.apache.wicket.markup.html.form.DropDownChoice;
 import org.apache.wicket.model.Model;
 import org.jetbrains.annotations.NotNull;
@@ -73,13 +78,6 @@ public class ResourceObjectFocusTypePanelFactory extends AbstractInputGuiCompone
     }
 
     @Override
-    public void configure(PrismPropertyPanelContext<QName> panelCtx, org.apache.wicket.Component component) {
-        super.configure(panelCtx, component);
-        InputPanel panel = (InputPanel) component;
-        panel.getValidatableComponent().add(new ResourceObjectFocusTypeValidator(panelCtx.getItemWrapperModel()));
-    }
-
-    @Override
     public Integer getOrder() {
         return 9999;
     }
@@ -96,6 +94,50 @@ public class ResourceObjectFocusTypePanelFactory extends AbstractInputGuiCompone
                         Model.ofList(types),
                         new QNameObjectTypeChoiceRenderer(),
                         true) {
+
+                    private final ResourceObjectFocusTypeValidator validator = new ResourceObjectFocusTypeValidator(
+                            panelCtx.getItemWrapperModel(), panelCtx.getPageBase());
+
+                    @Override
+                    protected void onInitialize() {
+                        super.onInitialize();
+                        getBaseFormComponent().add(validator);
+                    }
+
+                    @Override
+                    public void onEvent(IEvent<?> event) {
+                        super.onEvent(event);
+                        if (!(event.getPayload() instanceof FormComponentUpdatingEvent update)) {
+                            return;
+                        }
+                        var focus = panelCtx.getItemWrapperModel().getObject()
+                                .getParentContainerValue(ResourceObjectFocusSpecificationType.class);
+                        if (update.component() != getBaseFormComponent()
+                                && !(focus != null && update.component() instanceof CreateObjectForReferencePanel<?> panel
+                                        && panel.isArchetypeFor(focus))) {
+                            return;
+                        }
+                        if (update.component() == getBaseFormComponent()) {
+                            validator.setFocusTypeUpdating(true);
+                        }
+                        // Form change events can arrive before the input model is updated.
+                        update.AjaxRequestTarget().addListener(new AjaxRequestTarget.IListener() {
+                            @Override
+                            public void onBeforeRespond(Map<String, org.apache.wicket.Component> components, AjaxRequestTarget target) {
+                                refreshValidation(target);
+                            }
+                        });
+                    }
+
+                    private void refreshValidation(AjaxRequestTarget target) {
+                        var input = getBaseFormComponent();
+                        validator.setFocusTypeUpdating(false);
+                        input.getFeedbackMessages().clear();
+                        var value = new Validatable<>(input.getModelObject());
+                        validator.validate(value);
+                        value.getErrors().forEach(input::error);
+                        target.add(input, panelCtx.getFeedback());
+                    }
 
                     @Override
                     protected boolean isSuggestContainerVisible() {
@@ -117,6 +159,7 @@ public class ResourceObjectFocusTypePanelFactory extends AbstractInputGuiCompone
                                 baseFormComponent,
                                 panelCtx,
                                 target);
+                        refreshValidation(target);
                     }
                 };
 

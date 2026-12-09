@@ -603,49 +603,22 @@ export default class MidPointTheme {
         });
     }
 
-    initWindowId(shouldReloadOnFirstLoad) {
-        let isFirstLoad = false;
-        if (!sessionStorage.getItem('w')) {
-            // crypto.randomUUID() is only available in secure contexts (HTTPS/localhost);
-            // fall back to crypto.getRandomValues() for plain HTTP deployments
-            const windowId = encodeURIComponent(
-                (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
-                    ? crypto.randomUUID().substring(0, 8)
-                    : Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('')
-            );
-            console.log('windowId initialized:', windowId);
-            isFirstLoad = true;
-            sessionStorage.setItem('w', windowId);
-        }
-
-        var windowId = sessionStorage.getItem('w');
-
-        // === Add windowId to page URL if not already present ===
-        var url = new URL(window.location.href);
-        var wParam = url.searchParams.get('w');
-        if (isFirstLoad) {
-            url.searchParams.set('w', windowId);
-            if (shouldReloadOnFirstLoad) {
-                window.location.replace(url);
-            } else {
-                window.history.replaceState({}, '', url);
-            }
+    /**
+     * Sends the window id of this browser tab ("w") in every Wicket Ajax call, so that the server uses the UI state
+     * of this tab. The id is given to the tab by a script in the page head, see PageAdminLTE.createWindowIdScript().
+     */
+    sendWindowIdInAjaxCalls() {
+        const windowId = sessionStorage.getItem('w');
+        if (!windowId || !window.Wicket || !Wicket.Event) {
             return;
         }
 
-        if (!url.searchParams.has('w') || wParam !== windowId) {
-            url.searchParams.set('w', windowId);
-            window.history.replaceState({}, '', url);
-        }
-
-        if (window.Wicket && Wicket.Event) {
-            // Subscribe to all Wicket Ajax calls before they are sent
-            Wicket.Event.subscribe('/ajax/call/before', function (jqEvent, attrs, jqXHR, settings) {
-                if (!attrs) return;
-                attrs.ep = attrs.ep || {};
-                attrs.ep.w = windowId;
-            });
-        }
+        // Subscribe to all Wicket Ajax calls before they are sent
+        Wicket.Event.subscribe('/ajax/call/before', function (jqEvent, attrs, jqXHR, settings) {
+            if (!attrs) return;
+            attrs.ep = attrs.ep || {};
+            attrs.ep.w = windowId;
+        });
     }
 
     fixEmptyTableHeaders () {
@@ -1812,7 +1785,7 @@ export default class MidPointTheme {
                 autocomplete.hide()
             }
 
-            autocomplete.on('click', '.suggestion', function () {
+            autocomplete.off('click.axiomSearch').on('click.axiomSearch', '.suggestion', function () {
                 commands[commands.length - 1] = $(this).find('.name').text()
                 queryDslInput.val(commands.join(" ") + query.substring(cursorPosition))
                 queryDslInput[0].focus()
@@ -1823,7 +1796,7 @@ export default class MidPointTheme {
 
             let currentIndex = -1; // No selection initially
 
-            queryDslInput.on('input keydown click', function (e) {
+            queryDslInput.off('.axiomSearch').on('input.axiomSearch keydown.axiomSearch click.axiomSearch', function (e) {
                 // navigation in suggestions list
                 if (e.key === "ArrowDown" || e.key == "Arrow Down" || e.keyCode == 40) {
                     e.preventDefault();

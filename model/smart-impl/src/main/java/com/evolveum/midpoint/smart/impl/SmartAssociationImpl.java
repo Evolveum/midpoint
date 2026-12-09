@@ -187,7 +187,7 @@ public class SmartAssociationImpl {
         return expression;
     }
 
-    private MappingType makeOutboundMapping(String associationName, ItemPathType ref) {
+    private OutboundMappingType makeOutboundMapping(String associationName, ItemPathType ref) {
         var fromLinkEvaluator = new AssociationFromLinkExpressionEvaluatorType();
         var fromLinkExpression = makeExpressionType(SchemaConstantsGenerated.C_ASSOCIATION_FROM_LINK, fromLinkEvaluator);
 
@@ -202,7 +202,7 @@ public class SmartAssociationImpl {
                 );
         var constructionExpression = makeExpressionType(SchemaConstantsGenerated.C_ASSOCIATION_CONSTRUCTION, constructionEvaluator);
         var outboundMappingName = associationName + "-outbound";
-        return new MappingType()
+        return new OutboundMappingType()
                 .name(outboundMappingName)
                 .strength(MappingStrengthType.STRONG)
                 .expression(constructionExpression);
