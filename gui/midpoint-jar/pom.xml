@@ -17,6 +17,7 @@
 
     <artifactId>midpoint-jar</artifactId>
     <name>midPoint Spring Boot JAR</name>
+    <description>midPoint identity governance and administration platform, executable Spring Boot JAR.</description>
 
     <properties>
         <maven.test.skip>true</maven.test.skip>

@@ -7,7 +7,8 @@
 
 
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+        xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+        child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <!--
@@ -113,13 +114,16 @@
 
     <name>midPoint Project</name>
     <description>Main parent Maven module for all midPoint sub-modules.</description>
+    <!-- Own URL, otherwise the one from spring-boot-dependencies is inherited (with module path appended). -->
+    <url>https://evolveum.com/midpoint/</url>
     <organization>
         <name>evolveum</name>
         <url>https://www.evolveum.com</url>
     </organization>
     <licenses>
         <license>
-            <name>European Union Public License</name>
+            <!-- SPDX id, so SBOM tools resolve it. The "or later" part is added in SBOM post-processing. -->
+            <name>EUPL-1.2</name>
             <url>https://joinup.ec.europa.eu/collection/eupl/eupl-text-11-12</url>
             <distribution>repo</distribution>
         </license>
@@ -137,7 +141,10 @@
         <module>testing</module>
     </modules>
 
-    <scm>
+    <!-- No module path appended in children, there is only one repository URL. -->
+    <scm child.scm.connection.inherit.append.path="false"
+            child.scm.developerConnection.inherit.append.path="false"
+            child.scm.url.inherit.append.path="false">
         <connection>https://github.com/Evolveum/midpoint.git</connection>
         <developerConnection>git@github.com:Evolveum/midpoint.git</developerConnection>
         <url>https://github.com/Evolveum/midpoint.git</url>

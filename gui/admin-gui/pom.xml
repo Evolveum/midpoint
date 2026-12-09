@@ -910,6 +910,30 @@
 
     <profiles>
         <profile>
+            <!--
+            Same id as the root sbom profile, so -Psbom activates both. Adds the SBOM of the npm packages that webpack
+            bundles into admin-gui: target/sbom-npm/bom.json, merged into the midpoint-jar SBOM by the BSI SBOM enricher.
+            -->
+            <id>sbom</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.eirslett</groupId>
+                        <artifactId>frontend-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <!-- the production build, with @cyclonedx/webpack-plugin (webpack.sbom.js) -->
+                                <id>npm build with webpack</id>
+                                <configuration>
+                                    <arguments>run build -- --env sbom</arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
             <id>perftest</id>
             <build>
                 <plugins>

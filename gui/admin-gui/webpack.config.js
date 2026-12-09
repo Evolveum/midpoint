@@ -13,5 +13,11 @@ module.exports = (env) => {
     var suffix = env.production ? 'production' : 'development';
 
     const config = require('./webpack.' + suffix);
-    return merge(commonConfig, config);
+    const merged = merge(commonConfig, config);
+
+    if (env.sbom) {
+        // Used by the sbom Maven profile: SBOM of the npm packages that end up in the bundle.
+        merged.plugins.push(...require('./webpack.sbom')(merged.output.path));
+    }
+    return merged;
 };

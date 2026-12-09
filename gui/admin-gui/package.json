@@ -14,6 +14,7 @@
   "license": "EUPL-1.2 or later.",
   "devDependencies": {
     "@cyclonedx/cyclonedx-npm": "^6.0.0",
+    "@cyclonedx/webpack-plugin": "^5.3.3",
     "@eonasdan/tempus-dominus": "^6.10.4",
     "@fontsource/source-sans-pro": "^5.2.5",
     "@fortawesome/fontawesome-free": "^7.3.0",
