@@ -28,7 +28,6 @@ Each role can have a condition when it should be assigned:
 ----
 <role>
     <name>Support</name>
-    ...
     <autoassign>
         <enabled>true</enabled>
         <focus>
@@ -70,17 +69,24 @@ Using example below, autoassignment will be applied only for the user with arche
 .Selector example
 [source,xml]
 ----
-<autoassign>
+<role>
+    <autoassign>
         <enabled>true</enabled>
         <focus>
             <selector>
                 <type>UserType</type>
-                <archetypeRef oid="7135e68c-ee53-11e8-8025-170b77da3fd6" type="ArchetypeType"> <!-- Employee archetype -->
+                <archetypeRef
+                    oid="7135e68c-ee53-11e8-8025-170b77da3fd6"
+                    type="ArchetypeType">
+                    <!-- Employee archetype -->
                 </archetypeRef>
             </selector>
-            ....
+            <mapping>
+                <strength>strong</strength>
+            </mapping>
         </focus>
-</autoassign>
+    </autoassign>
+</role>
 ----
 
 == Relation and Other Parameters
