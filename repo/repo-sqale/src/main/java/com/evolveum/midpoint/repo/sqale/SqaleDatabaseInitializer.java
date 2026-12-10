@@ -44,6 +44,8 @@ import com.evolveum.midpoint.util.logging.TraceManager;
  *
  * The check and the scripts run under a PostgreSQL advisory lock, so only one process initializes the database
  * when more processes start at the same time; the others wait and then find the database initialized.
+ * If the lock can't be acquired in time, the initialization is skipped with an error and the startup goes on;
+ * the schema version check then fails if the database is still not initialized.
  */
 public class SqaleDatabaseInitializer {
 
@@ -57,10 +59,7 @@ public class SqaleDatabaseInitializer {
      */
     private static final long INITIALIZATION_LOCK_KEY = 0x6D706462696E6974L;
 
-    /**
-     * Maximum time to wait for the lock held by another process.
-     * TODO review: the value of the timeout (5 minutes); is it necessary at all?
-     */
+    /** Maximum time to wait for the lock held by another process. */
     private static final int INITIALIZATION_LOCK_TIMEOUT_SECONDS = 300;
 
     private final DataSource dataSource;
@@ -81,7 +80,9 @@ public class SqaleDatabaseInitializer {
             boolean autoCommit = connection.getAutoCommit();
             connection.setAutoCommit(true);
             try {
-                lock(connection);
+                if (!lock(connection)) {
+                    return;
+                }
                 try {
                     if (shouldInitialize(connection)) {
                         executeScripts(connection);
@@ -100,36 +101,22 @@ public class SqaleDatabaseInitializer {
     }
 
     /**
-     * Logs a warning if the component is not initialized in the database, used when the initialization is not enabled.
-     * A failure of the check is only logged, so it never stops the startup.
+     * Acquires the lock and returns true, or logs an error and returns false if it can't be acquired
+     * (error or timeout). The initialization must not run without the lock, but the startup goes on.
      */
-    public void warnIfNotInitialized() {
-        try (Connection connection = dataSource.getConnection()) {
-            if (!isInitialized(connection, component)) {
-                LOGGER.warn("Database for {} is not initialized (version record '{}' is missing) and its initialization"
-                                + " is not enabled. Run the creation scripts manually"
-                                + " or enable the 'initialize' option.",
-                        component.humanReadableName, component.label);
-            }
-        } catch (SQLException e) {
-            LOGGER.warn("Couldn't check whether the database for {} is initialized: {}",
-                    component.humanReadableName, e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Acquires the lock, fails if it is not possible, because the initialization must not run without it.
-     */
-    private void lock(Connection connection) {
+    private boolean lock(Connection connection) {
         LOGGER.debug("Acquiring database initialization lock, waiting if it is held by another process.");
         try (PreparedStatement stmt = connection.prepareStatement("SELECT pg_advisory_lock(?)")) {
             stmt.setLong(1, INITIALIZATION_LOCK_KEY);
             stmt.setQueryTimeout(INITIALIZATION_LOCK_TIMEOUT_SECONDS);
             stmt.execute();
+            return true;
         } catch (SQLException e) {
-            throw new SystemException("Couldn't acquire database initialization lock for "
-                    + component.humanReadableName + " (another process may still be initializing the database): "
-                    + e.getMessage(), e);
+            LOGGER.error("Database initialization for {} failed: couldn't acquire the initialization lock"
+                            + " in {} seconds: {}."
+                            + " The initialization was skipped, midPoint continues to start.",
+                    component.humanReadableName, INITIALIZATION_LOCK_TIMEOUT_SECONDS, e.getMessage(), e);
+            return false;
         }
     }
 
@@ -172,7 +159,7 @@ public class SqaleDatabaseInitializer {
 
         LOGGER.warn("Database initialization for {} was requested, but the database is not empty"
                         + " and there is no midPoint schema version. The creation scripts were not run."
-                        + "Use an empty database, or drop the existing tables, and restart midPoint.",
+                        + " Use an empty database, or drop the existing tables, and restart midPoint.",
                 component.humanReadableName);
         return false;
     }
