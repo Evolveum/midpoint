@@ -39,8 +39,8 @@ Moreover, midPoint 4.11.0 made a significant leap towards secure-by-default conf
 Administrators can assign them to objects to set the expression profile.
 See xrefv:/midpoint/reference/master/expressions/expressions/security/[Expression Security].
 * Removed the Windows service script and executables (`service.bat`, `midpoint.exe`, `midpointw.exe`) from the distribution.
-Windows is supported for production deployments only in LTS releases, see xref:/midpoint/get-started/install/bare-installation/platform-support/[].
-See bug:MID-13694[].
+Windows is supported for production deployments only in LTS releases, see xref:/midpoint/get-started/install/bare-installation/platform-support/[]. See bug:MID-13694[].
+* Fixed a duplicated browser tab sharing the session storage with the original tab. See bug:MID-13678[].
 
 == Changes With Respect to Version 4.11.0
 
