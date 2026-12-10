@@ -239,6 +239,14 @@
             <artifactId>repo-test-util</artifactId>
             <version>${midpoint.version}</version>
             <scope>test</scope>
+            <exclusions>
+                <!-- Only for artemis (EmbeddedBroker), not used by ninja tests. netty-bom manages native-epoll/kqueue
+                     as runtime, which would otherwise pull netty into the ninja jar. -->
+                <exclusion>
+                    <groupId>io.netty</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.evolveum.midpoint.repo</groupId>
