@@ -122,8 +122,7 @@
     </organization>
     <licenses>
         <license>
-            <!-- SPDX id, so SBOM tools resolve it. The "or later" part is added in SBOM post-processing. -->
-            <name>EUPL-1.2</name>
+            <name>European Union Public License</name>
             <url>https://joinup.ec.europa.eu/collection/eupl/eupl-text-11-12</url>
             <distribution>repo</distribution>
         </license>

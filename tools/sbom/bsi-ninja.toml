@@ -29,7 +29,7 @@ default = "website"
 
 # Licence names (and deprecated SPDX ids) as found in poms -> SPDX id or expression. Fixes declared licences.
 [licences.names]
-"European Union Public License" = "EUPL-1.2"         # prism, axiom, commons - drop after prism pom fix
+"European Union Public License" = "EUPL-1.2"         # midPoint, prism, axiom, commons poms (no version in the name)
 "AL 2.0" = "Apache-2.0"
 "GPL v2" = "GPL-2.0-only"
 "Go License" = "BSD-3-Clause"                       # re2j, Go licence is BSD 3-clause text
@@ -46,6 +46,10 @@ default = "website"
 # A single declared licence is concluded as is, no entry needed.
 [licences.components]
 # own
+# TODO ask (legal / product owner): what the poms should declare. LICENSE says EUPL 1.2 "or later", the pom names
+# only "European Union Public License" (no version). Changing the pom name to EUPL-1.2 was tried and reverted:
+# it is a published statement, and raw SBOMs (Nexus, Dependency-Track) would say 1.2 only. Until decided, the
+# licence of own components is set here, not taken from the pom.
 "pkg:maven/com.evolveum.midpoint" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
 "pkg:maven/com.evolveum.prism" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
 "pkg:maven/com.evolveum.axiom" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
