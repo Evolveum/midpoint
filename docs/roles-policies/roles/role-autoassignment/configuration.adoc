@@ -28,6 +28,7 @@ Each role can have a condition when it should be assigned:
 ----
 <role>
     <name>Support</name>
+    ...
     <autoassign>
         <enabled>true</enabled>
         <focus>
@@ -70,6 +71,7 @@ Using example below, autoassignment will be applied only for the user with arche
 [source,xml]
 ----
 <role>
+    ...
     <autoassign>
         <enabled>true</enabled>
         <focus>
@@ -84,6 +86,7 @@ Using example below, autoassignment will be applied only for the user with arche
             <mapping>
                 <strength>strong</strength>
             </mapping>
+            ...
         </focus>
     </autoassign>
 </role>
