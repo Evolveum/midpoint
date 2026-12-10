@@ -65,24 +65,25 @@ final class ConnectorAdvisoryCaseReconciler {
     private final PrismContext prismContext;
     private final CaseEventDispatcher caseEventDispatcher;
     private final Clock clock;
-    private final CaseEngine caseEngine;
+    @Autowired(required = false) private CaseEngine caseEngine; // During some tests this might be unavailable
 
     @Autowired
     ConnectorAdvisoryCaseReconciler(
             @Qualifier("cacheRepositoryService") RepositoryService repositoryService,
             PrismContext prismContext,
             CaseEventDispatcher caseEventDispatcher,
-            Clock clock,
-            CaseEngine caseEngine) {
+            Clock clock) {
         this.repositoryService = repositoryService;
         this.prismContext = prismContext;
         this.caseEventDispatcher = caseEventDispatcher;
         this.clock = clock;
-        this.caseEngine = caseEngine;
     }
 
     void reconcile(@NotNull String resourceOid, @NotNull Map<String, ConnectorType> connectorsByOid, @NotNull Task task,
             @NotNull OperationResult result) throws CommonException {
+        if (caseEngine == null) {
+            return;
+        }
         PrismObject<ResourceType> resourceObject = getResourceIfExists(resourceOid, result);
         if (resourceObject == null) {
             closeCasesForDeletedResource(resourceOid, task, result);
@@ -107,6 +108,9 @@ final class ConnectorAdvisoryCaseReconciler {
     }
 
     void closeCasesForDeletedResources(@NotNull Task task, @NotNull OperationResult result) throws CommonException {
+        if (caseEngine == null) {
+            return;
+        }
         for (PrismObject<CaseType> caseObject : searchAllCases(result)) {
             CaseType aCase = caseObject.asObjectable();
             String resourceOid = getOid(aCase.getObjectRef());
