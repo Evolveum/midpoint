@@ -355,10 +355,27 @@ Good introduction to link:http://openxdas.sourceforge.net/architecture.html[XDAS
 == Determining Remote Host Address
 
 Normally, the remote host address is determined from the HTTP connection; as returned by the `HttpServletRequest.getRemoteAddr()` method.
-However, there are situations where a trustworthy proxy server is used, so the "real" client host address can be obtained from an HTTP header created by it.
-MidPoint can be set up to use such a header (if present) using the following configuration:
 
-.Reading client address from X-Forwarded-For HTTP header
+However, if you use a proxy server, the audit log will record the address of the proxy server, not the "real" client host address, as the remote host address.
+This is undesirable if you need the audit log to show the "real" client host address.
+
+In order to record the real remote host address in the audit log:
+
+. Set the `X-Forwarded-For` HTTP header in the proxy server to forward the original client IP address:
+
++
+[source,nginx]
+----
+location /midpoint {
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+    # Other proxy directives 
+}
+----
+
+. Configure midPoint to use the `X-Forwarded-For` HTTP header to determine the remote host address:
+
++
 [source,xml]
 ----
 <systemConfiguration>
