@@ -11,6 +11,7 @@ package com.evolveum.midpoint.repo.sqale.func;
 import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.prism.query.ObjectFilter;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
+import com.evolveum.midpoint.repo.api.RepoModifyOptions;
 import com.evolveum.midpoint.repo.sqale.SqaleRepoBaseTest;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.MAssignment;
 import com.evolveum.midpoint.repo.sqale.qmodel.assignment.QAssignment;
@@ -21,6 +22,7 @@ import com.evolveum.midpoint.repo.sqale.qmodel.policy.*;
 import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReference;
 import com.evolveum.midpoint.repo.sqale.qmodel.ref.QObjectReferenceMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.task.MTask;
+import com.evolveum.midpoint.repo.sqlbase.JdbcSession;
 import com.evolveum.midpoint.schema.policy.IndexedRef;
 import com.evolveum.midpoint.schema.result.OperationResult;
 
@@ -140,33 +142,6 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                                         .modification(new ModificationPolicyConstraintType())))
                         .asPrismObject(),
                 null, result);
-//        task1Oid = repositoryService.addObject(
-//                new TaskType()
-//                        .name("task-1")
-//                        .activity(new ActivityDefinitionType()
-//                                .policies(new ActivityPoliciesType()
-//                                        .policy(new PolicyRuleType()
-//                                                .policyConstraints(new PolicyConstraintsType()
-//                                                        .alwaysTrue(new AlwaysTruePolicyConstraintType()))
-//                                                .policyActions(new PolicyActionsType()
-//                                                        .suspendTask(new SuspendTaskPolicyActionType())))
-//                                        .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))
-//                                .composition(new ActivityCompositionType()
-//                                        .activity(new ActivityDefinitionType()
-//                                                .policies(new ActivityPoliciesType()
-//                                                        .policy(new PolicyRuleType()
-//                                                                .policyConstraints(new PolicyConstraintsType()
-//                                                                        .modification(
-//                                                                                new ModificationPolicyConstraintType())))
-//                                                        // the same policy again, must be stored once
-//                                                        .policyRef(policy1Oid, PolicyType.COMPLEX_TYPE))))
-//                                .tailoring(new ActivitiesTailoringType()
-//                                        .change(new ActivityTailoringType()
-//                                                .policies(new ActivityPoliciesDefinitionTailoringType()
-//                                                       .policyRef(ROLE_X_OID, RoleType.COMPLEX_TYPE)))
-//                               ))
-//                      .asPrismObject(),
-//              null, result);
 
         task1Oid = repositoryService.addObject(
                 new TaskType()
@@ -237,7 +212,7 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                 a.ownerOid.eq(UUID.fromString(role1Oid)), a.cid.eq(ROLE1_INDUCEMENT_WITH_RULE_ID));
         // "and" is not listed, only the constraint nested in it
         assertThat(withRule.policyRuleConstraints)
-                .containsExactly(cachedUriId(PolicyConstraintsType.F_EXCLUSION));
+                .containsExactly(cachedUriId(PolicyConstraintsType.F_AND),cachedUriId(PolicyConstraintsType.F_EXCLUSION));
         assertThat(withRule.policyRuleActions)
                 .containsExactly(cachedUriId(PolicyActionsType.F_ENFORCEMENT));
 
@@ -309,6 +284,45 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
         return select(r,
                 r.ownerOid.eq(UUID.fromString(ownerOid)),
                 r.assignmentCid.eq(cid));
+    }
+
+    // Into SqaleRepoPolicyRuleIndexTest (block 3 range).
+    // Composite constraints (and, or, not, transition), ref and collectionStats are indexed by name,
+    // together with the constraints nested in them.
+    @Test
+    public void test135CompositeRefAndCollectionStatsConstraintsAreIndexed() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("a role whose inducement rule uses composite constraints, ref and nested collectionStats");
+        repositoryService.addObject(
+                new RoleType()
+                        .name("role-135")
+                        .inducement(new AssignmentType()
+                                .policyRule(new PolicyRuleType()
+                                        .policyConstraints(new PolicyConstraintsType()
+                                                .and(new PolicyConstraintsType()
+                                                        .exclusion(new ExclusionPolicyConstraintType()))
+                                                .not(new PolicyConstraintsType()
+                                                        .modification(new ModificationPolicyConstraintType()))
+                                                .transition(new TransitionPolicyConstraintType()
+                                                        .constraints(new PolicyConstraintsType()
+                                                                .objectState(new StatePolicyConstraintType())))
+                                                .or(new PolicyConstraintsType()
+                                                        .collectionStats(new CollectionStatsPolicyConstraintType()))
+                                                .ref(new PolicyConstraintReferenceType().name("named-constraint")))))
+                        .asPrismObject(),
+                null, result);
+
+        expect("the composite names, ref and collectionStats are searchable, as are the nested constraints");
+        for (String constraint : List.of(
+                "and", "or", "not", "transition", "ref", "collectionStats",
+                "exclusion", "modification", "objectState")) {
+            assertThat(searchNames(RoleType.class,
+                    "name = \"role-135\" and indexedPolicyRules/policyRule/constraint = \"" + constraint + "\""))
+                    .as("constraint " + constraint)
+                    .containsExactly("role-135");
+        }
+        assertThatOperationResult(result).isSuccess();
     }
 
     @Test
@@ -866,6 +880,136 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                 .isEmpty();
     }
 
+
+    @Test
+    public void test695SearchTasksByRulesOfReferencedPolicy() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("a policy with an exclusion rule in an inducement and a policy without it");
+        String sodPolicyOid = repositoryService.addObject(
+                new PolicyType()
+                        .name("policy-695-sod")
+                        .inducement(new AssignmentType()
+                                .policyRule(new PolicyRuleType()
+                                        .policyConstraints(new PolicyConstraintsType()
+                                                .exclusion(new ExclusionPolicyConstraintType()
+                                                        .targetRef(UUID.randomUUID().toString(), RoleType.COMPLEX_TYPE)))
+                                        .policyActions(new PolicyActionsType()
+                                                .enforcement(new EnforcementPolicyActionType()))))
+                        .asPrismObject(),
+                null, result);
+        String otherPolicyOid = repositoryService.addObject(
+                new PolicyType()
+                        .name("policy-695-other")
+                        .inducement(new AssignmentType()
+                                .policyRule(new PolicyRuleType()
+                                        .policyConstraints(new PolicyConstraintsType()
+                                                .modification(new ModificationPolicyConstraintType()))))
+                        .asPrismObject(),
+                null, result);
+
+        and("tasks referencing them through activity policyRef, one of them in a nested activity");
+        repositoryService.addObject(
+                new TaskType()
+                        .name("task-695-sod")
+                        .activity(new ActivityDefinitionType()
+                                .composition(new ActivityCompositionType()
+                                        .activity(new ActivityDefinitionType()
+                                                .policies(new ActivityPoliciesType()
+                                                        .policyRef(sodPolicyOid, PolicyType.COMPLEX_TYPE)))))
+                        .asPrismObject(),
+                null, result);
+        repositoryService.addObject(
+                new TaskType()
+                        .name("task-695-other")
+                        .activity(new ActivityDefinitionType()
+                                .policies(new ActivityPoliciesType()
+                                        .policyRef(otherPolicyOid, PolicyType.COMPLEX_TYPE)))
+                        .asPrismObject(),
+                null, result);
+        repositoryService.addObject(
+                new TaskType()
+                        .name("task-695-none")
+                        .asPrismObject(),
+                null, result);
+
+        when("tasks are searched by the constraint of the referenced policy's rules");
+        List<String> byConstraint = searchNames(TaskType.class,
+                "name startsWith \"task-695\""
+                        + " and indexedPolicyRules/policyRef/@/indexedPolicyRules/policyRule/constraint = \"exclusion\"");
+
+        and("by several conditions on the same rule of the referenced policy");
+        List<String> byRule = searchNames(TaskType.class,
+                "name startsWith \"task-695\""
+                        + " and indexedPolicyRules/policyRef/@/indexedPolicyRules/policyRule matches ("
+                        + "location = \"inducement\" and constraint = \"exclusion\" and action = \"enforcement\")");
+
+        and("tasks whose referenced policies have no exclusion rule");
+        List<String> negated = searchNames(TaskType.class,
+                "name startsWith \"task-695\""
+                        + " and not (indexedPolicyRules/policyRef/@/indexedPolicyRules/policyRule/constraint = \"exclusion\")");
+
+        then("only the task referencing the SoD policy is found, also through a nested activity");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(byConstraint).containsExactly("task-695-sod");
+        assertThat(byRule).containsExactly("task-695-sod");
+        assertThat(negated).containsExactlyInAnyOrder("task-695-other", "task-695-none");
+    }
+
+    @Test
+    public void test697RuleWithoutActionsIsFoundAsNotEnforcing() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("a role with an inducement rule that has constraints but no actions");
+        repositoryService.addObject(
+                new RoleType()
+                        .name("role-697-no-actions")
+                        .inducement(new AssignmentType()
+                                .policyRule(new PolicyRuleType()
+                                        .policyConstraints(new PolicyConstraintsType()
+                                                .modification(new ModificationPolicyConstraintType()))))
+                        .asPrismObject(),
+                null, result);
+
+        and("a role with an enforcing inducement rule");
+        repositoryService.addObject(
+                new RoleType()
+                        .name("role-697-enforcing")
+                        .inducement(new AssignmentType()
+                                .policyRule(new PolicyRuleType()
+                                        .policyConstraints(new PolicyConstraintsType()
+                                                .modification(new ModificationPolicyConstraintType()))
+                                        .policyActions(new PolicyActionsType()
+                                                .enforcement(new EnforcementPolicyActionType()))))
+                        .asPrismObject(),
+                null, result);
+
+        and("a mark with a rule without actions (stored in m_policy_rule)");
+        repositoryService.addObject(
+                new MarkType()
+                        .name("mark-697-no-actions")
+                        .policyRule(new GlobalPolicyRuleType()
+                                .policyConstraints(new PolicyConstraintsType()
+                                        .modification(new ModificationPolicyConstraintType())))
+                        .asPrismObject(),
+                null, result);
+
+        when("rules that do not enforce are searched");
+        String notEnforcing = "indexedPolicyRules/policyRule matches (not (action = \"enforcement\"))";
+        List<String> roles = searchNames(RoleType.class, "name startsWith \"role-697\" and " + notEnforcing);
+        List<String> marks = searchNames(MarkType.class, "name startsWith \"mark-697\" and " + notEnforcing);
+
+        and("rules without any action are searched");
+        String noAction = "indexedPolicyRules/policyRule matches (not (action exists))";
+        List<String> rolesNoAction = searchNames(RoleType.class, "name startsWith \"role-697\" and " + noAction);
+
+        then("the rules without actions are found, the enforcing one is not");
+        assertThatOperationResult(result).isSuccess();
+        assertThat(roles).containsExactly("role-697-no-actions");
+        assertThat(marks).containsExactly("mark-697-no-actions");
+        assertThat(rolesNoAction).containsExactly("role-697-no-actions");
+    }
+
     @Test
     public void test700ReplacingWrapperIsRejected() {
         assertThatThrownBy(() -> repositoryService.modifyObject(RoleType.class, role1Oid,
@@ -925,6 +1069,35 @@ public class SqaleRepoPolicyRuleIndexTest extends SqaleRepoBaseTest {
                 .contains("role-1");
         assertThat(searchNames(TaskType.class, "indexedPolicyRules/policyRule exists"))
                 .contains("task-1");
+    }
+
+    @Test
+    public void test740ReindexRestoresRemovedIndex() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("policy-1 whose index was removed, as for an object stored before the upgrade");
+        QAssignment<?> a = QAssignmentMapping.getInducementMapping().defaultAlias();
+        QAssignmentPolicyRuleReference r = QAssignmentPolicyRuleReferenceMapping.get().defaultAlias();
+        try (JdbcSession jdbcSession = startTransaction()) {
+            jdbcSession.newUpdate(a)
+                    .setNull(a.policyRuleConstraints)
+                    .setNull(a.policyRuleActions)
+                    .where(a.ownerOid.eq(UUID.fromString(policy1Oid)))
+                    .execute();
+            jdbcSession.newDelete(r).where(r.ownerOid.eq(UUID.fromString(policy1Oid))).execute();
+            jdbcSession.commit();
+        }
+        assertThat(searchNames(PolicyType.class, "indexedPolicyRules/policyRule exists"))
+                .doesNotContain("policy-1");
+
+        when("the object is reindexed");
+        repositoryService.modifyObject(PolicyType.class, policy1Oid, List.of(),
+                RepoModifyOptions.createForceReindex(), result);
+
+        then("the index is back");
+        assertThat(searchNames(PolicyType.class,
+                "indexedPolicyRules/policyRule/exclusion/targetRef matches (oid = \"" + ROLE_Y_OID + "\")"))
+                .contains("policy-1");
     }
 
     @Test

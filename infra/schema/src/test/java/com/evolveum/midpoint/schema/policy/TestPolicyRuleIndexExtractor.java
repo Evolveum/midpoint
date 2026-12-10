@@ -63,7 +63,11 @@ public class TestPolicyRuleIndexExtractor extends AbstractSchemaTest {
         assertThat(data.constraints()).containsExactlyInAnyOrder(
                 PolicyConstraintsType.F_MODIFICATION,
                 PolicyConstraintsType.F_HAS_ASSIGNMENT,
-                PolicyConstraintsType.F_EXCLUSION);
+                PolicyConstraintsType.F_EXCLUSION,
+                PolicyConstraintsType.F_AND,
+                PolicyConstraintsType.F_OR,
+                PolicyConstraintsType.F_NOT
+        );
         assertThat(paths(data)).containsExactlyInAnyOrder(
                 "hasAssignment/targetRef", "exclusion/targetRef");
     }
@@ -199,15 +203,13 @@ public class TestPolicyRuleIndexExtractor extends AbstractSchemaTest {
     }
 
     @Test
-    public void test190NamedConstraintReferenceIsIgnored() {
+    public void test190NamedConstraintReferenceIsNotIgnored() {
         PolicyRuleType rule = new PolicyRuleType()
                 .policyConstraints(new PolicyConstraintsType()
                         .ref(new PolicyConstraintReferenceType().name("some-constraint"))
                         .modification(new ModificationPolicyConstraintType()));
-
         PolicyRuleIndexData data = PolicyRuleIndexExtractor.extract(rule);
-
-        assertThat(data.constraints()).containsExactly(PolicyConstraintsType.F_MODIFICATION);
+        assertThat(data.constraints()).containsExactly(PolicyConstraintsType.F_MODIFICATION, PolicyConstraintsType.F_REF);
     }
 
     @Test
@@ -259,7 +261,7 @@ public class TestPolicyRuleIndexExtractor extends AbstractSchemaTest {
 
     private List<String> paths(PolicyRuleIndexData data) {
         return data.refs().stream()
-                .map(r -> String.join("/", IndexedRef.localNames( r.path())))
+                .map(r -> String.join("/", IndexedRef.localNames(r.path())))
                 .collect(Collectors.toList());
     }
 }

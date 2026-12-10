@@ -23,9 +23,6 @@ import java.util.Set;
 
 public final class PolicyRuleIndexExtractor {
 
-    private static final Set<QName> COMPOSITES = Set.of(
-            PolicyConstraintsType.F_AND, PolicyConstraintsType.F_OR, PolicyConstraintsType.F_NOT);
-
     private PolicyRuleIndexExtractor() {
     }
 
@@ -35,9 +32,7 @@ public final class PolicyRuleIndexExtractor {
         Set<IndexedRef> refs = new LinkedHashSet<>();
         PolicyRuleTypeUtil.accept(rule.getPolicyConstraints(),
                 (name, constraint) -> {
-                    if (!COMPOSITES.contains(name)) {
-                        constraints.add(name);
-                    }
+                    constraints.add(name);
 
                     if (constraint instanceof ExclusionPolicyConstraintType exclusion) {
                         addRef(refs, name, ExclusionPolicyConstraintType.F_TARGET_REF, exclusion.getTargetRef());
@@ -61,6 +56,7 @@ public final class PolicyRuleIndexExtractor {
                 null,
                 true
         );
+        addConstraintsNotVisited(constraints, rule.getPolicyConstraints());
         for (ObjectReferenceType markRef : rule.getMarkRef()) {
             addRef(refs, IndexedRef.of(ItemPath.create(PolicyRuleType.F_MARK_REF), markRef));
         }
@@ -69,6 +65,26 @@ public final class PolicyRuleIndexExtractor {
                 Collections.unmodifiableSet(constraints),
                 actionNames(rule.getPolicyActions()),
                 Collections.unmodifiableSet(refs));
+    }
+
+    /**
+     * {@link PolicyRuleTypeUtil#accept} does not visit {@code ref} (ignoreRefs) and {@code collectionStats},
+     * so they are added here, at any depth.
+     */
+    private static void addConstraintsNotVisited(Set<QName> constraints, PolicyConstraintsType pc) {
+        if (pc == null) {
+            return;
+        }
+        if (!pc.getRef().isEmpty()) {
+            constraints.add(PolicyConstraintsType.F_REF);
+        }
+        if (!pc.getCollectionStats().isEmpty()) {
+            constraints.add(PolicyConstraintsType.F_COLLECTION_STATS);
+        }
+        pc.getAnd().forEach(nested -> addConstraintsNotVisited(constraints, nested));
+        pc.getOr().forEach(nested -> addConstraintsNotVisited(constraints, nested));
+        pc.getNot().forEach(nested -> addConstraintsNotVisited(constraints, nested));
+        pc.getTransition().forEach(transition -> addConstraintsNotVisited(constraints, transition.getConstraints()));
     }
 
     private static void addRef(
