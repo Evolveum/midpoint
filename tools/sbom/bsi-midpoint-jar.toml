@@ -83,8 +83,42 @@ default = "website"
 [distribution]
 "pkg:maven/" = "https://repo1.maven.org/maven2/{group_path}/{name}/{version}/{filename}"
 "pkg:maven/com.evolveum" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
+# Not on Maven Central (checked with tools/check_distribution.py):
+# Shibboleth publishes OpenSAML and its libraries only in its own repository
+"pkg:maven/org.opensaml/" = "https://build.shibboleth.net/maven/releases/{group_path}/{name}/{version}/{filename}"
+"pkg:maven/net.shibboleth/" = "https://build.shibboleth.net/maven/releases/{group_path}/{name}/{version}/{filename}"
+# Evolveum forks and third-party jars hosted on Evolveum Nexus
+"pkg:maven/dev.cel/" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
+"pkg:maven/org.quartz-scheduler/quartz@2.3.2.e" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
+"pkg:maven/net.tirasa.connid/connector-framework" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
+"pkg:maven/commons-javaflow/" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
 # npm: {package} = [@scope/]name, {filename} = name-version.tgz; the public registry, the lockfile has our Nexus proxy
 "pkg:npm/" = "https://registry.npmjs.org/{package}/-/{filename}"
+
+
+# Forks and patched packages -> component.pedigree: notes, ancestor (upstream purl), patched = one unofficial patch.
+# Keys include the version where the rule is version-specific: after an upgrade the rule reports unused-pedigree.
+[pedigree."pkg:maven/org.quartz-scheduler/quartz@2.3.2.e"]
+ancestor = "pkg:maven/org.quartz-scheduler/quartz@2.3.2?type=jar"
+notes = "Evolveum fork of Quartz 2.3.2 (e = Evolveum build), published on Evolveum Nexus only"
+
+[pedigree."pkg:maven/dev.cel/"]
+notes = "Evolveum fork of CEL Java (github.com/Evolveum/cel-java, easy-null changes, e = Evolveum build), published on Evolveum Nexus only"
+
+[pedigree."pkg:maven/net.tirasa.connid/connector-framework"]
+notes = "Build of the Evolveum fork of ConnId (github.com/Evolveum/connid), published on Evolveum Nexus only"
+
+[pedigree."pkg:npm/admin-lte@4.1.0"]
+patched = true
+notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/admin-lte#4.1.0.patch in the midPoint source"
+
+[pedigree."pkg:npm/bootstrap@5.3.8"]
+patched = true
+notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/bootstrap#5.3.8.patch in the midPoint source"
+
+[pedigree."pkg:npm/bootstrap-multiselect@2.0.0"]
+patched = true
+notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/bootstrap-multiselect#2.0.0.patch in the midPoint source"
 
 
 # bsi:component:executable / archive / structured by shipped file type
@@ -107,9 +141,11 @@ structured = "structured"
 
 # Components not in the generated SBOM and not shipped.
 [[extra_components]]
-purl = "pkg:generic/openjdk@17"            # TR 3.2.1: outside the delivery -> minimum required version (project.source.version)
+# Runtime, outside the delivery (TR 3.2.1, 5.1). midPoint supports Java 21 and 25, 25 is recommended (release notes);
+# the SBOM names the recommended one. Not project.source.version (17) - that is only the compile target.
+purl = "pkg:generic/openjdk@25"
 name = "OpenJDK"
-version = "17"
+version = "25"
 type = "platform"
 creator = "https://openjdk.org"
 licence = "GPL-2.0-only WITH Classpath-exception-2.0"
@@ -130,10 +166,11 @@ under = "pkg:maven/com.evolveum.midpoint.gui/admin-gui@"
 "pkg:generic/" = "unknown"     # extra components (runtime), their dependencies are not listed
 
 
-# Gate: severity per finding kind - fail breaks the build (exit 1), info is listed only, any other kind is warn.
+# Gate: severity per finding kind - info is listed only, warn is shown, any other kind fails (exit 1),
+# also kinds added in later enricher versions: a new problem fails until it is classified here.
 [gate]
-fail = ["missing", "hash-mismatch", "unidentified-file", "version-mismatch", "no-merge-rule", "no-merge-target"]
 info = ["excepted", "not-shipped", "no-creator", "no-licence", "no-concluded", "unknown-licence", "not-in-lock", "no-lock"]  # show up as "missing" too
+warn = ["added", "unused-exception", "unused-pedigree", "declared-dropped"]  # added: shipped, missing in the generated SBOM, added from the jar
 
 
 # Known gaps - the final check does not fail on these checks for matching components (purl prefix).
