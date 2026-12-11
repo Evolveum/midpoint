@@ -68,24 +68,30 @@ podTemplate(
                 container('postgres') {
                     if (!params.DB_UPGRADE_FROM_TAG) {
                         sh """#!/bin/bash -ex
+                            # SQL scripts are in repo-sqale since 4.12, in config/sql/native in older versions
+                            SQL_DIR=repo/repo-sqale/src/main/resources/sql/native
+                            [ -d "\$SQL_DIR" ] || SQL_DIR=config/sql/native
                             psql --version
-                            psql -v ON_ERROR_STOP=1 -q -U midtest -f config/sql/native/postgres.sql \
-                                -f config/sql/native/postgres-audit.sql -f config/sql/native/postgres-quartz.sql
+                            psql -v ON_ERROR_STOP=1 -q -U midtest -f \$SQL_DIR/postgres.sql \
+                                -f \$SQL_DIR/postgres-audit.sql -f \$SQL_DIR/postgres-quartz.sql
                             #psql -U midtest -c "\\dt" # uncomment to list the tables
                         """
                     } else {
                         // In the future, when the path changes, this may require either some logic, or make it part of the parameter.
                         // This expects upgrade from 4.4.4 github repository
                         sh """#!/bin/bash -ex
+                            # SQL scripts are in repo-sqale since 4.12, in config/sql/native in older versions
+                            SQL_DIR=repo/repo-sqale/src/main/resources/sql/native
+                            [ -d "\$SQL_DIR" ] || SQL_DIR=config/sql/native
                             psql --version
                             wget https://raw.githubusercontent.com/Evolveum/midpoint/${params.DB_UPGRADE_FROM_TAG}/config/sql/native-new/postgres-new.sql
                             wget https://raw.githubusercontent.com/Evolveum/midpoint/${params.DB_UPGRADE_FROM_TAG}/config/sql/native-new/postgres-new-audit.sql
                             psql -v ON_ERROR_STOP=1 -q -U midtest -f postgres.sql \
-                                -f postgres-audit.sql -f config/sql/native/postgres-quartz.sql
+                                -f postgres-audit.sql -f \$SQL_DIR/postgres-quartz.sql
 
                             echo -e "\n*** UPGRADING DB ***\n"
-                            psql -v ON_ERROR_STOP=1 -q -U midtest -f config/sql/native/postgres-upgrade.sql \
-                                -f config/sql/native/postgres-upgrade-audit.sql
+                            psql -v ON_ERROR_STOP=1 -q -U midtest -f \$SQL_DIR/postgres-upgrade.sql \
+                                -f \$SQL_DIR/postgres-audit-upgrade.sql
                             #psql -U midtest -c "\\dt" # uncomment to list the tables
                         """
                     }
