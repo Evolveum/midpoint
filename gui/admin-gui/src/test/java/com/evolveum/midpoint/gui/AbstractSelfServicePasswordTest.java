@@ -55,7 +55,7 @@ public abstract class AbstractSelfServicePasswordTest extends AbstractInitialize
 
     private static final String USER_NAME = "user1";
     protected static final String USER_PASSWORD = "Test5ecr3t";
-    protected static final String ACCOUNT_INITIAL_PASSWORD = "ldap-initial-pw";
+    protected static final String ACCOUNT_INITIAL_PASSWORD = USER_PASSWORD;
     protected static final String NEW_PASSWORD = "NewPassw0rd1";
 
     private static final ItemPath PATH_PROPAGATION_USER_CONTROL = ItemPath.create(

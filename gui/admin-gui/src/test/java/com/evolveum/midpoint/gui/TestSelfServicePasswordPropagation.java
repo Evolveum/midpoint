@@ -68,7 +68,6 @@ public class TestSelfServicePasswordPropagation extends AbstractSelfServicePassw
         changePasswordAsUser(NEW_PASSWORD);
 
         assertTrue(isMidPointPassword(NEW_PASSWORD), "The password in midPoint was not changed");
-        assertTrue(!findPasswordDeltasOfProjections().isEmpty(),
-                "The password of the account was not changed, although the user asked for the propagation");
+        assertAccountPassword(NEW_PASSWORD);
     }
 }

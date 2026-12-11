@@ -591,7 +591,7 @@ public class PropagatePasswordPanel<F extends FocusType> extends ChangePasswordP
                     registry.findObjectDefinitionByCompileTimeClass(ShadowType.class);
 
             PropertyDelta<ProtectedStringType> delta = getPrismContext().deltaFactory().property()
-                    .createModificationReplaceProperty(valuePath, objDef, currentPassword);
+                    .createModificationReplaceProperty(valuePath, objDef, newPasswordValue);
             if (currentPassword != null) {
                 delta.addEstimatedOldValue(getPrismContext().itemFactory().createPropertyValue(currentPassword));
             }
