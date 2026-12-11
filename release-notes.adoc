@@ -42,6 +42,11 @@ Moreover, midPoint 4.11.0 made a significant leap towards secure-by-default conf
 === Other Improvements
 
 * Added support for JSON and YAML in initial and post-initial objects. See bug:MID-13306[].
+* midPoint can create its database schema on startup, so a new deployment doesn't need to run the SQL scripts manually or use a separate database initialization step.
+The initialization is enabled by the `midpoint.repository.initialize` and `midpoint.audit.initialize` options and runs only against an empty database.
+If the native audit is used, enable both options, otherwise the startup fails on the missing audit schema.
+A non-empty database is left unchanged, and schema upgrades still require the upgrade scripts.
+See xrefv:/midpoint/reference/master/repository/native-postgresql/usage/#automatic-database-initialization[Automatic Database Initialization] and bug:MID-13587[].
 * Added JSON logging: a logging appender can now write records as JSON objects, e.g. for SIEM integration. See xrefv:/midpoint/reference/master/diag/logging/json-logging/[JSON Logging].
 * MidPilot Smart Integration can recommend an existing archetype when you configure a resource object type.
 See xrefv:/midpoint/reference/master/midpilot/smart-integration/recommendations/archetype/archetype-recommendation/[Smart archetype recommendation].
@@ -129,6 +134,16 @@ The user now gets a message about the invalid input.
 * Fixed an issue with migrating application role assignments to business role assignments. See bug:MID-12679[].
 
 === Other changes
+
+* The native PostgreSQL SQL scripts were moved in the source code from `config/sql/native` to `repo/repo-sqale/src/main/resources/sql/native`.
+Their location in the distribution package (`doc/config/sql/native`) is unchanged.
+
+* The audit database schema version is checked on startup.
+MidPoint fails to start if the native audit (`SqaleAuditServiceFactory`) is configured and the audit tables are missing or have a different version than expected, the same way as for the main repository.
+Previously, such a problem appeared only when the first audit record was written.
+Make sure the audit upgrade script (`postgres-audit-upgrade.sql`) is applied before midPoint is started after the upgrade.
+The `midpoint.skipVersionCheck` option skips both the repository and the audit check.
+See xrefv:/midpoint/reference/master/repository/native-audit/#configuration-overview[Native PostgreSQL Audit Trail].
 
 === Releases Of Other Components
 
