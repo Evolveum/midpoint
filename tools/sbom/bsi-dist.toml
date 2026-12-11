@@ -1,0 +1,147 @@
+# BSI SBOM enricher - config for the midPoint distribution archive (archive mode: python -m enricher.archive)
+#
+# Not in config, passed on the command line: the archive (.zip or .tar.gz), the timestamp, and the enriched
+# SBOMs of the shipped jars (--link midpoint-jar=... --link ninja=...).
+# The SBOM is built from the archive: root = the archive file, components = the files in it that are not ours.
+# Every file must match a [[files]] rule - a new file in the archive fails the gate until it is classified here.
+
+[sbom]
+creator = { name = "Evolveum", url = "https://evolveum.com" }
+spec_version = "1.7"
+
+[archive]
+# the single top directory of the archive, gives the version
+directory = "midpoint-{version}"
+
+[root]
+# {version} from the top directory, {type} zip or tar.gz, {filename} the archive file name
+group = "com.evolveum.midpoint"
+name = "midpoint"
+description = "midPoint distribution archive"
+purl = "pkg:maven/com.evolveum.midpoint/dist@{version}?classifier=dist&type={type}"   # deployed to Nexus as dist-{version}-dist.{type}
+distribution = "https://download.evolveum.com/midpoint/{version}/{filename}"         # where customers download it
+vcs = "https://github.com/Evolveum/midpoint.git"
+
+
+# Files of the archive, paths without the top directory, glob (* matches / too). First matching rule wins.
+[[files]]
+paths = ["lib/midpoint.jar"]
+sbom = "midpoint-jar"
+
+[[files]]
+paths = ["lib/ninja.jar"]
+sbom = "ninja"
+
+# Apache Commons Daemon 1.1.0 (2017), renamed. Byte-identical to the files in the official Windows binary zip
+# (checked 2026-12-10). TODO an upgrade branch exists; not decided whether midPoint keeps shipping it.
+[[files]]
+paths = ["bin/midpoint.exe"]
+component = { name = "commons-daemon-prunsrv", version = "1.1.0", description = "Apache Commons Daemon prunsrv (Windows service runner, amd64)", purl = "pkg:generic/apache/commons-daemon-prunsrv@1.1.0?arch=amd64", cpe = "cpe:2.3:a:apache:commons_daemon:1.1.0:*:*:*:*:*:*:*", creator = "https://commons.apache.org/proper/commons-daemon/", licence = "Apache-2.0", distribution = "https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.1.0-bin-windows.zip", distribution_path = "amd64/prunsrv.exe", vcs = "https://github.com/apache/commons-daemon.git" }
+
+[[files]]
+paths = ["bin/midpointw.exe"]
+component = { name = "commons-daemon-prunmgr", version = "1.1.0", description = "Apache Commons Daemon prunmgr (Windows service manager GUI, x86)", purl = "pkg:generic/apache/commons-daemon-prunmgr@1.1.0?arch=x86", cpe = "cpe:2.3:a:apache:commons_daemon:1.1.0:*:*:*:*:*:*:*", creator = "https://commons.apache.org/proper/commons-daemon/", licence = "Apache-2.0", distribution = "https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.1.0-bin-windows.zip", distribution_path = "prunmgr.exe", vcs = "https://github.com/apache/commons-daemon.git" }
+
+# Own executable files (TR 3.2.1: every single executable file MUST be a component; 8.1.4: shell, Python... are executable).
+# One component per file, pkg:generic/evolveum/midpoint-dist/<path>@<version>, distribution = the archive.
+# Configuration (XML objects, also with embedded scripts), Dockerfiles and docs are not executable files here
+# (TR table 7: configuration files need not be listed) - they stay part of the root.
+[[files]]
+paths = ["bin/*.sh", "bin/*.bat", "doc/*.sh", "doc/*.groovy", "doc/*.py", "doc/*.sql", "doc/*.mysql"]
+each = { namespace = "evolveum/midpoint-dist", vcs = "https://github.com/Evolveum/midpoint.git" }
+
+# Part of the root component: licences and readmes, config templates and initial objects, schema (XSD from
+# prism / midPoint), samples (unpacked midpoint-samples) except their scripts, var placeholder.
+# Let's Encrypt root CA certificates (ISRG Root X1, X2; imported into the keystore by bin/midpoint.sh) are third-party,
+# but not listed as components: D11 decided 2026-12-10 - option A for now, the TR does not require non-executable
+# files (3.2.1 "MAY"); a CycloneDX cryptographic-asset (certificate) component is the option for later.
+[[files]]
+own = true
+paths = ["doc/config/*", "doc/schema/*", "doc/samples/*", "var/README.txt", "certs/lets-encrypt-root-certs/*.pem",
+         "INSTALL", "install.adoc", "LICENSE", "LICENSE.*", "NOTICE", "NEWS", "README", "RELEASE-NOTES", "release-notes.adoc"]
+
+
+# Linked jars are referenced components (TR 3.2.5): only creator, name, version and the "bom" reference are recorded.
+# Where the linked SBOMs are published - TODO not decided (design doc, Publishing to Nexus).
+# Without an entry the link is a BOM-Link URN (urn:cdx:serial/version) of the linked SBOM, plus its SHA-512.
+[links]
+
+
+[creator]
+default = "website"
+
+[creator.overrides]
+"pkg:maven/com.evolveum" = "https://evolveum.com"
+"pkg:generic/evolveum/" = "https://evolveum.com"
+
+
+[licences.components]
+# Archive: code EUPL-1.2 or later, documentation CC BY-NC-ND 4.0 (LICENSE). TODO same pom licence question as the jars.
+"pkg:maven/com.evolveum.midpoint/dist@" = { declared = "EUPL-1.2+ AND CC-BY-NC-ND-4.0", concluded = "EUPL-1.2+ AND CC-BY-NC-ND-4.0" }
+"pkg:maven/com.evolveum.midpoint" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
+# Own scripts. TODO samples: LICENSE puts documentation under CC BY-NC-ND 4.0 - are sample scripts code (EUPL) or documentation?
+"pkg:generic/evolveum/midpoint-dist/" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
+
+
+[file_types.zip]
+executable = "non-executable"
+archive = "archive"
+structured = "structured"
+
+[file_types.gz]   # .tar.gz
+executable = "non-executable"
+archive = "archive"
+structured = "structured"
+
+[file_types.jar]
+executable = "executable"
+archive = "archive"
+structured = "structured"
+
+[file_types.exe]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+[file_types.sh]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+[file_types.bat]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+[file_types.groovy]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+[file_types.py]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+[file_types.sql]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+[file_types.mysql]
+executable = "executable"
+archive = "no archive"
+structured = "unstructured"
+
+
+# The root lists every file of the archive (checked against [[files]]): complete.
+# Linked jars: their dependencies are in their own SBOMs, not in this one - incomplete here.
+# Components declared in [[files]] and own scripts are stated unknown (what a script calls is not listed).
+[compositions]
+"pkg:maven/com.evolveum.midpoint/dist@" = "complete"
+"pkg:maven/" = "incomplete"
+
+
+[gate]
+info = ["excepted"]
+warn = ["unused-exception", "unused-pedigree", "unused-file-rule", "unused-link"]
