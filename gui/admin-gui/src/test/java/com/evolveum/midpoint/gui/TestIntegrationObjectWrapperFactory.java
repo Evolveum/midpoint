@@ -627,6 +627,32 @@ public class TestIntegrationObjectWrapperFactory extends AbstractInitializedGuiI
     }
 
     @Test
+    public void test159NewResourceFromConnectorHasConfigurationGroups() throws Exception {
+        given("New resource from connector");
+        Task task = getTestTask();
+        PrismObject<ResourceType> newResource = prismContext.getSchemaRegistry()
+                .findObjectDefinitionByCompileTimeClass(ResourceType.class).instantiate();
+        newResource.asObjectable().lifecycleState(SchemaConstants.LIFECYCLE_PROPOSED);
+        newResource.asObjectable().beginConnectorRef()
+                .oid(resourceDummy.asObjectable().getConnectorRef().getOid())
+                .type(ConnectorType.COMPLEX_TYPE);
+
+        WrapperContext context = new WrapperContext(task, task.getResult());
+        context.setCreateIfEmpty(true);
+        context.setConfigureMappingType(true);
+        context.setObjectStatus(ItemStatus.ADDED);
+
+        when("Wrapper created");
+        PrismObjectWrapper<ResourceType> objectWrapper = getServiceLocator(task)
+                .findObjectWrapperFactory(newResource.getDefinition())
+                .createObjectWrapper(newResource, ItemStatus.ADDED, context);
+
+        then("Configuration groups on object as wizard needs");
+        assertNotNull("Connector configuration group 'ungrouped' missing on new resource",
+                objectWrapper.getValue().findContainer("ungrouped"));
+    }
+
+    @Test
     public void test160CreateWrapperOrgScummBar() throws Exception {
         PrismObject<OrgType> org = getObject(OrgType.class, ORG_SCUMM_BAR_OID);
         PrismObject<OrgType> orgOld = org.clone();
