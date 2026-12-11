@@ -214,7 +214,7 @@ public class Expression<V extends PrismValue, D extends ItemDefinition<?>> {
                     };
                     boolean runPrivileged = Boolean.TRUE.equals(privileges.isRunPrivileged());
                     if (runPrivileged || runAsFocus != null) {
-                        checkPrivilegeElevationAllowed(context.getExpressionProfile());
+                        checkPrivilegeElevationAllowed(context.getExpressionProfile(), context.getContextDescription());
                     }
                     outputTriple = securityContextManager.runAs(producer, runAsFocus, runPrivileged, result);
                 } catch (TunnelException te) {
@@ -235,14 +235,17 @@ public class Expression<V extends PrismValue, D extends ItemDefinition<?>> {
         }
     }
 
-    private void checkPrivilegeElevationAllowed(@Nullable ExpressionProfile expressionProfile) throws SecurityViolationException {
+    private void checkPrivilegeElevationAllowed(
+            @Nullable ExpressionProfile expressionProfile, @NotNull String contextDescription)
+            throws SecurityViolationException {
         var decision = expressionProfile != null ? expressionProfile.getPrivilegeElevation() : AccessDecision.ALLOW;
         if (decision != AccessDecision.ALLOW) {
             throw new SecurityViolationException(
-                    "Access to privilege elevation feature %s (applied expression profile '%s')"
+                    "Access to privilege elevation feature %s (applied expression profile '%s', setting 'privilegeElevation') in %s"
                             .formatted(
                                     decision == AccessDecision.DENY ? "denied" : "not allowed",
-                                    expressionProfile.getIdentifier()));
+                                    expressionProfile.getIdentifier(),
+                                    contextDescription));
         }
     }
 
