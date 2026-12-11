@@ -406,6 +406,17 @@ public class QAssignmentMapping<OR extends MObject>
         return orqAssignment.containerType.eq(this.containerType).and(super.allOwnedBy(orqAssignment, oidList));
     }
 
+    /**
+     * {@code m_assignment} backs both {@code assignment} and {@code inducement}; narrow by
+     * {@code containerType} too, same as {@link #allOwnedBy}, or a REPLACE on one container
+     * deletes the sibling container's rows as well.
+     */
+    @Override
+    public Predicate ownedByPredicate(QAssignment<OR> orqAssignment, OR ownerRow) {
+        return orqAssignment.containerType.eq(this.containerType)
+                .and(super.ownedByPredicate(orqAssignment, ownerRow));
+    }
+
     @Override
     public OrderSpecifier<?> orderSpecifier(QAssignment<OR> orqAssignment) {
         return new OrderSpecifier<>(Order.ASC, orqAssignment.cid);

@@ -77,16 +77,16 @@ public class ContainerTableDeltaProcessor<
 
     private void deleteContainer(Q c, T container) {
         context.jdbcSession().newDelete(c)
-                .where(c.isOwnedBy(context.row())
-                        .and(containerTableMapping.containerIdentityPredicate(c, container)))
+                .where(containerTableMapping.ownedByPredicate(c, context.row()),
+                        containerTableMapping.containerIdentityPredicate(c, container))
                 .execute();
     }
 
     @Override
     public void delete() {
-        QContainer<R, OR> c = containerTableMapping.defaultAlias();
+        Q c = containerTableMapping.defaultAlias();
         context.jdbcSession().newDelete(c)
-                .where(c.isOwnedBy(context.row()))
+                .where(containerTableMapping.ownedByPredicate(c, context.row()))
                 .execute();
     }
 
