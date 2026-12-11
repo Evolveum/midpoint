@@ -56,7 +56,7 @@ public class EffectiveMarkDto<O extends ObjectType> implements Serializable {
     }
 
     public boolean isAddedByPolicyStatement() {
-        return addedByPolicyStatement;
+        return policyStatement != null && addedByPolicyStatement;
     }
 
     public boolean isTransitional() {
