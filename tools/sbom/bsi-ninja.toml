@@ -1,7 +1,13 @@
 # BSI SBOM enricher - product config for ninja (ninja.jar, Spring Boot fat jar)
 #
 # Only what is about this product; knowledge about components is in the enricher's base (enricher/base.toml).
-# Not in config, passed on the command line: the SBOM, the shipped artifact, the timestamp (build time).
+# Inputs: [inputs] for the runner (python -m enricher.build), or the same files on the command line (python -m enricher).
+# The timestamp is not in config: the build time, from the runner or the command line.
+
+# Build outputs, relative to the midPoint checkout; glob, must match one file.
+[inputs]
+sbom = "tools/ninja/target/bom.json"
+artifact = "tools/ninja/target/ninja.jar"
 
 [root]
 filename = "ninja.jar"

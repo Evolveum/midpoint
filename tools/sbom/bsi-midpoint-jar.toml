@@ -2,9 +2,17 @@
 #
 # Only what is about this product. Knowledge about components (licences, creators, download URLs, forks, file types,
 # gate defaults) is in the enricher's built-in base (enricher/base.toml); any key here overrides it.
-# Not in config, passed on the command line: the SBOM, the shipped artifact, the timestamp (build time).
+# Inputs: [inputs] for the runner (python -m enricher.build), or the same files on the command line (python -m enricher).
+# The timestamp is not in config: the build time, from the runner or the command line.
 # Keys like "pkg:maven/com.evolveum" are purl prefixes, the longest matching prefix wins.
 # Whatever no rule covers is reported, not guessed.
+
+# Build outputs, relative to the midPoint checkout; glob, must match one file.
+# A missing merge SBOM is not merged and the gate fails (no-merge-input).
+[inputs]
+sbom = "gui/midpoint-jar/target/bom.json"
+artifact = "gui/midpoint-jar/target/midpoint.jar"
+merge.admin-gui = { sbom = "gui/admin-gui/target/sbom-npm/bom.json", lock = "gui/admin-gui/package-lock.json" }
 
 [root]
 # hash comes from the shipped artifact; filename is how it ships (finalName), the repository name comes from the purl
@@ -38,7 +46,7 @@ creator = "https://openjdk.org"
 licence = "GPL-2.0-only WITH Classpath-exception-2.0"
 
 
-# Bundled npm SBOMs (webpack plugin), files on the command line: --merge NAME=SBOM --lock NAME=package-lock.json
+# Bundled npm SBOMs (webpack plugin), files in [inputs] merge.NAME or on the command line: --merge NAME=SBOM --lock NAME=package-lock.json
 # The npm root becomes the component matching "under" (the jar that bundles the code). Each npm component gets its
 # registry tarball URL (version checked against the lockfile) and property bundled-in naming the shipped jar;
 # no filename / hash / file properties - see the pkg:npm/ exception (TR 3.2.1).

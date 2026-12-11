@@ -1,10 +1,16 @@
 # BSI SBOM enricher - config for the midPoint distribution archive (archive mode: python -m enricher.archive)
 #
-# Not in config, passed on the command line: the archive (.zip or .tar.gz), the timestamp, and the enriched
-# SBOMs of the shipped jars (--link midpoint-jar=... --link ninja=...).
+# Inputs: [inputs] for the runner (python -m enricher.build): it runs the jar configs first and links their SBOMs
+# ([[files]] sbom = "NAME" -> target NAME of the same run). Or on the command line (python -m enricher.archive):
+# the archive, and the enriched SBOMs of the shipped jars (--link midpoint-jar=... --link ninja=...).
+# The timestamp is not in config: the build time.
 # The SBOM is built from the archive: root = the archive file, components = the files in it that are not ours.
 # Every file must match a [[files]] rule - a new file in the archive fails the gate until it is classified here.
 # Only what is about the archive; knowledge about components is in the enricher's base (enricher/base.toml).
+
+# Build outputs, relative to the midPoint checkout; glob, each must match one file. One SBOM per archive.
+[inputs]
+archives = ["dist/target/midpoint-*-dist.zip", "dist/target/midpoint-*-dist.tar.gz"]
 
 [archive]
 # the single top directory of the archive, gives the version
@@ -69,6 +75,15 @@ paths = ["doc/config/*", "doc/schema/*", "doc/samples/*", "var/README.txt", "cer
 "pkg:maven/com.evolveum.midpoint/dist@" = { declared = "EUPL-1.2+ AND CC-BY-NC-ND-4.0", concluded = "EUPL-1.2+ AND CC-BY-NC-ND-4.0" }
 # Own scripts. TODO samples: LICENSE puts documentation under CC BY-NC-ND 4.0 - are sample scripts code (EUPL) or documentation?
 "pkg:generic/evolveum/midpoint-dist/" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
+
+
+# Source code URI (TR 5.2.4) -> externalReferences[source-distribution]. Not on Maven, no sources jar: the repository
+# (TR: the repository itself when no version can be given; SNAPSHOTs have no tag). doc/samples is the midpoint-samples
+# artifact unpacked (dist/src/main/assembly/dist.xml). Commons Daemon: TODO its Apache source release (not checked yet).
+[source]
+"pkg:maven/com.evolveum.midpoint/dist@" = "https://github.com/Evolveum/midpoint"
+"pkg:generic/evolveum/midpoint-dist/" = "https://github.com/Evolveum/midpoint"
+"pkg:generic/evolveum/midpoint-dist/doc/samples/" = "https://github.com/Evolveum/midpoint-samples"
 
 
 # The root lists every file of the archive (checked against [[files]]): complete.
