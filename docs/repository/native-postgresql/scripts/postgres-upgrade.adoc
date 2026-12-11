@@ -3,7 +3,7 @@
 
 xref:../schema.adoc[Back to native PostgreSQL schema overview]
 
-This page documents schema changes applied to existing databases by `config/sql/native/postgres-upgrade.sql`.
+This page documents schema changes applied to existing databases by `repo/repo-sqale/src/main/resources/sql/native/postgres-upgrade.sql`.
 
 == Version summary
 
