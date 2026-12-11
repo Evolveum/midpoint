@@ -213,6 +213,14 @@ is too high compared to the time used for processing the page results.
 on the `WARN` level, including the provided parameters.
 | `0` (disabled)
 
+| `initialize`
+| If `true`, midPoint creates the repository schema on startup when the database is empty.
+The existing schema is never changed.
+For the audit tables, use `initialize` in the `audit` element.
+See xref:/midpoint/reference/repository/native-postgresql/usage/#automatic-database-initialization[Automatic database initialization].
+Since 4.12.
+| `false`
+
 |===
 
 There are no options for compression as this is left to PostgreSQL.

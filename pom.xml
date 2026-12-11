@@ -2365,7 +2365,7 @@
                         <artifactId>db-docs-maven-plugin</artifactId>
                         <version>${project.version}</version>
                         <configuration>
-                            <nativeSqlDirectory>${maven.multiModuleProjectDirectory}/config/sql/native</nativeSqlDirectory>
+                            <nativeSqlDirectory>${maven.multiModuleProjectDirectory}/repo/repo-sqale/src/main/resources/sql/native</nativeSqlDirectory>
                             <outputDirectory>${maven.multiModuleProjectDirectory}/docs/repository/native-postgresql</outputDirectory>
                             <releaseNotesFile>${maven.multiModuleProjectDirectory}/release-notes.adoc</releaseNotesFile>
                         </configuration>

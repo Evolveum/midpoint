@@ -123,6 +123,9 @@ You can either add suggested `TEMPLATE template0` to the command, or use `en_US.
 of `en_US.UTF-8`.
 ====
 
+Since midPoint 4.12, midPoint can run the schema scripts itself on the first start, see link:#automatic-database-initialization[Automatic database initialization] below.
+The rest of this section describes how to run them manually.
+
 To initialize the database connect to `midpoint` database as `midpoint` user and execute
 the content of the following schema files provided with the distribution package
 under the `doc/config/sql/native` directory:
@@ -191,6 +194,53 @@ If you plan to use https://www.postgresql.org/docs/current/pgstatstatements.html
 ----
 psql -h localhost -d midpoint -U midpoint -c "create extension pg_stat_statements"
 ----
+
+=== Automatic database initialization
+
+Since midPoint 4.12, midPoint can create the database schema on startup, so the schema scripts don't have to be run manually.
+This is disabled by default and is enabled by two options:
+
+* `midpoint.repository.initialize` runs `postgres.sql` and `postgres-quartz.sql` for the main repository,
+* `midpoint.audit.initialize` runs `postgres-audit.sql` for the xref:/midpoint/reference/repository/native-audit/[native audit].
+
+The options can be set in `config.xml` (`initialize` element in the `repository` and `audit` elements), as JVM options or as environment variables:
+
+[source,bash]
+----
+# JVM options
+-Dmidpoint.repository.initialize=true -Dmidpoint.audit.initialize=true
+
+# environment variables, e.g. for containers
+MP_SET_midpoint_repository_initialize=true
+MP_SET_midpoint_audit_initialize=true
+----
+
+The database and the database user must exist before midPoint starts, as described in link:#database-preparation[Database preparation].
+midPoint runs the scripts bundled in midPoint itself, the same ones as in `doc/config/sql/native` in the distribution.
+Changes to the files in `doc/config/sql/native` have no effect on the automatic initialization; to use modified scripts, run them manually instead.
+The scripts are run by the configured database user.
+
+Whether the scripts are run depends on the state of the database:
+
+* If the database already contains the schema version of the component (repository or audit), the initialization is skipped.
+This is the case for every start after the first one, so the options can stay enabled.
+* If the database is empty (there are no tables or views in the schemas on the search path), the scripts are run.
+* Audit scripts are also run in a database that contains the initialized repository, if audit shares the database with the repository.
+* If the database contains tables or views, but not the schema version of the component (e.g. it is partially initialized or used by another application), the initialization is skipped with a warning and midPoint fails to start on the schema version check.
+
+If a script fails, midPoint fails to start and the database may stay partially initialized.
+Such a database must be cleaned up before the next start, e.g. by dropping the schema, otherwise it is considered not empty and the initialization is skipped.
+
+The automatic initialization doesn't upgrade an existing database.
+To upgrade, run the upgrade scripts as described in link:#versioning-and-upgrading[Versioning and upgrading].
+
+.Database user rights
+[IMPORTANT]
+====
+The database user needs the same rights as for running the scripts manually, see link:#database-preparation[Database preparation] and link:#installing-as-non-superuser[Installing As Non-Superuser].
+Unlike `psql`, midPoint stops at the first error in a script, so errors that can be ignored when running the scripts manually (e.g. failed `CREATE EXTENSION`) fail the initialization.
+If the database user can't create the extensions, create them before the first start.
+====
 
 === Installing As Non-Superuser
 

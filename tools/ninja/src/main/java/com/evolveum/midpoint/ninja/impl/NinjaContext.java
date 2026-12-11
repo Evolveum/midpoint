@@ -6,6 +6,7 @@
 
 package com.evolveum.midpoint.ninja.impl;
 
+import static com.evolveum.midpoint.common.configuration.api.MidpointConfiguration.AUDIT_CONFIGURATION;
 import static com.evolveum.midpoint.common.configuration.api.MidpointConfiguration.REPOSITORY_CONFIGURATION;
 
 import java.io.Closeable;
@@ -33,6 +34,7 @@ import com.evolveum.midpoint.ninja.util.NinjaUtils;
 import com.evolveum.midpoint.prism.PrismContext;
 import com.evolveum.midpoint.prism.query.QueryConverter;
 import com.evolveum.midpoint.repo.api.RepositoryService;
+import com.evolveum.midpoint.repo.sqale.SqaleRepositoryConfiguration;
 import com.evolveum.midpoint.repo.sqlbase.JdbcRepositoryConfiguration;
 import com.evolveum.midpoint.schema.SchemaService;
 import com.evolveum.prism.xml.ns._public.types_3.PolyStringNormalizerConfigurationType;
@@ -147,6 +149,7 @@ public class NinjaContext implements Closeable {
 
         backupAndUpdateSystemProperty(MidpointConfiguration.MIDPOINT_HOME_PROPERTY, midpointHome);
         overrideRepoConfiguration(options);
+        ignoreDatabaseInitializeOptions();
 
         GenericXmlApplicationContext ctx = new GenericXmlApplicationContext();
         ctx.load(CTX_NINJA);
@@ -190,6 +193,17 @@ public class NinjaContext implements Closeable {
         }
 
         // TODO how to override audit repo? the same options?
+    }
+
+    /**
+     * Ninja never initializes the database on startup, even if it is enabled in config.xml
+     * or via system property; the database can be created explicitly by the run-sql command.
+     */
+    private void ignoreDatabaseInitializeOptions() {
+        backupAndUpdateSystemProperty(
+                REPOSITORY_CONFIGURATION + '.' + SqaleRepositoryConfiguration.PROPERTY_INITIALIZE, "false");
+        backupAndUpdateSystemProperty(
+                AUDIT_CONFIGURATION + '.' + SqaleRepositoryConfiguration.PROPERTY_INITIALIZE, "false");
     }
 
     private String getDatabase(String url) {

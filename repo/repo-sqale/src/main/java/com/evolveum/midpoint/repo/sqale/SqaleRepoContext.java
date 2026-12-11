@@ -16,7 +16,6 @@ import javax.xml.namespace.QName;
 import com.querydsl.sql.types.ArrayType;
 import com.querydsl.sql.types.EnumAsObjectType;
 import jakarta.annotation.PostConstruct;
-import org.apache.commons.lang3.BooleanUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -127,16 +126,21 @@ public class SqaleRepoContext extends SqlRepoContext {
 
     @PostConstruct
     public void initialize() {
-        // skip version check if option was defined or option value is "true" (equals ignore case)
-        String skipVersionCheck = System.getProperty(MidpointConfiguration.MIDPOINT_SKIP_VERSION_CHECK);
-        if (BooleanUtils.isNotTrue(Boolean.parseBoolean(skipVersionCheck))) {
-            checkDBSchemaVersion();
-        }
-
+        checkDBSchemaVersion();
         clearCaches();
     }
 
-    private void checkDBSchemaVersion() {
+    /**
+     * Checks that the DB schema version of the component matches the version expected by midPoint
+     * and throws {@link SystemException} if it doesn't.
+     * The check is skipped if the `midpoint.skipVersionCheck` system property is `true` (case is ignored).
+     */
+    public void checkDBSchemaVersion() {
+        if (Boolean.parseBoolean(System.getProperty(MidpointConfiguration.MIDPOINT_SKIP_VERSION_CHECK))) {
+            LOGGER.debug("DB schema version check skipped.");
+            return;
+        }
+
         LOGGER.debug("Checking DB schema version.");
 
         try (JdbcSession session = this.newJdbcSession().startReadOnlyTransaction()) {
