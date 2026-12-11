@@ -4,10 +4,7 @@
 # SBOMs of the shipped jars (--link midpoint-jar=... --link ninja=...).
 # The SBOM is built from the archive: root = the archive file, components = the files in it that are not ours.
 # Every file must match a [[files]] rule - a new file in the archive fails the gate until it is classified here.
-
-[sbom]
-creator = { name = "Evolveum", url = "https://evolveum.com" }
-spec_version = "1.7"
+# Only what is about the archive; knowledge about components is in the enricher's base (enricher/base.toml).
 
 [archive]
 # the single top directory of the archive, gives the version
@@ -67,71 +64,11 @@ paths = ["doc/config/*", "doc/schema/*", "doc/samples/*", "var/README.txt", "cer
 [links]
 
 
-[creator]
-default = "website"
-
-[creator.overrides]
-"pkg:maven/com.evolveum" = "https://evolveum.com"
-"pkg:generic/evolveum/" = "https://evolveum.com"
-
-
 [licences.components]
 # Archive: code EUPL-1.2 or later, documentation CC BY-NC-ND 4.0 (LICENSE). TODO same pom licence question as the jars.
 "pkg:maven/com.evolveum.midpoint/dist@" = { declared = "EUPL-1.2+ AND CC-BY-NC-ND-4.0", concluded = "EUPL-1.2+ AND CC-BY-NC-ND-4.0" }
-"pkg:maven/com.evolveum.midpoint" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
 # Own scripts. TODO samples: LICENSE puts documentation under CC BY-NC-ND 4.0 - are sample scripts code (EUPL) or documentation?
 "pkg:generic/evolveum/midpoint-dist/" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
-
-
-[file_types.zip]
-executable = "non-executable"
-archive = "archive"
-structured = "structured"
-
-[file_types.gz]   # .tar.gz
-executable = "non-executable"
-archive = "archive"
-structured = "structured"
-
-[file_types.jar]
-executable = "executable"
-archive = "archive"
-structured = "structured"
-
-[file_types.exe]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
-
-[file_types.sh]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
-
-[file_types.bat]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
-
-[file_types.groovy]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
-
-[file_types.py]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
-
-[file_types.sql]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
-
-[file_types.mysql]
-executable = "executable"
-archive = "no archive"
-structured = "unstructured"
 
 
 # The root lists every file of the archive (checked against [[files]]): complete.
@@ -141,7 +78,3 @@ structured = "unstructured"
 "pkg:maven/com.evolveum.midpoint/dist@" = "complete"
 "pkg:maven/" = "incomplete"
 
-
-[gate]
-info = ["excepted"]
-warn = ["unused-exception", "unused-pedigree", "unused-file-rule", "unused-link"]

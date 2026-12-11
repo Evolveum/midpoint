@@ -1,117 +1,18 @@
-# BSI SBOM enricher - config for midpoint-jar (draft)
+# BSI SBOM enricher - product config for midpoint-jar (midpoint.jar, Spring Boot fat jar with the admin-gui npm bundle)
 #
-# Not in config, passed on the command line: the SBOM, the shipped artifact, the timestamp (outputTimestamp).
+# Only what is about this product. Knowledge about components (licences, creators, download URLs, forks, file types,
+# gate defaults) is in the enricher's built-in base (enricher/base.toml); any key here overrides it.
+# Not in config, passed on the command line: the SBOM, the shipped artifact, the timestamp (build time).
 # Keys like "pkg:maven/com.evolveum" are purl prefixes, the longest matching prefix wins.
 # Whatever no rule covers is reported, not guessed.
 
-[sbom]
-# metadata.manufacturer - creator of the SBOM
-creator = { name = "Evolveum", url = "https://evolveum.com" }
-# 1.7 allows declared and concluded licences next to an expression (EUPL-1.2+), 1.6 does not - TODO confirm consumers read 1.7
-spec_version = "1.7"
-
 [root]
 # hash comes from the shipped artifact; filename is how it ships (finalName), the repository name comes from the purl
-# creator and licences: same rules as all components (com.evolveum.midpoint)
 filename = "midpoint.jar"
 
 
-# Component creator -> component.manufacturer.url
-# Default is the component's website reference (pom <url>), overrides for missing or wrong ones.
-[creator]
-default = "website"
-
-[creator.overrides]
-"pkg:maven/com.evolveum" = "https://evolveum.com"    # prism/axiom/commons have inherited spring.io URL, connectors none
-"pkg:maven/commons-javaflow/" = "https://commons.apache.org"
-"pkg:maven/org.springframework.boot/spring-boot-jarmode-tools" = "https://spring.io/projects/spring-boot"  # added from the jar, no pom data
-
-
-# Licence names (and deprecated SPDX ids) as found in poms -> SPDX id or expression. Fixes declared licences.
-[licences.names]
-"European Union Public License" = "EUPL-1.2"         # midPoint, prism, axiom, commons poms (no version in the name)
-"AL 2.0" = "Apache-2.0"
-"GPL v2" = "GPL-2.0-only"
-"Go License" = "BSD-3-Clause"                       # re2j, Go licence is BSD 3-clause text
-"BSD-Style License" = "BSD-2-Clause"                 # jaxb2-basics, upstream LICENSE is BSD 2-clause
-"Bouncy Castle Licence" = "MIT"                      # META-INF/LICENSE.md in bcprov says MIT License
-"GPL-2.0-with-classpath-exception" = "GPL-2.0-only WITH Classpath-exception-2.0"
-"GNU General Public License, version 2 with the GNU Classpath Exception" = "GPL-2.0-only WITH Classpath-exception-2.0"
-"Apache License, Version 2.0 OR BSD 3-Clause License" = "Apache-2.0 OR BSD-3-Clause"   # npm bootstrap-multiselect
-
-
-# Per component licences.
-#   declared  - when the pom has none, or only an ambiguous name
-#   concluded - our choice; needed when the pom lists more than one licence (OR or AND is not said in the pom)
-# A single declared licence is concluded as is, no entry needed.
-[licences.components]
-# own
-# TODO ask (legal / product owner): what the poms should declare. LICENSE says EUPL 1.2 "or later", the pom names
-# only "European Union Public License" (no version). Changing the pom name to EUPL-1.2 was tried and reverted:
-# it is a published statement, and raw SBOMs (Nexus, Dependency-Track) would say 1.2 only. Until decided, the
-# licence of own components is set here, not taken from the pom.
-"pkg:maven/com.evolveum.midpoint" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
-"pkg:maven/com.evolveum.prism" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
-"pkg:maven/com.evolveum.axiom" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
-"pkg:maven/com.evolveum.commons" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
-"pkg:maven/com.evolveum.polygon/connector-ldap" = { declared = "Apache-2.0" }       # repo LICENSE
-"pkg:maven/com.evolveum.polygon/connector-csv" = { declared = "Apache-2.0" }        # repo LICENSE
-"pkg:maven/com.evolveum.polygon.sql/" = { declared = "EUPL-1.2" }                   # repo LICENSE
-"pkg:maven/com.evolveum.polygon.scimrest/" = { declared = "EUPL-1.2" }              # repo LICENSE
-"pkg:maven/com.evolveum.polygon.conndev/" = { declared = "EUPL-1.2" }               # repo LICENSE
-# no licence in pom - TODO add <licenses> at the source, then drop these
-"pkg:maven/com.evolveum.polygon/connector-databasetable@" = { declared = "CDDL-1.0" }   # Evolveum/openicf connectors/java/databasetable, CDDL headers (Sun)
-"pkg:maven/com.evolveum.polygon/dbcommon@" = { declared = "CDDL-1.0" }                 # Evolveum/connector-legacy-libs LICENCE
-"pkg:maven/com.evolveum.chartjs/" = { declared = "Apache-2.0" }                        # Evolveum/wicket-chartjs LICENSE
-
-# third party, no licence in pom
-"pkg:maven/commons-javaflow/" = { declared = "Apache-2.0" }                         # LICENSE.txt in jar
-"pkg:maven/org.springframework.boot/spring-boot-jarmode-tools" = { declared = "Apache-2.0" }  # added from the jar, Spring Boot licence
-
-# third party, more licences in pom - PROPOSALS, need sign-off
-"pkg:maven/org.hdrhistogram/" = { concluded = "CC0-1.0" }
-"pkg:maven/jakarta.annotation/" = { concluded = "EPL-2.0" }
-"pkg:maven/jakarta.ws.rs/" = { concluded = "EPL-2.0" }
-"pkg:maven/jakarta.jms/" = { concluded = "EPL-2.0" }
-"pkg:maven/org.eclipse.angus/jakarta.mail" = { concluded = "EPL-2.0" }
-"pkg:maven/ch.qos.logback/" = { concluded = "EPL-2.0" }
-"pkg:maven/com.rabbitmq/amqp-client" = { concluded = "Apache-2.0" }
-"pkg:maven/net.logstash.logback/" = { concluded = "Apache-2.0 AND MIT" }            # not a choice: MIT part copied from slf4j (pom comment)
-"pkg:maven/com.github.javaparser/" = { declared = "LGPL-3.0-or-later OR Apache-2.0", concluded = "Apache-2.0" }  # source headers: LGPL v3 or any later
-"pkg:maven/org.cryptacular/" = { declared = "Apache-2.0 OR LGPL-3.0-only", concluded = "Apache-2.0" }           # README: Apache-2.0 or LGPL-3.0, no "or later"
-"pkg:npm/bootstrap-multiselect@" = { concluded = "Apache-2.0" }
-
-
-# URI of deployable form -> externalReferences[distribution], with SHA-512 of the shipped file.
-# {group_path} = group with / instead of ., {filename} = file name from purl (artifact-version[-classifier].type)
-[distribution]
-"pkg:maven/" = "https://repo1.maven.org/maven2/{group_path}/{name}/{version}/{filename}"
-"pkg:maven/com.evolveum" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
-# Not on Maven Central (checked with tools/check_distribution.py):
-# Shibboleth publishes OpenSAML and its libraries only in its own repository
-"pkg:maven/org.opensaml/" = "https://build.shibboleth.net/maven/releases/{group_path}/{name}/{version}/{filename}"
-"pkg:maven/net.shibboleth/" = "https://build.shibboleth.net/maven/releases/{group_path}/{name}/{version}/{filename}"
-# Evolveum forks and third-party jars hosted on Evolveum Nexus
-"pkg:maven/dev.cel/" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
-"pkg:maven/org.quartz-scheduler/quartz@2.3.2.e" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
-"pkg:maven/net.tirasa.connid/connector-framework" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
-"pkg:maven/commons-javaflow/" = "https://nexus.evolveum.com/nexus/repository/public/{group_path}/{name}/{version}/{filename}"
-# npm: {package} = [@scope/]name, {filename} = name-version.tgz; the public registry, the lockfile has our Nexus proxy
-"pkg:npm/" = "https://registry.npmjs.org/{package}/-/{filename}"
-
-
-# Forks and patched packages -> component.pedigree: notes, ancestor (upstream purl), patched = one unofficial patch.
-# Keys include the version where the rule is version-specific: after an upgrade the rule reports unused-pedigree.
-[pedigree."pkg:maven/org.quartz-scheduler/quartz@2.3.2.e"]
-ancestor = "pkg:maven/org.quartz-scheduler/quartz@2.3.2?type=jar"
-notes = "Evolveum fork of Quartz 2.3.2 (e = Evolveum build), published on Evolveum Nexus only"
-
-[pedigree."pkg:maven/dev.cel/"]
-notes = "Evolveum fork of CEL Java (github.com/Evolveum/cel-java, easy-null changes, e = Evolveum build), published on Evolveum Nexus only"
-
-[pedigree."pkg:maven/net.tirasa.connid/connector-framework"]
-notes = "Build of the Evolveum fork of ConnId (github.com/Evolveum/connid), published on Evolveum Nexus only"
-
+# Patched npm packages -> component.pedigree (patched = one unofficial patch). Version in the key: after an
+# upgrade the rule reports unused-pedigree.
 [pedigree."pkg:npm/admin-lte@4.1.0"]
 patched = true
 notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/admin-lte#4.1.0.patch in the midPoint source"
@@ -123,24 +24,6 @@ notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/ad
 [pedigree."pkg:npm/bootstrap-multiselect@2.0.0"]
 patched = true
 notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/bootstrap-multiselect#2.0.0.patch in the midPoint source"
-
-
-# bsi:component:executable / archive / structured by shipped file type
-# TR-03183-2 v2.1 5.2.2, 8.1.4-8.1.7: executable|non-executable, archive|no archive, structured|unstructured.
-# Structured = metadata of the contents still present (zip, tar, packages). Jar: Java code, zip with manifest.
-[file_types.jar]
-executable = "executable"
-archive = "archive"
-structured = "structured"
-
-
-
-
-# Shipped jars missing in the SBOM are added automatically and reported. Identified by their
-# META-INF/maven/**/pom.properties, or by this map (artifact -> group) for jars without it (Gradle built);
-# the version is then MANIFEST Implementation-Version and must match the file name.
-[identify]
-"spring-boot-jarmode-tools" = "org.springframework.boot"   # added by Spring Boot repackage
 
 
 # Components not in the generated SBOM and not shipped.
@@ -170,13 +53,6 @@ under = "pkg:maven/com.evolveum.midpoint.gui/admin-gui@"
 "pkg:generic/" = "unknown"     # extra components (runtime), their dependencies are not listed
 
 
-# Gate: severity per finding kind - info is listed only, warn is shown, any other kind fails (exit 1),
-# also kinds added in later enricher versions: a new problem fails until it is classified here.
-[gate]
-info = ["excepted", "not-shipped", "no-creator", "no-licence", "no-concluded", "unknown-licence", "not-in-lock", "no-lock"]  # show up as "missing" too
-warn = ["added", "unused-exception", "unused-pedigree", "declared-dropped"]  # added: shipped, missing in the generated SBOM, added from the jar
-
-
 # Known gaps - the final check does not fail on these checks for matching components (purl prefix).
 # Checks: creator, version, filename, distribution, hash, file-properties, licence, declared-licence, dependencies
 # An exception that excuses nothing is reported (unused-exception).
@@ -194,7 +70,6 @@ reason = "pom dependency, nothing shipped - logical component (TR 3.2.2), no fil
 purl = "pkg:generic/openjdk@"
 checks = ["filename", "distribution", "hash", "file-properties"]
 reason = "runtime, outside the scope of delivery - identified component only (TR 5.1, 3.2.4)"
-
 
 [[exceptions]]
 purl = "pkg:npm/"
