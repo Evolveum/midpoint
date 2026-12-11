@@ -122,18 +122,16 @@ public class SqaleAuditServiceFactory implements AuditServiceFactory {
             SqaleRepositoryConfiguration config,
             DataSource dataSource,
             SchemaService schemaService) {
-        SqaleDatabaseInitializer initializer =
-                new SqaleDatabaseInitializer(dataSource, SqaleUtils.VersionedComponent.AUDIT);
         if (initializeDatabase) {
-            initializer.initializeIfEmpty();
-        } else {
-            //todo just warning here?
-            initializer.warnIfNotInitialized();
+            new SqaleDatabaseInitializer(dataSource, SqaleUtils.VersionedComponent.AUDIT)
+                    .initializeIfEmpty();
         }
 
         QueryModelMappingRegistry mappingRegistry = new QueryModelMappingRegistry();
         SqaleRepoContext repositoryContext =
                 new SqaleRepoContext(config, dataSource, schemaService, mappingRegistry, SqaleUtils.VersionedComponent.AUDIT);
+        // The startup fails if the audit schema is missing or has a different version.
+        repositoryContext.checkDBSchemaVersion();
         repositoryContext.setQuerydslSqlListener(new SqlLogger(config.getSqlDurationWarningMs()));
 
         // Registered mapping needs repository context which needs registry - now we have both:
