@@ -29,16 +29,6 @@ licence = "GPL-2.0-only WITH Classpath-exception-2.0"
 
 
 [[exceptions]]
-purl = "pkg:maven/org.springframework.boot/spring-boot-starter"
-checks = ["filename", "distribution", "hash", "file-properties"]
-reason = "empty starter, not packaged by Spring Boot repackage - logical component (TR 3.2.2), no filename/hash"
-
-[[exceptions]]
-purl = "pkg:maven/org.apache.groovy/groovy-all@"
-checks = ["filename", "distribution", "hash", "file-properties"]
-reason = "pom dependency, nothing shipped - logical component (TR 3.2.2), no filename/hash"
-
-[[exceptions]]
 purl = "pkg:generic/openjdk@"
 checks = ["filename", "distribution", "hash", "file-properties"]
 reason = "runtime, outside the scope of delivery - identified component only (TR 5.1, 3.2.4)"

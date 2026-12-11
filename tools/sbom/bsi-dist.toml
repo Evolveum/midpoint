@@ -79,11 +79,13 @@ paths = ["doc/config/*", "doc/schema/*", "doc/samples/*", "var/README.txt", "cer
 
 # Source code URI (TR 5.2.4) -> externalReferences[source-distribution]. Not on Maven, no sources jar: the repository
 # (TR: the repository itself when no version can be given; SNAPSHOTs have no tag). doc/samples is the midpoint-samples
-# artifact unpacked (dist/src/main/assembly/dist.xml). Commons Daemon: TODO its Apache source release (not checked yet).
+# artifact unpacked (dist/src/main/assembly/dist.xml).
 [source]
 "pkg:maven/com.evolveum.midpoint/dist@" = "https://github.com/Evolveum/midpoint"
 "pkg:generic/evolveum/midpoint-dist/" = "https://github.com/Evolveum/midpoint"
 "pkg:generic/evolveum/midpoint-dist/doc/samples/" = "https://github.com/Evolveum/midpoint-samples"
+# Commons Daemon: the Apache source release of the version, next to the binary zip ([[files]] distribution)
+"pkg:generic/apache/commons-daemon-" = "https://archive.apache.org/dist/commons/daemon/source/commons-daemon-{version}-src.tar.gz"
 
 
 # The root lists every file of the archive (checked against [[files]]): complete.
