@@ -9,6 +9,10 @@
       xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
     <name>Identity recovery</name>
     <description>Service intended for identity recovery flow. The necessary for this flow authorizations are granted within this service.</description>
+    <assignment id="2">
+        <identifier>archetype</identifier>
+        <targetRef oid="a17958b5-d35e-48fd-a5e0-06fd567b74aa" type="ArchetypeType"/> <!-- System service -->
+    </assignment>
     <authorization id="1">
         <name>gui-identity-recovery-access</name>
         <description>
