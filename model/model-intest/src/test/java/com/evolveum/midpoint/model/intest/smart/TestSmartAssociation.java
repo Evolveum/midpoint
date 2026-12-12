@@ -88,7 +88,9 @@ public class TestSmartAssociation extends AbstractEmptyModelIntegrationTest {
     public void initSystem(Task initTask, OperationResult initResult) throws Exception {
         super.initSystem(initTask, initResult);
 
-        initTestObjects(initTask, initResult, CommonInitialObjects.SERVICE_ORIGIN_SYSTEM_INTELLIGENCE);
+        initTestObjects(initTask, initResult,
+                CommonInitialObjects.ARCHETYPE_VALUE_ORIGIN,
+                CommonInitialObjects.SERVICE_ORIGIN_SYSTEM_INTELLIGENCE);
         // use assertProvenanceMarkValue. NOTE it will probably affect asserts. Definition will need to be updated.
         initTestObjects(initTask, initResult, CommonInitialObjects.ARCHETYPE_UTILITY_TASK);
         initAndTestDummyResource(RESOURCE_DUMMY_AD_SMART_ASSOCIATION_TYPES, initTask, initResult);

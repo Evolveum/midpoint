@@ -71,7 +71,9 @@ public class TestObjectTypesSuggestionOperation extends AbstractSmartIntegration
     @Override
     public void initSystem(Task initTask, OperationResult initResult) throws Exception {
         super.initSystem(initTask, initResult);
-        initTestObjects(initTask, initResult, CommonInitialObjects.SERVICE_ORIGIN_ARTIFICIAL_INTELLIGENCE);
+        initTestObjects(initTask, initResult,
+                CommonInitialObjects.ARCHETYPE_VALUE_ORIGIN,
+                CommonInitialObjects.SERVICE_ORIGIN_ARTIFICIAL_INTELLIGENCE);
         initAndTestDummyResource(RESOURCE_DUMMY, initTask, initResult);
 
         initTestObjects(initTask, initResult, USER1, USER2, USER3);

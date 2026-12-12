@@ -1,0 +1,42 @@
+<!--
+  ~ Copyright (c) 2026 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  -->
+
+<archetype oid="a17958b5-d35e-48fd-a5e0-06fd567b74aa"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+>
+    <name>System service</name>
+    <description>
+        Archetype for system services, i.e. services that are needed for system to work.
+        Those are technical objects used internally by midPoint (e.g. as a principal
+        of a specific flow). They do not represent applications or any other business objects.
+    </description>
+    <archetypePolicy>
+        <display>
+            <label>
+                <orig>System service</orig>
+                <translation>
+                    <key>systemService.label</key>
+                </translation>
+            </label>
+            <pluralLabel>
+                <orig>System services</orig>
+                <translation>
+                    <key>systemService.pluralLabel</key>
+                </translation>
+            </pluralLabel>
+            <icon>
+                <cssClass>fa fa-cog</cssClass>
+                <color>#da0000</color>
+            </icon>
+        </display>
+    </archetypePolicy>
+    <assignment id="1">
+        <identifier>holderType</identifier>
+        <assignmentRelation id="2">
+            <holderType>ServiceType</holderType>
+        </assignmentRelation>
+    </assignment>
+</archetype>
