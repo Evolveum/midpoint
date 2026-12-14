@@ -4,6 +4,7 @@
 :toclevels: 3
 :experimental:
 :page-moved-from: /midpoint/reference/concepts/query/axiom-query-language/
+:page-moved-from: /midpoint/reference/concepts/query/midpoint-query-language/introduction/
 
 _MidPoint Query Language_ (MQL) is a complex yet universal language that is designed to query xref:./searchable-items.adoc[searchable objects] in the midPoint repository.
 It enables skilled users and midPoint professionals to search for objects, filter them, set up object references, etc.
