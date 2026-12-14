@@ -1,0 +1,214 @@
+= Connector Advisories and Availability
+:page-nav-title: Connector Advisories and Availability
+:page-upkeep-status: green
+:page-since: "4.12"
+
+MidPoint monitors which connectors are available on individual cluster nodes and reports conditions that may affect resources.
+It can also recommend a newer compatible connector and guide an administrator through a safe connector upgrade.
+
+This page explains how to monitor and handle connector advisories in the midPoint user interface.
+
+== How Connector Advisories Work
+
+Each midPoint node discovers the local connectors it can use.
+Discovery runs when the node starts and when a connector JAR is added to or removed from a monitored connector directory.
+The node publishes its connector inventory so that midPoint can evaluate connector availability across the cluster.
+
+MidPoint uses a dedicated *Connector Advisory Refresh* system task to evaluate connector availability and maintain resource advisories.
+The task:
+
+. Checks the connector inventories of nodes that are *UP* and have checked in recently.
+. Evaluates every connector reference used by a resource, including the main connector and additional connectors.
+. Creates, updates, or removes resource advisories.
+. Reconciles the advisory cases that administrators use to review and act on the findings.
+
+The advisory refresh normally runs once per day and is also requested after successful local connector discovery.
+Administrators can manually trigger it using *Check now* on the Resources page.
+
+Nodes discover connectors independently, so a refresh that runs while a connector is still being deployed can temporarily report incomplete availability.
+The *Check now* action evaluates the latest published connector inventories, it does not rediscover connectors.
+
+== Connector Availability in a Cluster
+
+For local connectors, midPoint compares the connector inventories of all nodes that are currently *UP* and alive.
+
+[cols="1,2,2", options="header"]
+|===
+|Availability
+|Meaning
+|Operational example
+
+|Available
+|The connector is present on every relevant node.
+|All three active nodes have connector version 2.0 installed.
+
+|Connector partially unavailable
+|The connector is present on some, but not all, relevant nodes.
+|Nodes A and B have version 2.0, but node C does not.
+
+|Connector unavailable
+|The connector is absent from every relevant node.
+|A resource still refers to connector version 1.0 after that version was removed from all nodes.
+
+|Unknown
+|MidPoint cannot calculate cluster availability, for example because there are no UP and alive nodes.
+|All cluster nodes are currently down, so midPoint cannot determine connector availability.
+|===
+
+In a single-node deployment, a local connector is either available or unavailable, it cannot be partially unavailable.
+
+== Advisory Kinds and Severity
+
+[cols="1,1,3", options="header"]
+|===
+|Advisory
+|Severity
+|When it appears
+
+|Upgrade available
+|Low
+|A newer compatible local connector is available on every UP and alive node.
+
+|Connector partially unavailable
+|High
+|The connector currently used by the resource is present on only some UP and alive nodes.
+
+|Connector unavailable
+|High
+|The connector currently used by the resource is absent from all UP and alive nodes, or a remote connector is reported as unavailable.
+
+|Downgrade available
+|No severity
+|The resource was upgraded previously and the former connector is still fully available.
+|===
+
+A partially unavailable or unavailable connector advisory can include a proposed replacement when midPoint finds a compatible newer connector that is available on every relevant node.
+If no suitable replacement exists, the advisory is informational.
+
+For example, consider a three-node cluster:
+
+* Connector 1.0 is installed on nodes A, B, and C.
+* Connector 2.0 is installed on nodes A and B only.
+
+Resources using connector 1.0 do not receive an upgrade recommendation to 2.0, because the proposed version is not available on every node.
+A resource using connector 2.0 receives a *Connector partially unavailable* advisory.
+
+The current implementation offers rollback through a *Downgrade available* advisory and an associated case.
+Rollback is an optional administrative action that restores the previously used connector, it is not a recommendation to downgrade.
+
+== Where to View Advisories and Cases
+
+=== Connector Advisories on a Resource
+
+Open *Resources*, select a resource, and open the *Connector advisories* panel.
+Each active, non-ignored advisory is displayed separately with:
+
+* The affected main or additional connector reference.
+* The resource on which an inherited reference is defined, when applicable.
+* The current connector and version.
+* The proposed connector and version, if a replacement is available.
+* Severity, detection time, and the associated case.
+
+Select the case reference to open the corresponding case.
+An em dash in the case column means that the advisory currently has no associated case.
+
+=== Cases from the Resources List
+
+From a resource row's menu, select *Upgrade connector*.
+MidPoint opens the existing *All cases* page, filtered to open connector advisory cases for the selected resource.
+The list can contain separate cases for the main connector and for each additional connector.
+
+Only open cases are shown through this resource-specific action.
+The action may also be available when no matching open cases exist. In that situation, the filtered list is empty.
+
+== Advisory Case Lifecycle
+
+An advisory describes a resource's current connector condition, while a case allows administrators to review and act on it.
+
+MidPoint normally creates a case for each new, non-ignored advisory, including informational advisories without a proposed replacement.
+Some advisories may exist without a case.
+
+Existing cases are reused while the advisory remains unchanged. Cases already completed by an administrator are not reopened.
+
+MidPoint automatically closes active cases when:
+
+* *Resolved* — The advisory condition disappears, the advisory is ignored, or the resource becomes abstract or is deleted.
+* *Superseded* — The advisory changes significantly, such as when a newer connector version is proposed.
+
+For example, if an advisory initially proposes connector 2.0 and version 3.0 later becomes available, midPoint supersedes the old case and creates a new one for version 3.0.
+
+== Administrator Actions
+
+The actions available in a case depend on whether the advisory contains a usable replacement proposal.
+
+=== Upgrade
+
+*Upgrade* is available when the case proposes a compatible local replacement.
+It can be offered for an upgrade recommendation and for a partially unavailable or unavailable connector when a suitable replacement exists.
+
+An inherited connector reference can be reported in an advisory, but the current upgrade action supports only connector references defined directly on the resource, including direct additional connectors.
+
+=== Ignore
+
+*Ignore* is available for an actionable replacement advisory.
+It marks the advisory as ignored and closes the case.
+The advisory remains recorded, but it is omitted from the active advisory panel and does not receive another active case while it remains the same ignored advisory.
+
+Use *Ignore* when you intentionally do not want to apply the proposed replacement.
+If the advisory later changes substantially, such as when a different version is proposed, midPoint treats it as a new advisory and creates a new case.
+
+=== Acknowledge
+
+*Acknowledge* is available for an informational partially unavailable or unavailable advisory that has no actionable replacement.
+It closes the case but does not ignore or remove the advisory.
+The advisory remains visible because the connector condition still exists.
+
+Use *Acknowledge* to record that the warning was reviewed when there is currently no upgrade action to perform.
+As long as the advisory remains unchanged, midPoint reuses the completed case and does not open another one.
+
+The important distinction is:
+
+* *Ignore* suppresses the unchanged actionable advisory and its active case.
+* *Acknowledge* completes an informational case but leaves the advisory active and visible.
+
+== What Happens During an Upgrade
+
+Approving *Upgrade* does not immediately replace the connector without checks.
+MidPoint first verifies that:
+
+* The case still represents the current resource advisory.
+* The resource still uses the expected current connector.
+* The proposed connector still exists, is compatible, and is available on every UP and alive node.
+* The resource has not changed unexpectedly during validation.
+
+MidPoint then runs *Test Connection* against a temporary version of the resource configuration using the proposed connector.
+The production resource is not changed for this test.
+If validation or *Test Connection* fails, the connector replacement is not approved and the failure is reported to the administrator.
+
+After successful validation, midPoint replaces the connector reference and clears cached connector information.
+When upgrading the main connector, midPoint also clears the cached resource schema so it can be retrieved again using the new connector.
+For an additional connector, only the affected additional reference and related cached information are changed.
+
+The resource is protected against concurrent modification during the operation.
+If another operation changes it at the same time, midPoint reloads and revalidates the resource before retrying.
+
+After a successful replacement, the case is completed and the resource advisories are refreshed.
+If that follow-up refresh fails, the connector change remains in effect and a later refresh reconciles the advisory state.
+
+== Refresh Advisories Manually
+
+To request an immediate advisory evaluation:
+
+. Open *Resources*.
+. Select *Check now*.
+
+This schedules the connector advisory refresh task immediately.
+It recalculates cluster availability and resource advisories from the connector inventories currently published by the nodes.
+
+*Check now does not rediscover connectors or rescan connector directories.*
+If a connector JAR was just deployed, first allow the affected nodes to complete local discovery and publish their inventories, and then use *Check now* if another advisory refresh is needed.
+
+== See Also
+
+* xref:/midpoint/reference/resources/multi-connector-resource/[Multi-Connector Resource]
+* xref:/midpoint/reference/cases/[Cases and Approvals]
