@@ -9,4 +9,8 @@
       xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
     <name>Artificial intelligence</name>
     <description>Origin for values provided by the artificial intelligence tools</description>
+    <assignment id="1">
+        <identifier>archetype</identifier>
+        <targetRef oid="123c5c92-6d00-4d24-86fa-e2624879b79d" type="ArchetypeType"/> <!-- Value origin -->
+    </assignment>
 </service>

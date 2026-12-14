@@ -108,6 +108,7 @@ public class TestLdap extends AbstractLongTest {
     public void initSystem(Task initTask, OperationResult initResult) throws Exception {
         super.initSystem(initTask, initResult);
 
+        CommonInitialObjects.ARCHETYPE_VALUE_ORIGIN.init(this, initTask, initResult);
         CommonInitialObjects.SERVICE_ORIGIN_INTERNAL.init(this, initTask, initResult);
 
         // Users
