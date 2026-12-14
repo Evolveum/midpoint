@@ -41,6 +41,8 @@ See xrefv:/midpoint/reference/master/expressions/expressions/security/[Expressio
 * Removed the Windows service script and executables (`service.bat`, `midpoint.exe`, `midpointw.exe`) from the distribution.
 Windows is supported for production deployments only in LTS releases, see xref:/midpoint/get-started/install/bare-installation/platform-support/[]. See bug:MID-13694[].
 * Fixed a duplicated browser tab sharing the session storage with the original tab. See bug:MID-13678[].
+* Fixed updating effective marks of a shadow behavior. See bug:MID-12493[].
+* Fixed an organization tree view in Role catalog after "Roles of teammate" was used. See bug:MID-13481[].
 
 == Changes With Respect to Version 4.11.0
 
