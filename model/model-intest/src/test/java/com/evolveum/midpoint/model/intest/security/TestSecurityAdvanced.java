@@ -166,6 +166,23 @@ public class TestSecurityAdvanced extends AbstractInitializedSecurityTest {
     private static final TestObject<TaskType> TASK_DUMMY = TestObject.file(TEST_DIR, "task-dummy.xml", "89bf08ec-c5b8-4641-95ca-37559c1f3896");
     private static final TestObject<RoleType> ROLE_MANY_SHADOW_OWNER_AUTZ = TestObject.file(TEST_DIR, "role-many-shadow-owner-autz.xml", "c8c99194-3e5c-439b-bf98-c71146d3e1b5");
 
+    /**
+     * Role with a #modify/request authorization using {@code exceptItem} listed BEFORE a #modify/request
+     * authorization using {@code item} (telephoneNumber). Used to verify that merging the works fine regardless of
+     * the order (see {@link #test395AutzExceptItemPlusItemDoesNotGrantAssignment()}).
+     */
+    private static final TestObject<RoleType> ROLE_MODIFY_EXCEPT_ITEM_PLUS_ITEM =
+            TestObject.file(TEST_DIR, "role-modify-except-item-plus-item.xml", "b3e5c7a9-d1f3-4b5e-8f0a-2c4e6f8a0b1d");
+
+    /**
+     * Role with two #modify/request authorizations using {@code exceptItem}: one excluding
+     * a parent container (listed first) and one excluding some children of that parent. Used to verify
+     * that merging the two works fine regardless of the authorizations order (see
+     * {@link #test400AutzExceptItemNestedMergeKeepsAllExclusions()}).
+     */
+    private static final TestObject<RoleType> ROLE_MODIFY_EXCEPT_CREDENTIALS_NESTED =
+            TestObject.file(TEST_DIR, "role-modify-except-credentials-nested.xml", "c4f6a8c0-e2b4-4c6d-9a1e-3d5f7b9c1e2f");
+
     private static final TestObject<TaskType> TASK_TEMPLATE_DUMMY = TestObject.file(
             TEST_DIR, "task-template-dummy.xml", "cb97aba7-c581-4f1e-a099-255a63530655");
 
@@ -202,12 +219,14 @@ public class TestSecurityAdvanced extends AbstractInitializedSecurityTest {
         repoAdd(ROLE_READ_TASK_STATUS, initResult);
         repoAdd(TASK_DUMMY, initResult);
         repoAdd(ROLE_MANY_SHADOW_OWNER_AUTZ, initResult);
+        repoAdd(ROLE_MODIFY_EXCEPT_ITEM_PLUS_ITEM, initResult);
+        repoAdd(ROLE_MODIFY_EXCEPT_CREDENTIALS_NESTED, initResult);
 
         initTestObjects(initTask, initResult,
                 TASK_TEMPLATE_DUMMY); // intentionally in non-raw mode
     }
 
-    private static final int NUMBER_OF_IMPORTED_ROLES = 23;
+    private static final int NUMBER_OF_IMPORTED_ROLES = 25;
     private static final int NUMBER_OF_IMPORTED_TASKS = 2;
 
     protected int getNumberOfRoles() {
@@ -3569,6 +3588,58 @@ public class TestSecurityAdvanced extends AbstractInitializedSecurityTest {
         // currently not doable since QueryObjectsAutzCoverage handles required/allowed/denied item paths based on type,
         // however doesn't take into account it such items are used in composite filters (OR/AND)
         assertSearchByNonPermittedItems(AbstractRoleType.class, "assert search for abstract role type");
+    }
+
+    /**
+     * Test of merging two authorizations for the same operation with exceptItem and item in specific order.
+     */
+    @Test
+    public void test395AutzExceptItemPlusItemDoesNotGrantAssignment() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_EXCEPT_ITEM_PLUS_ITEM.oid);
+        login(USER_JACK_USERNAME);
+
+        when();
+
+        assertDeny("assign ordinary role to lechuck",
+                (task, result) -> assignRole(USER_LECHUCK.oid, ROLE_ORDINARY.oid, task, result));
+
+        assertAllow("modify lechuck telephoneNumber",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_TELEPHONE_NUMBER, task, result, "12345"));
+
+        assertAllow("modify lechuck givenName",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_GIVEN_NAME, task, result,
+                        PolyString.fromOrig("LeChuck")));
+
+        // Restore lechuck's state so other tests are not affected.
+        asAdministrator((task, result) -> {
+            modifyUserReplace(USER_LECHUCK.oid, UserType.F_TELEPHONE_NUMBER, task, result);
+            modifyUserReplace(USER_LECHUCK.oid, UserType.F_GIVEN_NAME, task, result);
+        });
+    }
+
+    /**
+     * Test of merging two authorizations for the same operation with exceptItem in a specific order.
+     */
+    @Test
+    public void test400AutzExceptItemNestedMergeKeepsAllExclusions() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_EXCEPT_CREDENTIALS_NESTED.oid);
+        login(USER_JACK_USERNAME);
+
+        when();
+
+        assertPasswordChangeDeny(UserType.class, USER_LECHUCK.oid, "newPassword123");
+
+        assertAllow("modify lechuck givenName",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_GIVEN_NAME, task, result,
+                        PolyString.fromOrig("LeChuck")));
+
+        asAdministrator((task, result) -> {
+            modifyUserReplace(USER_LECHUCK.oid, UserType.F_GIVEN_NAME, task, result);
+        });
     }
 
     private <R extends AbstractRoleType> void assertSearchByNonPermittedItems(Class<R> type, String message, String... expectedOids) throws Exception {
