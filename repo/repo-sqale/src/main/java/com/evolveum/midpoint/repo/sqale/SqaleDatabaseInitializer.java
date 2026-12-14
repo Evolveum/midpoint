@@ -17,6 +17,8 @@ import java.sql.Statement;
 import javax.sql.DataSource;
 
 import org.jetbrains.annotations.NotNull;
+import org.postgresql.core.NativeQuery;
+import org.postgresql.core.Parser;
 
 import com.evolveum.midpoint.repo.sqale.qmodel.common.QGlobalMetadata;
 import com.evolveum.midpoint.util.exception.SystemException;
@@ -211,8 +213,11 @@ public class SqaleDatabaseInitializer {
             }
             sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
         }
+        // One by one, as psql does, so COMMIT in the called procedures doesn't run in an implicit transaction block.
         try (Statement stmt = connection.createStatement()) {
-            stmt.execute(sql);
+            for (NativeQuery statement : Parser.parseJdbcSql(sql, true, false, true, false, false)) {
+                stmt.execute(statement.nativeSql);
+            }
         }
     }
 }
