@@ -21,6 +21,7 @@ import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.PrettyPrinter;
 import com.evolveum.midpoint.util.ShortDumpable;
 
+import com.evolveum.midpoint.util.exception.SystemException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.AuthorizationPhaseType;
 
 import org.jetbrains.annotations.NotNull;
@@ -87,16 +88,25 @@ public class PositiveNegativeItemPaths implements ShortDumpable {
             // Also, all (existing + new) exclusions are ignored as well.
             return;
         }
-        if (newIncludedItems.isEmpty() && newExcludedItems.isEmpty()) {
+
+        if (!newIncludedItems.isEmpty()) {
+            if (!newExcludedItems.isEmpty()) {
+                throw new SystemException("An authorization can not have both include items and exclude items.");
+            }
+
+            // TODO: better merging, consider sub-paths
+            //  That optimization would provide faster evaluation; but the current solution is correct as well.
+            includedItems.addAll(newIncludedItems);
+        } else if (!newExcludedItems.isEmpty()) {
+            collectExcludedItems(newExcludedItems);
+        } else {
             // No items mean "include everything".
             allItemsIncluded = true;
-            return;
         }
 
-        // TODO: better merging, consider sub-paths
-        //  That optimization would provide faster evaluation; but the current solution is correct as well.
-        includedItems.addAll(newIncludedItems);
+    }
 
+    private void collectExcludedItems(Collection<? extends ItemPath> newExcludedItems) {
         if (excludedItems.isEmpty()) {
             // Again, we could do some merging with included items here. But not necessarily.
             excludedItems.addAll(newExcludedItems);
@@ -107,24 +117,28 @@ public class PositiveNegativeItemPaths implements ShortDumpable {
             Iterator<ItemPath> iterator = excludedItems.iterator();
             while (iterator.hasNext()) {
                 ItemPath excludedItem = iterator.next();
-                ItemPath replacementItem = null;
-                boolean keep = false;
+                boolean remove = true;
+                List<ItemPath> moreSpecificItems = new ArrayList<>();
                 for (ItemPath newExcludedItem : newExcludedItems) {
                     CompareResult result = newExcludedItem.compareComplex(excludedItem);
                     if (result == CompareResult.SUBPATH || result == CompareResult.EQUIVALENT) {
-                        // match, keep excludedItem in the list
-                        keep = true;
+                        // The new exclusion is broader than (or equal to) the existing one.
+                        // E.g.: existing: A/B, new: A.
+                        // Keep the existing one and do not add the new one.
+                        remove = false;
                         break;
                     }
                     if (result == CompareResult.SUPERPATH) {
-                        // replace excludedItem with a more specific item
-                        replacementItem = newExcludedItem;
+                        // The new exclusions contains some more specific path than the existing one.
+                        // E.g.: existing: A, new: A/B.
+                        // Remove existing one (`remove` remains true) and add the new one.
+                        moreSpecificItems.add(newExcludedItem);
                     }
                 }
-                if (!keep) {
+                if (remove) {
                     iterator.remove();
-                    if (replacementItem != null) {
-                        excludedItemsToAdd.add(replacementItem);
+                    if (!moreSpecificItems.isEmpty()) {
+                        excludedItemsToAdd.addAll(moreSpecificItems);
                     }
                 }
             }
