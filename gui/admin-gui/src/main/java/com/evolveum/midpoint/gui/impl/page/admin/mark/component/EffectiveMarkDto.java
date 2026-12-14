@@ -115,7 +115,11 @@ public class EffectiveMarkDto<O extends ObjectType> implements Serializable {
             return null;
         }
 
-        ObjectReferenceType effectiveMarkBean = effectiveMark.getRealValue().clone();
+        return cleanupMetadata(effectiveMark.getRealValue());
+    }
+
+    static ObjectReferenceType cleanupMetadata(ObjectReferenceType effectiveMarkRef) {
+        ObjectReferenceType effectiveMarkBean = effectiveMarkRef.clone();
         WebPrismUtil.cleanupValueMetadata(effectiveMarkBean.asReferenceValue());
         return effectiveMarkBean;
     }
