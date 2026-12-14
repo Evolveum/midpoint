@@ -29,6 +29,7 @@ import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.schema.GetOperationOptions;
 import com.evolveum.midpoint.schema.SelectorOptions;
 import com.evolveum.midpoint.schema.result.OperationResult;
+import com.evolveum.midpoint.schema.util.MarkTypeUtil;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.exception.SchemaException;
@@ -104,18 +105,14 @@ public class MarksOfObjectListPanel<O extends ObjectType> extends MainObjectList
 
                 Set<String> selectedMarks = new HashSet<>();
 
-                O object = objectModel.getObject().getValue().getRealValue();
-                selectedMarks.addAll(object.getEffectiveMarkRef().stream()
-                        .filter(ref -> ref != null && StringUtils.isNotEmpty(ref.getOid()))
+                Set<String> policyStatementMarks = getPolicyStatementMarkOids();
+
+                selectedMarks.addAll(getEffectiveMarkRefs().stream()
+                        .filter(ref -> !isRemovedPolicyStatementMark(ref, policyStatementMarks))
                         .map(AbstractReferencable::getOid)
                         .toList());
 
-                selectedMarks.addAll(object.getPolicyStatement().stream()
-                        .filter(ps -> ps.getMarkRef() != null)
-                        .map(ps -> ps.getMarkRef())
-                        .filter(ref -> ref.getOid() != null)
-                        .map(AbstractReferencable::getOid)
-                        .toList());
+                selectedMarks.addAll(policyStatementMarks);
 
                 if (selectedMarks.isEmpty()) {
                     LOGGER.trace("Selected object does not contain any mark.");
@@ -192,6 +189,58 @@ public class MarksOfObjectListPanel<O extends ObjectType> extends MainObjectList
         }
 
         return ValueStatus.ADDED == value.getStatus();
+    }
+
+    /**
+     * Returns OIDs of marks referenced by the policy statements in the object wrapper, including changes made in this popup
+     * and not saved yet.
+     */
+    private Set<String> getPolicyStatementMarkOids() {
+        Set<String> oids = new HashSet<>();
+        try {
+            PrismContainerWrapper<PolicyStatementType> container = objectModel.getObject().findContainer(ObjectType.F_POLICY_STATEMENT);
+            if (container == null) {
+                return oids;
+            }
+            container.getValues().stream()
+                    .map(PrismContainerValueWrapper::getRealValue)
+                    .filter(ps -> ps != null && ps.getMarkRef() != null && StringUtils.isNotEmpty(ps.getMarkRef().getOid()))
+                    .forEach(ps -> oids.add(ps.getMarkRef().getOid()));
+        } catch (SchemaException e) {
+            LOGGER.error("Couldn't find policy statement container in " + objectModel.getObject(), e);
+        }
+        return oids;
+    }
+
+    private List<ObjectReferenceType> getEffectiveMarkRefs() {
+        List<ObjectReferenceType> refs = new ArrayList<>();
+        try {
+            PrismReferenceWrapper<ObjectReferenceType> wrapper = objectModel.getObject().findReference(ObjectType.F_EFFECTIVE_MARK_REF);
+            if (wrapper == null) {
+                return refs;
+            }
+            for (PrismReferenceValueWrapperImpl<ObjectReferenceType> value : wrapper.getValues()) {
+                ObjectReferenceType ref = value != null ? value.getRealValue() : null;
+                if (ref == null || StringUtils.isEmpty(ref.getOid())) {
+                    continue;
+                }
+                refs.add(EffectiveMarkDto.cleanupMetadata(ref));
+            }
+        } catch (SchemaException e) {
+            LOGGER.error("Couldn't find effective marks in " + objectModel.getObject(), e);
+        }
+        return refs;
+    }
+
+    /**
+     * Returns true if the effective mark was added only by a policy statement that is no longer present in the object
+     * (e.g. its markRef was changed in this popup and the change is not saved yet). Such a mark is not shown in the table.
+     */
+    private boolean isRemovedPolicyStatementMark(ObjectReferenceType effectiveMarkRef, Set<String> policyStatementMarks) {
+        return MarkTypeUtil.isAddedByPolicyStatement(effectiveMarkRef)
+                && !MarkTypeUtil.isAddedByMarkingRule(effectiveMarkRef)
+                && !MarkTypeUtil.isAddedByPolicyRule(effectiveMarkRef)
+                && !policyStatementMarks.contains(effectiveMarkRef.getOid());
     }
 
     @Override
