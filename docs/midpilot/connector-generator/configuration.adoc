@@ -62,7 +62,7 @@ The `connectorGenerationUrl` and `connectorGeneratorApiKey` settings configure t
 If it is not set (or the service is not reachable), the connector generator runs in a limited offline mode, see xref:/midpoint/reference/midpilot/connector-generator/wizard/#_offline_mode[Offline mode].
 
 | `connectorGeneratorApiKey`
-| API key sent in the `X-Gravitee-Api-Key` HTTP header of every request.
+| API key sent in the `X-Api-Key` HTTP header of every request.
 It is intended for an API gateway in front of the microservice.
 The value is stored encrypted, like other protected strings in midPoint.
 If it is not set, no header is sent.
