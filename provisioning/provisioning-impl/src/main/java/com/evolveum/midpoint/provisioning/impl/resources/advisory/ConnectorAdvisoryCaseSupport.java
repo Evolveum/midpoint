@@ -121,7 +121,7 @@ final class ConnectorAdvisoryCaseSupport {
         } else if (advisory.getKind() == ConnectorAdvisoryKindType.CONNECTORUNAVAILABLE) {
             return "Connector unavailable on " + resourceName + ": " + current + " (" + affectedReference + ")";
         } else if (advisory.getKind() == ConnectorAdvisoryKindType.CONNECTORPARTIALLYAVAILABLE) {
-            return "Connector partially available on " + resourceName + ": " + current + " (" + affectedReference + ")";
+            return "Connector partially unavailable on " + resourceName + ": " + current + " (" + affectedReference + ")";
         } else {
             String kind = advisory.getKind() != null ? advisory.getKind().value() : "connector";
             return "Connector advisory " + kind + " for " + resourceName + ": " + current + " (" + affectedReference + ")";

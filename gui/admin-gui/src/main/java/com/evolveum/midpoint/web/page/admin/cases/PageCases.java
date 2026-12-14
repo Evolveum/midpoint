@@ -17,6 +17,7 @@ import com.evolveum.midpoint.prism.query.ObjectFilter;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.schema.GetOperationOptions;
 import com.evolveum.midpoint.schema.SelectorOptions;
+import com.evolveum.midpoint.schema.constants.SchemaConstants;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.cases.CaseTypeUtil;
 import com.evolveum.midpoint.security.api.AuthorizationConstants;
@@ -35,8 +36,10 @@ import com.evolveum.midpoint.web.page.admin.server.CasesTablePanel;
 import com.evolveum.midpoint.web.page.admin.users.component.ExecuteChangeOptionsDto;
 import com.evolveum.midpoint.web.session.UserProfileStorage;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseType;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.SystemObjectsType;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
@@ -64,6 +67,8 @@ import java.util.List;
         display = @PanelDisplay(label = "PageAdmin.menu.top.cases.list", singularLabel = "ObjectType.case", icon = GuiStyleConstants.EVO_CASE_OBJECT_ICON))
 public class PageCases extends PageAdmin {
     private static final long serialVersionUID = 1L;
+
+    public static final String PARAM_CONNECTOR_ADVISORY_RESOURCE_OID = "connectorAdvisoryResourceOid";
 
     private static final Trace LOGGER = TraceManager.getTrace(CasesTablePanel.class);
 
@@ -99,6 +104,17 @@ public class PageCases extends PageAdmin {
             @Override
             protected ObjectFilter getCasesFilter() {
                 PageParameters pageParameters = getPageBase().getPageParameters();
+                String connectorAdvisoryResourceOid = pageParameters != null
+                        ? pageParameters.get(PARAM_CONNECTOR_ADVISORY_RESOURCE_OID).toString()
+                        : null;
+                if (StringUtils.isNotBlank(connectorAdvisoryResourceOid)) {
+                    return PrismContext.get().queryFor(CaseType.class)
+                            .item(CaseType.F_OBJECT_REF).ref(connectorAdvisoryResourceOid)
+                            .and().item(CaseType.F_ARCHETYPE_REF)
+                            .ref(SystemObjectsType.ARCHETYPE_CONNECTOR_ADVISORY_CASE.value())
+                            .and().item(CaseType.F_STATE).eq(SchemaConstants.CASE_STATE_OPEN)
+                            .buildFilter();
+                }
                 return pageParameters != null && pageParameters.isEmpty() ? PrismContext.get().queryFor(CaseType.class)
                         .item(CaseType.F_PARENT_REF).isNull()
                         .buildFilter() : super.getCasesFilter();

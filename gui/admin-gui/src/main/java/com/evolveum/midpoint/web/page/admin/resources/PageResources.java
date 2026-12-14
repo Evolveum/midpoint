@@ -46,8 +46,6 @@ import com.evolveum.midpoint.gui.impl.component.search.Search;
 import com.evolveum.midpoint.gui.impl.component.search.SearchValue;
 import com.evolveum.midpoint.gui.impl.component.search.wrapper.ChoicesSearchItemWrapper;
 import com.evolveum.midpoint.gui.impl.component.search.wrapper.PropertySearchItemWrapper;
-import com.evolveum.midpoint.gui.impl.page.admin.AbstractPageObjectDetails;
-import com.evolveum.midpoint.gui.impl.page.admin.resource.PageResource;
 import com.evolveum.midpoint.gui.impl.util.ProvisioningObjectsUtil;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.delta.ObjectDelta;
@@ -59,14 +57,10 @@ import com.evolveum.midpoint.schema.SelectorOptions;
 import com.evolveum.midpoint.schema.expression.VariablesMap;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.result.OperationResultStatus;
-import com.evolveum.midpoint.schema.util.WorkItemId;
-import com.evolveum.midpoint.schema.util.cases.CaseTypeUtil;
-import com.evolveum.midpoint.schema.util.cases.ConnectorAdvisoryCaseUtil;
 import com.evolveum.midpoint.security.api.AuthorizationConstants;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.MiscUtil;
 import com.evolveum.midpoint.util.DisplayableValue;
-import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.logging.LoggingUtils;
 import com.evolveum.midpoint.util.logging.Trace;
 import com.evolveum.midpoint.util.logging.TraceManager;
@@ -85,14 +79,10 @@ import com.evolveum.midpoint.web.component.util.SelectableBean;
 import com.evolveum.midpoint.web.component.util.SelectableBeanImpl;
 import com.evolveum.midpoint.web.component.util.VisibleBehaviour;
 import com.evolveum.midpoint.web.page.admin.PageAdmin;
-import com.evolveum.midpoint.web.page.admin.cases.PageCaseWorkItem;
+import com.evolveum.midpoint.web.page.admin.cases.PageCases;
 import com.evolveum.midpoint.web.page.admin.configuration.PageDebugView;
 import com.evolveum.midpoint.web.session.UserProfileStorage;
-import com.evolveum.midpoint.web.util.OnePageParameterEncoder;
 import com.evolveum.midpoint.web.util.TaskOperationUtils;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseWorkItemType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorAdvisoryKindType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ConnectorAdvisorySeverityType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.DisplayType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceConnectorAdvisoryType;
@@ -130,9 +120,6 @@ public class PageResources extends PageAdmin {
     private static final String OPERATION_REFRESH_SCHEMA = DOT_CLASS + "refreshSchema";
     private static final String OPERATION_SET_MAINTENANCE = DOT_CLASS + "setMaintenance";
     private static final String OPERATION_LOAD_ADVISORY_REFRESH_TASK = DOT_CLASS + "loadAdvisoryRefreshTask";
-    private static final String OPERATION_LOAD_UPGRADE_CASES = DOT_CLASS + "loadUpgradeCases";
-
-    private static final String PANEL_RESOURCE_CONNECTOR_ADVISORIES = "resourceConnectorAdvisories";
     private static final ItemPath CONNECTOR_ADVISORY_SEVERITY_PATH = ItemPath.create(
             ResourceType.F_CONNECTOR_ADVISORY, ResourceConnectorAdvisoryType.F_SEVERITY);
 
@@ -330,7 +317,7 @@ public class PageResources extends PageAdmin {
                     @Override
                     public void onClick(AjaxRequestTarget target) {
                         SelectableBeanImpl<ResourceType> row = getRowModel().getObject();
-                        upgradeConnectorPerformed(row.getValue());
+                        showConnectorAdvisoryCases(row.getValue());
                     }
                 };
             }
@@ -350,7 +337,7 @@ public class PageResources extends PageAdmin {
                 return false;
             }
             SelectableBean<ResourceType> row = (SelectableBean<ResourceType>) rowModel.getObject();
-            return row != null && !getEligibleUpgradeAdvisories(row.getValue()).isEmpty();
+            return row != null && row.getValue() != null && StringUtils.isNotBlank(row.getValue().getOid());
         });
         menuItems.add(upgradeConnector);
 
@@ -483,79 +470,10 @@ public class PageResources extends PageAdmin {
         return menuItems;
     }
 
-    private List<ResourceConnectorAdvisoryType> getEligibleUpgradeAdvisories(ResourceType resource) {
-        if (resource == null) {
-            return List.of();
-        }
-        return resource.getConnectorAdvisory().stream()
-                .filter(advisory -> advisory.getKind() == ConnectorAdvisoryKindType.UPGRADEAVAILABLE)
-                .filter(advisory -> !Boolean.TRUE.equals(advisory.isIgnored()))
-                .filter(ConnectorAdvisoryCaseUtil::hasActionableReplacement)
-                .filter(ConnectorAdvisoryCaseUtil::hasSupportedDirectConnectorReference)
-                .filter(advisory -> advisory.getCaseRef() != null
-                        && StringUtils.isNotBlank(advisory.getCaseRef().getOid()))
-                .toList();
-    }
-
-    private void upgradeConnectorPerformed(ResourceType resource) {
-        List<ResourceConnectorAdvisoryType> advisories = getEligibleUpgradeAdvisories(resource);
-        List<ActionableWorkItem> actionableWorkItems = new ArrayList<>();
-        List<String> loadedCaseOids = new ArrayList<>();
-        Task task = createSimpleTask(OPERATION_LOAD_UPGRADE_CASES);
-        OperationResult result = task.getResult();
-
-        for (ResourceConnectorAdvisoryType advisory : advisories) {
-            String caseOid = advisory.getCaseRef().getOid();
-            if (loadedCaseOids.contains(caseOid)) {
-                continue;
-            }
-            loadedCaseOids.add(caseOid);
-            try {
-                PrismObject<CaseType> caseObject = getModelService().getObject(
-                        CaseType.class, caseOid, null, task, result);
-                CaseType aCase = caseObject.asObjectable();
-                if (!CaseTypeUtil.isConnectorAdvisoryCase(aCase)
-                        || CaseTypeUtil.isClosed(aCase)
-                        || aCase.getObjectRef() == null
-                        || StringUtils.isBlank(aCase.getObjectRef().getOid())
-                        || !StringUtils.equals(aCase.getObjectRef().getOid(), resource.getOid())
-                        || aCase.getConnectorAdvisoryContext() == null
-                        || aCase.getConnectorAdvisoryContext().getAdvisory() == null
-                        || !ConnectorAdvisoryCaseUtil.hasSameMaterialDetails(
-                                advisory, aCase.getConnectorAdvisoryContext().getAdvisory())) {
-                    continue;
-                }
-                for (CaseWorkItemType workItem : aCase.getWorkItem()) {
-                    if (workItem.getId() != null && !CaseTypeUtil.isCaseWorkItemClosed(workItem)) {
-                        actionableWorkItems.add(new ActionableWorkItem(caseOid, workItem.getId()));
-                    }
-                }
-            } catch (CommonException e) {
-                result.muteLastSubresultError();
-                LOGGER.debug("Couldn't load connector upgrade case {} for resource {}", caseOid, resource.getOid(), e);
-            }
-        }
-
-        if (actionableWorkItems.size() == 1) {
-            ActionableWorkItem workItem = actionableWorkItems.get(0);
-            PageParameters parameters = new PageParameters();
-            parameters.add(
-                    OnePageParameterEncoder.PARAMETER,
-                    WorkItemId.createWorkItemId(workItem.caseOid(), workItem.workItemId()));
-            navigateToNext(PageCaseWorkItem.class, parameters);
-        } else {
-            navigateToConnectorAdvisories(resource);
-        }
-    }
-
-    private void navigateToConnectorAdvisories(ResourceType resource) {
+    private void showConnectorAdvisoryCases(ResourceType resource) {
         PageParameters parameters = new PageParameters();
-        parameters.add(OnePageParameterEncoder.PARAMETER, resource.getOid());
-        parameters.add(AbstractPageObjectDetails.PARAM_PANEL_ID, PANEL_RESOURCE_CONNECTOR_ADVISORIES);
-        navigateToNext(PageResource.class, parameters);
-    }
-
-    private record ActionableWorkItem(String caseOid, Long workItemId) {
+        parameters.add(PageCases.PARAM_CONNECTOR_ADVISORY_RESOURCE_OID, resource.getOid());
+        navigateToNext(PageCases.class, parameters);
     }
 
     private List<IColumn<SelectableBean<ResourceType>, String>> initResourceColumns() {
