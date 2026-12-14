@@ -46,7 +46,7 @@ public class DefaultServiceClientImpl implements ServiceClient {
 
     /** @see #getPath(Method) */
     private static final String URL_PREFIX = "/api/v1/";
-    private static final String API_KEY_HEADER = "X-Gravitee-Api-Key";
+    private static final String API_KEY_HEADER = "X-Api-Key";
     private static final String METHOD_SUGGEST_OBJECT_TYPES = "objectType/suggestObjectType"; // TODO This should be plural!
     private static final String METHOD_SUGGEST_FOCUS_TYPE = "focusType/suggestFocusType";
     private static final String METHOD_SUGGEST_ARCHETYPE = "archetype/suggestArchetype";
