@@ -133,6 +133,7 @@ The user now gets a message about the invalid input.
 * Fixed Retry connection in the connector generator wizard accepting an empty or invalid base URL. See bug:MID-12890[].
 * Fixed an issue with migrating application role assignments to business role assignments. See bug:MID-12679[].
 * Fixed updating effective marks of a shadow behavior. See bug:MID-12493[].
+* Fixed style for object class tiles in the connector generator wizard. See bug:MID-13304[].
 
 === Other changes
 
