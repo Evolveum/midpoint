@@ -6,7 +6,7 @@ xref:../../schema.adoc[Back to native PostgreSQL schema overview]
 xref:../postgres.adoc[Back to postgres.sql documentation]
 
 
-This page documents schema objects parsed from `config/sql/native/postgres.sql`.
+This page documents schema objects parsed from `repo/repo-sqale/src/main/resources/sql/native/postgres.sql`.
 
 Region: Focus and users
 

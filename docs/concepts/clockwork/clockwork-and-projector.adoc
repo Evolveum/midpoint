@@ -76,6 +76,25 @@ This state can be used by the hooks to inspect the results.
 E.g. this is often used to send out the notifications about the completed operations.
 
 
+[#_reconcile_all_projections]
+== Reconcile All Projections
+
+By default, the clockwork computation works with the data that is already in the xref:/midpoint/reference/concepts/clockwork/model-context/[model context] (the focus and the projections as loaded from the repository).
+In some cases, however, midPoint needs to *re-read the current state of the projections from the resources* and compute against that real state.
+Re-reading a projection from its resource is called *reconciling* that projection.
+When *all* projections are reconciled, every projection is re-read from its resource before the changes are computed.
+
+For example, midPoint reconciles *all* projections as a consequence of a change to the focus:
+
+. When the change is executed with the `reconcile` xref:/midpoint/reference/tasks/recompute-task/#_recompute_options[model execution option] enabled.
+In this case the main computation reconciles all the projections.
+
+. When one of the projections has the xref:/midpoint/reference/resources/resource-configuration/schema-handling/volatility/[volatility] set to `explosive`.
+In this case, after the main computation finishes, midPoint performs an *additional* recomputation of the focus that reconciles all the projections.
+This is a brute-force but reliable way to handle resources that may change data in a very odd ways as a reaction to changes made by midPoint.
+
+Individual synchronization actions can also request reconciliation of projections through their `reconcile` and `reconcileAll` options (xref:/midpoint/reference/resources/resource-configuration/schema-handling/synchronization/[Synchronization Configuration]).
+
 == TODO
 
 TODO: more details

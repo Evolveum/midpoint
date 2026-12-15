@@ -1,5 +1,5 @@
 ---
-midpoint-feature: [ 'entitlement', 'entitlement-association' ]
+midpoint-feature: 'entitlement-association'
 doc-type: intro
 compliance:
     iso27001:

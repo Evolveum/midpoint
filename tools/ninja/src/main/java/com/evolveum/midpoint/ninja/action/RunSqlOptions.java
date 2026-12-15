@@ -18,6 +18,7 @@ import com.beust.jcommander.Parameters;
 
 import com.evolveum.midpoint.ninja.util.NonBlankValidator;
 import com.evolveum.midpoint.ninja.util.RunModeConverterValidator;
+import com.evolveum.midpoint.repo.sqale.SqaleUtils;
 
 @Parameters(resourceBundle = "messages", commandDescriptionKey = "runSql")
 public class RunSqlOptions {
@@ -32,19 +33,12 @@ public class RunSqlOptions {
         /**
          * This mode will set up datasource based on midpoint home config.xml pointing to midpoint repository.
          */
-        REPOSITORY(
-                List.of(new File(SCRIPTS_DIRECTORY, "postgres.sql"),
-                        new File(SCRIPTS_DIRECTORY, "postgres-quartz.sql")),
-                List.of(new File(SCRIPTS_DIRECTORY, "postgres-upgrade.sql"))
-        ),
+        REPOSITORY(SqaleUtils.VersionedComponent.REPOSITORY),
 
         /**
          * This mode will set up datasource based on midpoint home config.xml pointing to midpoint audit database.
          */
-        AUDIT(
-                List.of(new File(SCRIPTS_DIRECTORY, "postgres-audit.sql")),
-                List.of(new File(SCRIPTS_DIRECTORY, "postgres-audit-upgrade.sql"))
-        );
+        AUDIT(SqaleUtils.VersionedComponent.AUDIT);
 
         public final List<File> createScripts;
 
@@ -53,6 +47,16 @@ public class RunSqlOptions {
         Mode(List<File> createScripts, List<File> updateScripts) {
             this.createScripts = createScripts;
             this.updateScripts = updateScripts;
+        }
+
+        Mode(SqaleUtils.VersionedComponent component) {
+            this(toScriptFiles(component.createScripts), toScriptFiles(component.upgradeScripts));
+        }
+
+        private static List<File> toScriptFiles(List<String> scriptNames) {
+            return scriptNames.stream()
+                    .map(name -> new File(SCRIPTS_DIRECTORY, name))
+                    .toList();
         }
     }
 

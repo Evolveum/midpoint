@@ -61,6 +61,23 @@ For example, the `audit` section may look like this (the first `auditService` is
 Without further configuration, audit uses the same datasource as the main repository (in the `repository` element).
 The audit tables (see link:#audit-tables[below]) must be part of the repository database in that case.
 
+Since midPoint 4.12, midPoint checks the version of the audit schema on startup, the same way as for the main repository.
+If the audit tables are missing or have a different version, midPoint fails to start.
+Since midPoint 4.12, the audit tables can be created by midPoint on startup if `initialize` is set to `true` in the `audit` element:
+
+[source,xml]
+----
+<audit>
+    <initialize>true</initialize>
+    <auditService>
+        <auditServiceFactoryClass>com.evolveum.midpoint.repo.sqale.audit.SqaleAuditServiceFactory</auditServiceFactoryClass>
+    </auditService>
+</audit>
+----
+
+The same option can be set as `-Dmidpoint.audit.initialize=true` or `MP_SET_midpoint_audit_initialize=true`.
+See xref:/midpoint/reference/repository/native-postgresql/usage/#automatic-database-initialization[Automatic database initialization] for details.
+
 To enable separate database connection settings, use `jdbcUrl` in the `auditService` element.
 See the options in the following sections for more details.
 
@@ -179,7 +196,7 @@ This also makes the inspection of the values in the columns easier.
 == Audit tables
 
 Audit logs are stored in the tables structured as shown below.
-You can find current schema script for audit in link:https://github.com/Evolveum/midpoint/blob/master/config/sql/native/postgres-audit.sql[git],
+You can find current schema script for audit in link:https://github.com/Evolveum/midpoint/blob/master/repo/repo-sqale/src/main/resources/sql/native/postgres-audit.sql[git],
 or in the distribution packages in the file `doc/config/sql/native/postgres-audit.sql`.
 
 .Native PostgreSQL audit tables
@@ -261,7 +278,7 @@ The whole point of _declarative partitioning_ is that you do not need to care ab
 === Creating partitions
 
 MidPoint offers an SQL procedure `audit_create_monthly_partitions` that is declared in `postgres-audit.sql`
-(current version https://github.com/Evolveum/midpoint/blob/master/config/sql/native/postgres-audit.sql[here]).
+(current version https://github.com/Evolveum/midpoint/blob/master/repo/repo-sqale/src/main/resources/sql/native/postgres-audit.sql[here]).
 As the name suggests, it creates monthly partitions which is quite fine-grained and is easy to utilize,
 whether your cleanup is executed monthly, quarterly or yearly.
 
@@ -779,4 +796,4 @@ although the default settings do release unused physical connections.
 
 * https://www.postgresql.org/docs/current/ddl-partitioning.html[PostgreSQL Table Partitioning]
 * https://jdbc.postgresql.org/documentation/head/connect.html[Connecting to the PostgreSQL Database]
-* https://github.com/Evolveum/midpoint/blob/master/config/sql/native/postgres-audit.sql[postgres-audit.sql] on GitHub
+* https://github.com/Evolveum/midpoint/blob/master/repo/repo-sqale/src/main/resources/sql/native/postgres-audit.sql[postgres-audit.sql] on GitHub

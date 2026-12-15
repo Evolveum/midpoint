@@ -51,7 +51,7 @@ Depending on how you obtained midPoint, the scripts can be found in one of the f
 * Source code repository:
 +
 ----
-<source code root>/config/sql/native/
+<source code root>/repo/repo-sqale/src/main/resources/sql/native/
 ----
 
 where:

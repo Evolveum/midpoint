@@ -95,10 +95,10 @@ public class NinjaNativeTest extends NinjaSpringTest {
 
         FileUtils.forceMkdir(NINJA_NATIVE_INSTALLATION);
 
-        // copy doc, mainly SQL scripts
-        File sqlTargetDir = new File(NINJA_NATIVE_INSTALLATION, "doc/config/sql");
+        // copy SQL scripts to the same place as in the distribution
+        File sqlTargetDir = new File(NINJA_NATIVE_INSTALLATION, "doc/config/sql/native");
         FileUtils.forceMkdir(sqlTargetDir);
-        FileUtils.copyDirectory(new File("../../config/sql"), sqlTargetDir);
+        FileUtils.copyDirectory(new File("../../repo/repo-sqale/src/main/resources/sql/native"), sqlTargetDir);
 
         // setup var folder (midpoint-home)
         ninjaMidpointHome = new File(NINJA_NATIVE_INSTALLATION, "var");
@@ -120,9 +120,9 @@ public class NinjaNativeTest extends NinjaSpringTest {
         try {
             ninjaNativeDataSource = new SingleConnectionDataSource(jdbcUrlNinjaNativeDb, NINJA_NATIVE_DB_USERNAME, NINJA_NATIVE_DB_PASSWORD, true);
 
-            executeSqlScript(ninjaNativeDataSource, new File("../../config/sql/native/postgres.sql"));
-            executeSqlScript(ninjaNativeDataSource, new File("../../config/sql/native/postgres-quartz.sql"));
-            executeSqlScript(ninjaNativeDataSource, new File("../../config/sql/native/postgres-audit.sql"));
+            executeSqlScript(ninjaNativeDataSource, new File("../../repo/repo-sqale/src/main/resources/sql/native/postgres.sql"));
+            executeSqlScript(ninjaNativeDataSource, new File("../../repo/repo-sqale/src/main/resources/sql/native/postgres-quartz.sql"));
+            executeSqlScript(ninjaNativeDataSource, new File("../../repo/repo-sqale/src/main/resources/sql/native/postgres-audit.sql"));
         } finally {
             if (ninjaNativeDataSource != null) {
                 ninjaNativeDataSource.destroy();

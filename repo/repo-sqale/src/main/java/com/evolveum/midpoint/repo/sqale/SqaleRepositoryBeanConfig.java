@@ -20,6 +20,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 
 import com.evolveum.midpoint.audit.api.AuditServiceFactory;
 import com.evolveum.midpoint.common.configuration.api.MidpointConfiguration;
@@ -120,6 +121,12 @@ public class SqaleRepositoryBeanConfig {
             SqaleRepositoryConfiguration repositoryConfiguration,
             SchemaService schemaService,
             DataSource dataSource) {
+        if (repositoryConfiguration.isInitialize()) {
+            // Must be done before the repository context checks the DB schema version.
+            new SqaleDatabaseInitializer(dataSource, SqaleUtils.VersionedComponent.REPOSITORY)
+                    .initializeIfEmpty();
+        }
+
         QueryModelMappingRegistry mappingRegistry = new QueryModelMappingRegistry();
         SqaleRepoContext repositoryContext = new SqaleRepoContext(
                 repositoryConfiguration, dataSource, schemaService, mappingRegistry,
@@ -235,8 +242,14 @@ public class SqaleRepositoryBeanConfig {
                 sqlPerformanceMonitorsCollection);
     }
 
+    /**
+     * Depends on the repository context, so the repository database is initialized (if requested)
+     * before audit, which may share the same database.
+     */
     @Bean
+    @DependsOn("sqlRepoContext")
     public AuditServiceFactory sqlAuditServiceFactory(
+            MidpointConfiguration midpointConfiguration,
             SqaleRepositoryConfiguration sqaleRepositoryConfiguration,
             SchemaService schemaService,
             DataSource dataSource,
@@ -245,7 +258,14 @@ public class SqaleRepositoryBeanConfig {
                 sqaleRepositoryConfiguration,
                 schemaService,
                 dataSource,
-                sqlPerformanceMonitorsCollection);
+                sqlPerformanceMonitorsCollection,
+                isAuditInitializationEnabled(midpointConfiguration));
+    }
+
+    /** Returns true if the audit database should be initialized on startup (`midpoint.audit.initialize`). */
+    private static boolean isAuditInitializationEnabled(MidpointConfiguration midpointConfiguration) {
+        return midpointConfiguration.getConfiguration(MidpointConfiguration.AUDIT_CONFIGURATION)
+                .getBoolean(SqaleRepositoryConfiguration.PROPERTY_INITIALIZE, false);
     }
 
     // TODO rethink? using Spring events

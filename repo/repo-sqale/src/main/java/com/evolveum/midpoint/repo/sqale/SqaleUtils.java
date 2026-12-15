@@ -7,6 +7,7 @@
 package com.evolveum.midpoint.repo.sqale;
 
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import javax.xml.namespace.QName;
@@ -33,10 +34,14 @@ public class SqaleUtils {
     public enum VersionedComponent {
 
         /** This is the main repository database, containing `m_xxx` tables, defined in `postgres.sql`. */
-        REPOSITORY("schemaChangeNumber", "repository data", 67),
+        REPOSITORY("schemaChangeNumber", "repository data", 67,
+                List.of("postgres.sql", "postgres-quartz.sql"),
+                List.of("postgres-upgrade.sql")),
 
         /** This is the main repository database, containing `ma_xxx` tables, defined in `postgres-audit.sql`. */
-        AUDIT("schemaAuditChangeNumber", "audit data", 16);
+        AUDIT("schemaAuditChangeNumber", "audit data", 16,
+                List.of("postgres-audit.sql"),
+                List.of("postgres-audit-upgrade.sql"));
 
         /** Value of `name` column in `m_global_metadata` table that indicates the current version. */
         public final String label;
@@ -47,10 +52,19 @@ public class SqaleUtils {
         /** Expected value in the `m_global_metadata` table. */
         public final int expectedVersion;
 
-        VersionedComponent(String label, String humanReadableName, int expectedVersion) {
+        /** Names of SQL scripts (in `sql/native`) that create the schema of the component, in execution order. */
+        public final List<String> createScripts;
+
+        /** Names of SQL scripts (in `sql/native`) that upgrade the schema of the component, in execution order. */
+        public final List<String> upgradeScripts;
+
+        VersionedComponent(String label, String humanReadableName, int expectedVersion,
+                List<String> createScripts, List<String> upgradeScripts) {
             this.label = label;
             this.humanReadableName = humanReadableName;
             this.expectedVersion = expectedVersion;
+            this.createScripts = createScripts;
+            this.upgradeScripts = upgradeScripts;
         }
     }
 

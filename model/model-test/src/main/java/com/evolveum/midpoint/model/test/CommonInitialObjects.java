@@ -42,6 +42,9 @@ public interface CommonInitialObjects {
     TestObject<ArchetypeType> ARCHETYPE_APPLICATION_ROLE = TestObject.classPath(
             ARCHETYPES, "028-archetype-application-role.xml", SystemObjectsType.ARCHETYPE_APPLICATION_ROLE.value());
 
+    TestObject<ArchetypeType> ARCHETYPE_VALUE_ORIGIN = TestObject.classPath(
+            ARCHETYPES, "032-archetype-value-origin.xml", SystemObjectsType.ARCHETYPE_VALUE_ORIGIN.value());
+
     TestObject<ArchetypeType> ARCHETYPE_REPORT = TestObject.classPath(
             ARCHETYPES, "059-archetype-report.xml", SystemObjectsType.ARCHETYPE_REPORT.value());
 

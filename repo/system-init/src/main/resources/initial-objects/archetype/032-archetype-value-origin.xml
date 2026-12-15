@@ -1,0 +1,43 @@
+<!--
+  ~ Copyright (c) 2026 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  -->
+
+<archetype oid="123c5c92-6d00-4d24-86fa-e2624879b79d"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+>
+    <name>Value origin</name>
+    <description>
+        Archetype for services that represent origin of data values.
+        Such services are referenced from provenance value metadata to tell
+        where the value came from (e.g. midPoint itself, user entry or artificial intelligence).
+        They do not represent applications or any other business objects.
+    </description>
+    <archetypePolicy>
+        <display>
+            <label>
+                <orig>Value origin</orig>
+                <translation>
+                    <key>valueOrigin.label</key>
+                </translation>
+            </label>
+            <pluralLabel>
+                <orig>Value origins</orig>
+                <translation>
+                    <key>valueOrigin.pluralLabel</key>
+                </translation>
+            </pluralLabel>
+            <icon>
+                <cssClass>fa fa-fingerprint</cssClass>
+                <color>#da0000</color>
+            </icon>
+        </display>
+    </archetypePolicy>
+    <assignment id="1">
+        <identifier>holderType</identifier>
+        <assignmentRelation id="2">
+            <holderType>ServiceType</holderType>
+        </assignmentRelation>
+    </assignment>
+</archetype>

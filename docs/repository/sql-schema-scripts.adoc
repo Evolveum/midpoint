@@ -10,8 +10,7 @@
 :page-description: A brief description of where to find the schema scripts.
 :page-keywords: repository, schema scripts
 
-Schema scripts are contained in the distribution archive under `doc/config/sql`.
-The directory contains `README.txt` file explaining what to do depending on the used repository type.
+Schema scripts are contained in the distribution archive under `doc/config/sql/native`.
 
-Current sources for the schema scripts are under `config/sql` in the Midpoint repository.
-This can be also found link:https://github.com/Evolveum/midpoint/tree/master/config/sql[here].
+Current sources for the schema scripts are under `repo/repo-sqale/src/main/resources/sql/native` in the midPoint repository.
+This can be also found link:https://github.com/Evolveum/midpoint/tree/master/repo/repo-sqale/src/main/resources/sql/native[here].

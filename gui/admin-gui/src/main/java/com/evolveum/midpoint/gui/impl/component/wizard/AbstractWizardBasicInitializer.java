@@ -74,6 +74,7 @@ public abstract class AbstractWizardBasicInitializer extends BasePanel<String> {
         add(mainText);
 
         Label secondaryText = new Label(ID_SUBTEXT, getSubTextModel());
+        secondaryText.setEscapeModelStrings(isSubTextEscapingEnabled());
         secondaryText.add(new VisibleBehaviour(() -> getSubTextModel() != null && getSubTextModel().getObject() != null));
         add(secondaryText);
 
@@ -300,6 +301,11 @@ public abstract class AbstractWizardBasicInitializer extends BasePanel<String> {
     protected IModel<String> getSubTextModel() {
         return getPageBase().createStringResource(getClass().getSimpleName() + ".text");
     }
+
+    protected boolean isSubTextEscapingEnabled() {
+        return true;
+    }
+
 
     protected IModel<String> getTextModel() {
         return getPageBase().createStringResource(getClass().getSimpleName() + ".subText");

@@ -13,6 +13,8 @@ doc-type: config
 :page-since: "4.6"
 :page-upkeep-status: yellow
 :page-toc: top
+:page-description: Self registration in midPoint provides possibility for unauthenticated user to enroll to midPoint and request assignments.
+:page-keywords: registration, password, policy, notification, authentication
 
 Self registration in midPoint provides possibility for unauthenticated user to enroll to midPoint and request assignments.
 
@@ -291,6 +293,7 @@ Mail is not a secure channel and the message is sent to an address that was not 
             </recipientExpression>
             <bodyExpression>
                <script>
+                  <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#Groovy</language>
                   <code>
 
                         import com.evolveum.midpoint.notifications.api.events.ModelEvent
@@ -317,6 +320,24 @@ Mail is not a secure channel and the message is sent to an address that was not 
 </notificationConfiguration>
 
 ----
+
+.Plain text password option
+[NOTE]
+====
+If your registration flow does not allow users to choose their own password and
+you need to send it to them in plain text,
+add a plain text password declaration before the `bodyMessage` declaration and use the `plainTextPassword` variable in the notification message instead of the confirmation link:
+
+[source,groovy]
+----
+plainTextPassword = midpoint.getPlaintextUserPassword(userType);
+// body message declaration
+"password: " + plainTextPassword + "\n\n"
+----
+
+Avoid sending passwords in plain text unless absolutely necessary.
+If you must send it, give it an as short xref:/midpoint/reference/security/security-policy/[expiration period] as possible.
+====
 
 To make _Invitation_ scenario working, one more notifier should be configured.
 This notifier will send invitation link to the user by call for `midpoint.createInvitationLink(userType);` method.

@@ -8,6 +8,11 @@
 :page-wiki-metadata-modify-date: 2019-09-26T14:54:40.106+02:00
 :page-upkeep-status: green
 :page-toc: top
+:page-description: This article is a configuration reference for midPoint expression profiles.
+:page-keywords: mel, cel, expression profile, evaluator, permission profile, safety, velocity
+
+This article describes how to configure expression profiles in midPoint.
+Expression profiles determine which expression evaluators, scripting languages, function libraries, and packages can be used.
 
 == Introduction
 
@@ -136,6 +141,93 @@ Currently, this property does NOT apply to other parts of the profile.
 | `privilegeElevation`
 | Is the privilege elevation (`runAsRef`, `runPrivileged`) feature available in this profile?
 | `allow`
+|===
+
+=== MEL and CEL packages available in permission profiles
+
+When midPoint evaluates a MEL script, the functions available to the script are provided by packages (extension libraries).
+Permission profiles operate on these packages: with a deny-by-default profile, every package the script uses must be explicitly allowed.
+
+The packages come from two sources:
+
+* Libraries of the link:https://cel.dev/[Common Expression Language] (CEL) that MEL is built upon.
+* MidPoint-specific MEL extensions that adapt the language for the midPoint environment, such as by adding functions for accessing midPoint objects or resolving secrets.
+
+The tables below list all packages that can be referenced in a permission profile.
+
+Note that the `midpoint` and `secret` MEL packages are considered potentially unsafe and, as such, are not allowed by some built-in expression profiles.
+You must allow them explicitly after considering the security implications.
+
+==== Original CEL packages
+
+The following packages are libraries provided by the Common Expression Language (CEL).
+MidPoint registers a fixed set of these libraries;
+other extensions described in the linked documentation — notably `strings`, which MEL deliberately replaces with its own null-safe implementation — are not part of MEL.
+
+For details on each package, see the linked documentation.
+
+.Available CEL packages
+
+[cols="1,5,3", options="header"]
+|===
+|Package |Description |Documentation
+|`bindings`
+|Exposes `cel.bind` as a macro for use within expressions.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#celbind[Celbind docs on GitHub]
+|`comprehensions`
+|Support for two-variable comprehensions.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#comprehensions[Comprehensions docs on GitHub]
+|`encoders`
+|Encoding utilities for marshalling data into standardized representations.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#encoders[Encoders docs on GitHub]
+|`lists`
+|Extended functions for list manipulation.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#lists[Lists docs on GitHub]
+|`math`
+|Math helper macros and functions.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#math[Math docs on GitHub]
+|`regex`
+|Support for regular expressions in CEL.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#regex[Regex docs on GitHub]
+|`sets`
+|Provides set relationship tests.
+|link:https://github.com/cel-expr/cel-java/tree/main/extensions/src/main/java/dev/cel/extensions#sets[Sets docs on GitHub]
+|===
+
+==== MidPoint-specific packages
+
+The following packages are MEL-specific extensions that adapt CEL for the midPoint environment.
+For details on each package, see the linked documentation.
+See also xref:/midpoint/reference/expressions/expressions/script/mel/specification/#language-extensions[] for details on functions provided by the MEL packages.
+
+.Available MEL packages
+[cols="1,5,3", options="header"]
+|===
+|Package |Description |Documentation
+|`format`
+|Implements formatting and parsing functions.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelFormatExtensions.html[CelFormatExtensions JavaDoc]
+|`ldap`
+|Implements LDAP data processing, e.g., parsing distinguished names.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelLdapExtensions.html[CelLdapExtensions JavaDoc]
+|`log`
+|Implements logging and diagnostic functions.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelLogExtensions.html[CelLogExtensions JavaDoc]
+|`mel`
+|Implements the core MEL behavior, including null-safe versions of string operations.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelMelExtensions.html[CelMelExtensions JavaDoc]
+|`midpoint`
+|Implements access to midPoint functionality.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelMidPointExtensions.html[CelMidPointExtensions JavaDoc]
+|`object`
+|Implements functions executed on MidPoint objects. E.g. shadow.primaryIdentifier(), resource.configurationProperty()
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelObjectExtensions.html[CelObjectExtensions JavaDoc]
+|`secret`
+|Implements dealing with secret providers.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelSecretExtensions.html[CelSecretExtensions JavaDoc]
+|`simulation`
+|Provides safe access to processed simulation data. Exposes simulation metrics, processed item deltas, and related assignments through typed CEL values.
+|docref:/javadoc/com/evolveum/midpoint/model/common/expression/script/mel/extension/CelSimulationExtensions.html[CelSimulationExtensions JavaDoc]
 |===
 
 === Function Library and Action Profiles

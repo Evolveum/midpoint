@@ -31,6 +31,9 @@ public class SqaleRepositoryConfiguration implements JdbcRepositoryConfiguration
 
     private static final String PROPERTY_SQL_DURATION_WARNING_MS = "sqlDurationWarningMs";
 
+    /** If true, the database is initialized on startup when it is empty. */
+    public static final String PROPERTY_INITIALIZE = "initialize";
+
     private static final String DEFAULT_DRIVER = "org.postgresql.Driver";
     private static final SupportedDatabase DEFAULT_DATABASE = SupportedDatabase.POSTGRESQL;
     private static final String DEFAULT_JDBC_URL = "jdbc:postgresql://localhost:5432/midpoint";
@@ -89,6 +92,8 @@ public class SqaleRepositoryConfiguration implements JdbcRepositoryConfiguration
 
     private long sqlDurationWarningMs; // 0 or less means no warning
 
+    private boolean initialize;
+
     // Provided with configuration node "midpoint.repository".
     public SqaleRepositoryConfiguration(@NotNull Configuration configuration) {
         this.configuration = configuration;
@@ -142,6 +147,8 @@ public class SqaleRepositoryConfiguration implements JdbcRepositoryConfiguration
 
         sqlDurationWarningMs = configuration.getLong(
                 PROPERTY_SQL_DURATION_WARNING_MS, DEFAULT_SQL_DURATION_WARNING_MS);
+
+        initialize = configuration.getBoolean(PROPERTY_INITIALIZE, false);
 
         validateConfiguration();
     }
@@ -298,6 +305,10 @@ public class SqaleRepositoryConfiguration implements JdbcRepositoryConfiguration
      */
     public long getSqlDurationWarningMs() {
         return sqlDurationWarningMs;
+    }
+
+    public boolean isInitialize() {
+        return initialize;
     }
 
     /**

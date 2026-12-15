@@ -42,6 +42,11 @@ Moreover, midPoint 4.11.0 made a significant leap towards secure-by-default conf
 === Other Improvements
 
 * Added support for JSON and YAML in initial and post-initial objects. See bug:MID-13306[].
+* midPoint can create its database schema on startup, so a new deployment doesn't need to run the SQL scripts manually or use a separate database initialization step.
+The initialization is enabled by the `midpoint.repository.initialize` and `midpoint.audit.initialize` options and runs only against an empty database.
+If the native audit is used, enable both options, otherwise the startup fails on the missing audit schema.
+A non-empty database is left unchanged, and schema upgrades still require the upgrade scripts.
+See xrefv:/midpoint/reference/master/repository/native-postgresql/usage/#automatic-database-initialization[Automatic Database Initialization] and bug:MID-13587[].
 * Added JSON logging: a logging appender can now write records as JSON objects, e.g. for SIEM integration. See xrefv:/midpoint/reference/master/diag/logging/json-logging/[JSON Logging].
 * MidPilot Smart Integration can recommend an existing archetype when you configure a resource object type.
 See xrefv:/midpoint/reference/master/midpilot/smart-integration/recommendations/archetype/archetype-recommendation/[Smart archetype recommendation].
@@ -127,8 +132,19 @@ The user now gets a message about the invalid input.
 * Fixed outbound mapping source not being saved when it was added in the mapping table. See bug:MID-11823[].
 * Fixed Retry connection in the connector generator wizard accepting an empty or invalid base URL. See bug:MID-12890[].
 * Fixed an issue with migrating application role assignments to business role assignments. See bug:MID-12679[].
+* Fixed updating effective marks of a shadow behavior. See bug:MID-12493[].
 
 === Other changes
+
+* The native PostgreSQL SQL scripts were moved in the source code from `config/sql/native` to `repo/repo-sqale/src/main/resources/sql/native`.
+Their location in the distribution package (`doc/config/sql/native`) is unchanged.
+
+* The audit database schema version is checked on startup.
+MidPoint fails to start if the native audit (`SqaleAuditServiceFactory`) is configured and the audit tables are missing or have a different version than expected, the same way as for the main repository.
+Previously, such a problem appeared only when the first audit record was written.
+Make sure the audit upgrade script (`postgres-audit-upgrade.sql`) is applied before midPoint is started after the upgrade.
+The `midpoint.skipVersionCheck` option skips both the repository and the audit check.
+See xrefv:/midpoint/reference/master/repository/native-audit/#configuration-overview[Native PostgreSQL Audit Trail].
 
 === Releases Of Other Components
 
@@ -457,6 +473,8 @@ For more information see xrefv:/midpoint/reference/master/upgrade/upgrade-with-n
 
 New initial objects:
 
+* 031-archetype-system-service.xml - Archetype for technical services needed for the system to work (e.g. `Identity recovery`).
+* 032-archetype-value-origin.xml - Archetype for services that represent origin of data values in provenance metadata.
 * 040-archetype-profile-prohibitive.xml - Auxiliary archetype that applies the `prohibitive` expression profile to an object.
 * 041-archetype-profile-safe.xml - Auxiliary archetype that applies the `safe` expression profile to an object.
 * 042-archetype-profile-reporting.xml - Auxiliary archetype that applies the `reporting` expression profile to an object.
@@ -478,6 +496,15 @@ Modified:
 * 040-role-enduser.xml - The `assign-requestable-roles` authorization is limited to the assignment items `targetRef`, `description`, `activation`, `tenantRef` and `orgRef` (see behavior changes below).
 * 172-report-simulation-items-changed.xml - Fixed MEL expressions of the item delta and related assignment columns and of the `relatedAssignment` subreport, so that they handle multiple values. See bug:MID-12882[].
 * 210-lookup-locales.xml - Key of the English (Europe) locale changed from `en_EU` to the standard locale code `en_150`.
+* 600-origin-internal.xml - Added assignment of the new `Value origin` archetype.
+* 601-origin-user-entry.xml - Added assignment of the new `Value origin` archetype.
+* 602-origin-artificial-intelligence.xml - Added assignment of the new `Value origin` archetype.
+* 603-origin-system-intelligence.xml - Added assignment of the new `Value origin` archetype.
+* 610-service-identity-recovery.xml - Added assignment of the new `System service` archetype.
+
+The archetypes are not assigned to the existing service objects automatically.
+Import the five service objects listed above again (or use the ninja `initial-objects` command) to get the archetypes assigned.
+The new archetypes have to be present before the services are imported, midPoint creates them automatically during the first start after upgrade.
 
 Please review link:https://github.com/Evolveum/midpoint/commits/master/repo/system-init/src/main/resources/initial-objects[source code history] for detailed list of changes.
 
