@@ -3,6 +3,7 @@
 :page-toc: top
 :experimental:
 :page-display-order: 40
+:page-experimental: true
 
 This describes an experimental Authorization playground in which you can test, simulate and inspect authorization decisions in a controlled environment.
 
