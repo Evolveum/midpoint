@@ -334,5 +334,67 @@
                 </plugins>
             </build>
         </profile>
+        <profile>
+            <!-- BSI SBOM of ninja.jar (tools/sbom/bsi-ninja.toml), see the bsi-sbom profile in the root pom. -->
+            <id>bsi-sbom</id>
+            <properties>
+                <bsi.sbom.product>${project.basedir}/../..</bsi.sbom.product>
+                <bsi.sbom.configs>tools/sbom/bsi-ninja.toml</bsi.sbom.configs>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                    </plugin>
+                    <plugin>
+                        <!-- Also when a failed gate is allowed: the SBOM must be there to be attached. -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>bsi-sbom-output</id>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireFilesExist>
+                                            <files>
+                                                <file>${project.build.directory}/bsi-sbom/ninja-bsi.json</file>
+                                            </files>
+                                            <message>BSI SBOM enricher wrote no SBOM, see its output above</message>
+                                        </requireFilesExist>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>bsi-sbom-attach</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>attach-artifact</goal>
+                                </goals>
+                                <configuration>
+                                    <artifacts>
+                                        <artifact>
+                                            <file>${project.build.directory}/bsi-sbom/ninja-bsi.json</file>
+                                            <type>json</type>
+                                            <classifier>cyclonedx-bsi</classifier>
+                                        </artifact>
+                                    </artifacts>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>
