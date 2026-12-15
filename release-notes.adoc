@@ -43,6 +43,7 @@ Windows is supported for production deployments only in LTS releases, see xref:/
 * Fixed a duplicated browser tab sharing the session storage with the original tab. See bug:MID-13678[].
 * Fixed updating effective marks of a shadow behavior. See bug:MID-12493[].
 * Fixed an organization tree view in Role catalog after "Roles of teammate" was used. See bug:MID-13481[].
+* Fixed style for object class tiles in the connector generator wizard. See bug:MID-13304[].
 * Added two archetypes for services shipped as initial objects: `System service` and `Value origin`.
 Services `Internal`, `User entry`, `Artificial intelligence` and `System intelligence` now have the `Value origin` archetype, service `Identity recovery` has the `System service` archetype.
 This makes their purpose clear and separates them from other services, e.g. applications.
