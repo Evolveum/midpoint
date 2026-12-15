@@ -241,9 +241,9 @@ public class ObjectClassSelectConnectorStepPanel extends AbstractWizardStepPanel
         if (valuesModel.getObject().size() == 1) {
             cssClass = "";
         } else if (valuesModel.getObject().size() == 2) {
-            cssClass = "col-6";
+            cssClass = "col-12 col-md-6";
         } else {
-            cssClass = "col-4";
+            cssClass = "col-12 col-md-6 col-xl-4";
         }
         ListView<PrismContainerValueWrapper<ConnDevObjectClassInfoType>> panel = new ListView<>(ID_PANEL, valuesModel) {
             @Override
