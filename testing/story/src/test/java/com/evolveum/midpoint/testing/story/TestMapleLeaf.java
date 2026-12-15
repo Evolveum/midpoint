@@ -103,6 +103,7 @@ public class TestMapleLeaf extends AbstractStoryTest {
         openDJController.setResource(resourceOpenDj);
 
         openDJController.addEntriesFromLdifFile(LDIF_GROUPS);
+        importObject(CommonInitialObjects.ARCHETYPE_VALUE_ORIGIN, initTask, initResult);
         importObject(CommonInitialObjects.SERVICE_ORIGIN_INTERNAL, initTask, initResult);
         importObjectFromFile(ROLE_MAPLE_LEAF_FACULTY_LICENSE);
         importObjectFromFile(ROLE_MAPLE_LEAF_FACULTY);
