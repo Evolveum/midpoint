@@ -1,0 +1,43 @@
+= Authorization playground
+:page-description: This describes an experimental Authorization playground in which you can test, simulate and inspect authorization decisions in a controlled environment.
+:page-toc: top
+:experimental:
+:page-display-order: 40
+
+This describes an experimental Authorization playground in which you can test, simulate and inspect authorization decisions in a controlled environment.
+
+
+Authorization playground is useful for understanding how different authorization configurations affect access control decisions.
+
+== Access Authorization playground
+
+Authorization playground is an experimental feature, i.e., it is not accessible in the midPoint GUI by default.
+
+You can either access it by going directly to `https://<midpoint-host>//midpoint/admin/config/authorizationPlayground`, or by:
+
+. Enabling experimental features as described in xref:/midpoint/versioning/experimental/#enable-experimental-features[].
+. Clicking [.nowrap]#icon:cog[] btn:[Authorization playground]# in the main application menu.
+
+== How to use Authorization playground
+
+Authorization playground enables you to examine authorizations of midPoint objects, such as users, services, etc., to see how those authorizations affect access control decisions.
+
+image::authorization-playground.webp["Authorization playground"]
+
+To examine authorizations:
+
+. In the *Subject* section, select an existing midPoint object for which you want to test authorization configuration. +
+Alternatively, you can start from scratch without selecting a subject.
+In this case, only the authorizations explicitly defined further down in the following playground sections are taken into account.
+. Optionally, in the *Additional authorizations* section, add further authorizations to those already assigned to the selected subject.
+This is where you can experiment with different configurations.
+Alternatively to adding authorizations manually, you can select a predefined set of authorizations in the drop-down menu.
+. In the *Filter processing* section, you can test how authorizations impact object filtering, and see which objects the selected subject is authorized to access.
+. In *Object processing*, you can check how authorizations are applied to objects that are being processed.
+. Click btn:[Evaluate] to see the complete results of the authorization evaluation.
+The results are displayed in the *Result* section below, together with details about how the results were computed in the *Computation* section.
+
+== See also
+
+* xref:/midpoint/reference/security/authorization/[]
+* xref:/midpoint/reference/security/authorization/configuration/[]
