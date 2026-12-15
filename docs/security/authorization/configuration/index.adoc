@@ -8,6 +8,7 @@
 :page-wiki-metadata-modify-date: 2019-04-23T15:03:48.764+02:00
 :page-upkeep-status: green
 :page-toc: top
+:page-display-order: 30
 
 == Introduction
 
@@ -20,6 +21,11 @@ The authorization is enforced on several levels allowing for an unprecedented fl
 
 The authorization model is seamlessly integrated with the xref:/midpoint/reference/roles-policies/rbac/[RBAC mechanism]. Therefore it is easy to use even a complex authorization schemas in an IDM solution.
 As the authorization statements are integrated with RBAC roles then they can be hierarchical (nested), they can be subject to an approval process and so on.
+
+[TIP]
+====
+You can test your authorization configurations in the xref:/midpoint/reference/security/authorization/authorization-playground/[Authorization playground].
+====
 
 == Authorization Model
 
@@ -1019,3 +1025,5 @@ The bottom line is that the specifics of password change interactions are implem
 * xref:/midpoint/reference/roles-policies/rbac/[Advanced Hybrid RBAC]
 
 * xref:/midpoint/reference/org/organizational-structure/[Organizational Structure]
+
+* xref:/midpoint/reference/security/authorization/authorization-playground/[Authorization Playground]
