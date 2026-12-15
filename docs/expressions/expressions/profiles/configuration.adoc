@@ -155,7 +155,7 @@ The packages come from two sources:
 
 The tables below list all packages that can be referenced in a permission profile.
 
-Note that the `midpoint` and `secret` MEL packages are considered potentially unsafe and, as such, are not allowed by the built-in expression profiles.
+Note that the `midpoint` and `secret` MEL packages are considered potentially unsafe and, as such, are not allowed by some built-in expression profiles.
 You must allow them explicitly after considering the security implications.
 
 ==== Original CEL packages
