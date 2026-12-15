@@ -1,3 +1,3 @@
 # this forces git to use LF endings on patch files in this folder.
-# It's necessary for npm patch-package on Windows, otherwise patch files use CRLF and npm patch-package fails.
+# scripts/patch-packages.mjs also accepts CRLF patches, this keeps the files consistent across platforms.
 *.patch		text eol=lf
