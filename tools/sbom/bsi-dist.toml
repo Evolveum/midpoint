@@ -49,6 +49,15 @@ component = { name = "commons-daemon-prunmgr", version = "1.1.0", description = 
 # One component per file, pkg:generic/evolveum/midpoint-dist/<path>@<version>, distribution = the archive.
 # Configuration (XML objects, also with embedded scripts), Dockerfiles and docs are not executable files here
 # (TR table 7: configuration files need not be listed) - they stay part of the root.
+# SQL scripts are listed too (our choice: scripts someone runs against a database; the TR does not name SQL).
+#
+# Sample scripts first (first match wins): doc/samples is the midpoint-samples artifact unpacked (dist.xml), its own
+# repository and licence (Apache-2.0, see [licences.components]). Samples are examples, but a script is still an
+# executable file in the delivery (TR 8.1.4 classifies by file type, not purpose), so each is a component.
+[[files]]
+paths = ["doc/samples/*.sh", "doc/samples/*.groovy", "doc/samples/*.py", "doc/samples/*.sql", "doc/samples/*.mysql"]
+each = { namespace = "evolveum/midpoint-dist", vcs = "https://github.com/Evolveum/midpoint-samples.git" }
+
 [[files]]
 paths = ["bin/*.sh", "bin/*.bat", "doc/*.sh", "doc/*.groovy", "doc/*.py", "doc/*.sql", "doc/*.mysql"]
 each = { namespace = "evolveum/midpoint-dist", vcs = "https://github.com/Evolveum/midpoint.git" }
@@ -65,16 +74,19 @@ paths = ["doc/config/*", "doc/schema/*", "doc/samples/*", "var/README.txt", "cer
 
 
 # Linked jars are referenced components (TR 3.2.5): only creator, name, version and the "bom" reference are recorded.
-# Where the linked SBOMs are published - TODO not decided (design doc, Publishing to Nexus).
+# Where the linked SBOMs are published - decided 2026-12-16: Nexus, next to the jars. TODO the URL entries.
 # Without an entry the link is a BOM-Link URN (urn:cdx:serial/version) of the linked SBOM, plus its SHA-512.
 [links]
 
 
 [licences.components]
-# Archive: code EUPL-1.2 or later, documentation CC BY-NC-ND 4.0 (LICENSE). TODO same pom licence question as the jars.
-"pkg:maven/com.evolveum.midpoint/dist@" = { declared = "EUPL-1.2+ AND CC-BY-NC-ND-4.0", concluded = "EUPL-1.2+ AND CC-BY-NC-ND-4.0" }
-# Own scripts. TODO samples: LICENSE puts documentation under CC BY-NC-ND 4.0 - are sample scripts code (EUPL) or documentation?
+# Archive: code EUPL-1.2 or later, documentation CC BY-NC-ND 4.0 (LICENSE); the sample files that are part of the root
+# (doc/samples, midpoint-samples) Apache-2.0. EUPL-1.2+ kept in the BSI SBOM (decided 2026-12-16), the pom value is open.
+"pkg:maven/com.evolveum.midpoint/dist@" = { declared = "EUPL-1.2+ AND CC-BY-NC-ND-4.0 AND Apache-2.0", concluded = "EUPL-1.2+ AND CC-BY-NC-ND-4.0 AND Apache-2.0" }
+# Own scripts (bin/, doc/config).
 "pkg:generic/evolveum/midpoint-dist/" = { declared = "EUPL-1.2+", concluded = "EUPL-1.2+" }
+# Sample scripts: the midpoint-samples repository is Apache-2.0 (LICENSE, pom, headers in resources/cmd/*.sh) - D13.
+"pkg:generic/evolveum/midpoint-dist/doc/samples/" = { declared = "Apache-2.0", concluded = "Apache-2.0" }
 
 
 # Source code URI (TR 5.2.4) -> externalReferences[source-distribution]. Not on Maven, no sources jar: the repository
