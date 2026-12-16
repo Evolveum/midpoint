@@ -1,0 +1,49 @@
+<!--
+  ~ Copyright (C) 2026 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  ~
+  -->
+
+<!--
+  A role that allows modifying users, but a deny authorization denies `assignment/activation/administrativeStatus`,
+  i.e. an item nested more than one level below a multi-valued container. Modifying the item must be denied
+  also when the delta targets its parent container value by ID (e.g. `assignment/[1]/activation`).
+-->
+<role oid="0b6a9f1e-3c2d-4e8a-9f7b-5d4c3b2a1e09"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3">
+    <name>Modify Deny Assignment Administrative Status</name>
+
+    <!-- read users so the actor can see them -->
+    <authorization>
+        <name>read</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object><type>UserType</type></object>
+    </authorization>
+
+    <!-- allow modify (request phase), no item constraints -->
+    <authorization>
+        <name>allow-modify-request</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+
+    <!-- deny modify (request phase) for the nested item -->
+    <authorization>
+        <name>deny-modify-request-assignment-administrative-status</name>
+        <decision>deny</decision>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+        <item>assignment/activation/administrativeStatus</item>
+    </authorization>
+
+    <!-- execution phase: let the request actually execute -->
+    <authorization>
+        <name>modify-execution</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>execution</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+</role>
