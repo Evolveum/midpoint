@@ -34,6 +34,9 @@ Overall, midPoint 4.10 opens up the world of identity management and governance 
 {% include release-dedication.html content=dedicationContent %}
 ++++
 
+== Changes With Respect To Version 4.10.6
+* Fixed download report file extension. See bug:MID-11312[].
+
 == Changes With Respect To Version 4.10.5
 * Account activation now uses a dedicated authentication sequence and a one-time link.
 This is mainly used when password hashing is enabled.
