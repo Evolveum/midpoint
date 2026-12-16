@@ -13,6 +13,7 @@ import static com.evolveum.midpoint.certification.api.OutcomeUtils.normalizeToNu
 import static com.evolveum.midpoint.certification.api.OutcomeUtils.toUri;
 import static com.evolveum.midpoint.schema.util.CertCampaignTypeUtil.norm;
 import static com.evolveum.midpoint.schema.util.ObjectTypeUtil.toShortString;
+import static com.evolveum.midpoint.util.MiscUtil.or0;
 import static com.evolveum.midpoint.xml.ns._public.common.common_3.AbstractWorkItemType.F_ASSIGNEE_REF;
 import static com.evolveum.midpoint.xml.ns._public.common.common_3.AbstractWorkItemType.F_ESCALATION_LEVEL;
 import static com.evolveum.midpoint.xml.ns._public.common.common_3.AccessCertificationCampaignType.F_CASE;
@@ -47,6 +48,7 @@ import com.evolveum.midpoint.schema.util.cases.WorkItemTypeUtil;
 import com.evolveum.midpoint.security.api.MidPointPrincipal;
 import com.evolveum.midpoint.security.api.SecurityContextManager;
 import com.evolveum.midpoint.task.api.Task;
+import com.evolveum.midpoint.util.LocalizableMessageBuilder;
 import com.evolveum.midpoint.util.exception.ObjectAlreadyExistsException;
 import com.evolveum.midpoint.util.exception.ObjectNotFoundException;
 import com.evolveum.midpoint.util.exception.SchemaException;
@@ -94,6 +96,18 @@ public class AccCertCaseOperationsHelper {
 
         ObjectReferenceType responderRef = ObjectTypeUtil.createObjectRef(securityContextManager.getPrincipal().getFocus());
         XMLGregorianCalendar now = clock.currentTimeXMLGregorianCalendar();
+
+        // A closed work item must not accept decisions, e.g. after the stage was closed before its deadline.
+        String notOpenReason = getReasonWhyNotOpenForDecision(workItemInContext.workItem(), campaign);
+        if (notOpenReason != null) {
+            result.recordWarning("Cannot record decision on work item " + complexWorkItemId + ": " + notOpenReason);
+            result.setUserFriendlyMessage(
+                    new LocalizableMessageBuilder()
+                            .key("AccCertCaseOperationsHelper.cannotRecordDecisionOnClosedWorkItem")
+                            .fallbackMessage("Cannot record decision, the work item is closed or the review stage is no longer open.")
+                            .build());
+            return;
+        }
         ItemPath workItemPath = ItemPath.create(F_CASE, caseId, F_WORK_ITEM, workItemId);
         Collection<ItemDelta<?,?>> deltaList = prismContext.deltaFor(AccessCertificationCampaignType.class)
                 .item(workItemPath.append(AccessCertificationWorkItemType.F_OUTPUT))
@@ -115,6 +129,31 @@ public class AccCertCaseOperationsHelper {
                 .asItemDeltas());
 
         updateHelper.modifyObjectPreAuthorized(AccessCertificationCampaignType.class, campaignOid, deltaList, task, result);
+    }
+
+    /**
+     * Returns null if a decision can be recorded on the work item; otherwise, the reason why not.
+     *
+     * Stage and campaign close should always set `closeTimestamp`, so that check is the one that normally applies.
+     * The other checks are safety nets for inconsistent data.
+     */
+    private static String getReasonWhyNotOpenForDecision(
+            AccessCertificationWorkItemType workItem, AccessCertificationCampaignType campaign) {
+        if (workItem.getCloseTimestamp() != null) {
+            return "the work item was closed at " + workItem.getCloseTimestamp();
+        }
+        if (campaign.getState() != AccessCertificationCampaignStateType.IN_REVIEW_STAGE) {
+            return "the campaign is not in a review stage (state: " + campaign.getState() + ")";
+        }
+        if (or0(workItem.getStageNumber()) != or0(campaign.getStageNumber())) {
+            return "the work item is not in the current stage (current stage: " + or0(campaign.getStageNumber())
+                    + ", work item stage: " + or0(workItem.getStageNumber()) + ")";
+        }
+        if (norm(workItem.getIteration()) != norm(campaign.getIteration())) {
+            return "the work item is not in the current iteration (current iteration: " + norm(campaign.getIteration())
+                    + ", work item iteration: " + norm(workItem.getIteration()) + ")";
+        }
+        return null;
     }
 
     // TODO temporary implementation - should be done somehow in batches in order to improve performance
