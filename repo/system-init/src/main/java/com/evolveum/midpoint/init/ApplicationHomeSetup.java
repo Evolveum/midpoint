@@ -38,6 +38,10 @@ class ApplicationHomeSetup {
 
         createMidpointHomeDirectories();
         setupMidpointHomeDirectory();
+        new BundledConnectorSetup(
+                midPointHomePath.resolve("connid-connectors"),
+                midPointHomePath.resolve("tmp"))
+                .extract();
     }
 
     private void printToSysout(String message) {
