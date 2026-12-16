@@ -57,6 +57,7 @@ import com.evolveum.midpoint.test.TestObject;
 import com.evolveum.midpoint.util.MiscUtil;
 import com.evolveum.midpoint.util.exception.*;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
+import com.evolveum.prism.xml.ns._public.types_3.ProtectedStringType;
 
 /**
  * @author semancik
@@ -181,6 +182,38 @@ public class TestSecurityAdvanced extends AbstractInitializedSecurityTest {
     private static final TestObject<RoleType> ROLE_MODIFY_EXCEPT_CREDENTIALS_NESTED =
             TestObject.file(TEST_DIR, "role-modify-except-credentials-nested.xml", "c4f6a8c0-e2b4-4c6d-9a1e-3d5f7b9c1e2f");
 
+    /**
+     * Role that allows modifying users, with a {@code deny} authorization that excludes only the
+     * {@code description} item (i.e. every other item is denied). Used to verify the item-level
+     * handling of a deny authorization with {@code exceptItem} (see
+     * {@link #test410AutzDenyExceptItemMultiItemDelta()}).
+     */
+    private static final TestObject<RoleType> ROLE_MODIFY_DENY_EXCEPT_DESCRIPTION =
+            TestObject.file(TEST_DIR, "role-modify-deny-except-description.xml", "d5e6f7a8-b9c0-4d1e-8f2a-3b4c5d6e7f80");
+
+    /**
+     * Role that allows modifying users, but denies {@code credentials} container. Verifies handling of a deny
+     * authorization on containers (see {@link #test420AutzDenyOnContainer()}).
+     */
+    private static final TestObject<RoleType> ROLE_MODIFY_DENY_CREDENTIALS =
+            TestObject.file(TEST_DIR, "role-modify-deny-on-container.xml", "268f9777-a2ee-4dd5-a988-3d8be8e59f87");
+
+    /**
+     * Role that allows modifying users, but denies some nested items ({@code activation/administrativeStatus},
+     * {@code credentials/password/value}, {@code assignment/activation}). See {@link #test430AutzDenySubItemViaParentContainer()},
+     * {@link #test431AutzDenySubItemViaParentCredentialsContainer()} and {@link #test440AutzDenySubItemWithContainerId()}.
+     */
+    private static final TestObject<RoleType> ROLE_MODIFY_DENY_SUB_ITEMS =
+            TestObject.file(TEST_DIR, "role-modify-deny-sub-items.xml", "7d1c9a52-4e3b-4f6a-9b8e-2a5c7d9e1f30");
+
+    /**
+     * Role that allows modifying users, but denies {@code assignment/activation/administrativeStatus}.
+     * See {@link #test441AutzDenyNestedSubItemViaParentContainerWithId()}.
+     */
+    private static final TestObject<RoleType> ROLE_MODIFY_DENY_ASSIGNMENT_ADMINISTRATIVE_STATUS =
+            TestObject.file(TEST_DIR, "role-modify-deny-assignment-administrative-status.xml",
+                    "0b6a9f1e-3c2d-4e8a-9f7b-5d4c3b2a1e09");
+
     private static final TestObject<TaskType> TASK_TEMPLATE_DUMMY = TestObject.file(
             TEST_DIR, "task-template-dummy.xml", "cb97aba7-c581-4f1e-a099-255a63530655");
 
@@ -219,12 +252,16 @@ public class TestSecurityAdvanced extends AbstractInitializedSecurityTest {
         repoAdd(ROLE_MANY_SHADOW_OWNER_AUTZ, initResult);
         repoAdd(ROLE_MODIFY_EXCEPT_ITEM_PLUS_ITEM, initResult);
         repoAdd(ROLE_MODIFY_EXCEPT_CREDENTIALS_NESTED, initResult);
+        repoAdd(ROLE_MODIFY_DENY_EXCEPT_DESCRIPTION, initResult);
+        repoAdd(ROLE_MODIFY_DENY_CREDENTIALS, initResult);
+        repoAdd(ROLE_MODIFY_DENY_SUB_ITEMS, initResult);
+        repoAdd(ROLE_MODIFY_DENY_ASSIGNMENT_ADMINISTRATIVE_STATUS, initResult);
 
         initTestObjects(initTask, initResult,
                 TASK_TEMPLATE_DUMMY); // intentionally in non-raw mode
     }
 
-    private static final int NUMBER_OF_IMPORTED_ROLES = 25;
+    private static final int NUMBER_OF_IMPORTED_ROLES = 29;
     private static final int NUMBER_OF_IMPORTED_TASKS = 2;
 
     protected int getNumberOfRoles() {
@@ -3597,6 +3634,239 @@ public class TestSecurityAdvanced extends AbstractInitializedSecurityTest {
         asAdministrator((task, result) -> {
             modifyUserReplace(USER_LECHUCK.oid, UserType.F_GIVEN_NAME, task, result);
         });
+    }
+
+    /**
+     * A {@code deny} authorization with {@code exceptItem} should deny a modify operation whose
+     * delta contains both an excluded item and a non-excluded item, because the non-excluded item
+     * is not permitted.
+     */
+    @Test
+    public void test410AutzDenyExceptItemMultiItemDelta() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_DENY_EXCEPT_DESCRIPTION.oid);
+        login(USER_JACK_USERNAME);
+
+        when();
+
+        // A single non-excluded item is denied.
+        assertDeny("modify lechuck emailAddress",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_EMAIL_ADDRESS, task, result, "test@example.com"));
+
+        // The excluded item (description) alone is allowed.
+        assertAllow("modify lechuck description",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_DESCRIPTION, task, result, "some description"));
+
+        // A delta containing both the excluded item (description) and a non-excluded item
+        // (emailAddress) must be denied, since the non-excluded item is not permitted.
+        assertDeny("modify lechuck description and emailAddress",
+                (task, result) -> {
+                    ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                            .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                    delta.addModificationReplaceProperty(UserType.F_DESCRIPTION, "some description");
+                    delta.addModificationReplaceProperty(UserType.F_EMAIL_ADDRESS, "test@example.com");
+                    modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+                });
+
+        // Restore lechuck's state so other tests are not affected.
+        asAdministrator((task, result) -> {
+            modifyUserReplace(USER_LECHUCK.oid, UserType.F_EMAIL_ADDRESS, task, result);
+            modifyUserReplace(USER_LECHUCK.oid, UserType.F_DESCRIPTION, task, result);
+        });
+    }
+
+    /**
+     * A {@code deny} authorization on a container should deny a modify operation also on its children.
+     */
+    @Test
+    public void test420AutzDenyOnContainer() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_DENY_CREDENTIALS.oid);
+        login(USER_JACK_USERNAME);
+
+        when();
+
+        assertAllow("modify lechuck emailAddress",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_EMAIL_ADDRESS, task, result, "test@example.com"));
+
+        final ProtectedStringType passwordValue = new ProtectedStringType().clearValue("some password");
+        final PasswordType password = new PasswordType().value(passwordValue);
+        // A delta containing whole container is denied.
+        assertDeny("modify lechuck credentials",
+                (task, result) -> {
+                    ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                            .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                    delta.addModificationReplaceContainer(UserType.F_CREDENTIALS,
+                            new CredentialsType().password(password).asPrismContainerValue());
+                    modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+                });
+
+        // The denied container child item (password) is denied.
+        assertDeny("modify lechuck password",
+                (task, result) -> modifyUserReplace(USER_LECHUCK.oid, ItemPath.create(UserType.F_CREDENTIALS,
+                                CredentialsType.F_PASSWORD, PasswordType.F_VALUE), task, result, passwordValue));
+
+        // Restore lechuck's state so other tests are not affected.
+        asAdministrator((task, result) -> {
+            modifyUserReplace(USER_LECHUCK.oid, UserType.F_EMAIL_ADDRESS, task, result);
+        });
+    }
+
+    /**
+     * A {@code deny} authorization on a nested item must deny also a modify operation that replaces
+     * the whole parent container (carrying the denied item in its value).
+     */
+    @Test
+    public void test430AutzDenySubItemViaParentContainer() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_DENY_SUB_ITEMS.oid);
+        login(USER_JACK_USERNAME);
+
+        try {
+            when();
+
+            // Sanity: unrelated item is allowed.
+            assertAllow("modify lechuck emailAddress",
+                    (task, result) -> modifyUserReplace(USER_LECHUCK.oid, UserType.F_EMAIL_ADDRESS, task, result, "test@example.com"));
+
+            // Sanity: the denied item itself is denied.
+            assertDeny("modify lechuck activation/administrativeStatus",
+                    (task, result) -> modifyUserReplace(USER_LECHUCK.oid, SchemaConstants.PATH_ACTIVATION_ADMINISTRATIVE_STATUS,
+                            task, result, ActivationStatusType.DISABLED));
+
+            // Replacing the parent container (activation) carrying the denied item must be denied as well.
+            assertDeny("replace lechuck activation container",
+                    (task, result) -> {
+                        ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                                .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                        delta.addModificationReplaceContainer(UserType.F_ACTIVATION,
+                                new ActivationType().administrativeStatus(ActivationStatusType.DISABLED)
+                                        .asPrismContainerValue());
+                        modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+                    });
+        } finally {
+            // Restore lechuck's state so other tests are not affected.
+            asAdministrator((task, result) -> {
+                modifyUserReplace(USER_LECHUCK.oid, UserType.F_EMAIL_ADDRESS, task, result);
+                modifyUserReplace(USER_LECHUCK.oid, SchemaConstants.PATH_ACTIVATION_ADMINISTRATIVE_STATUS, task, result);
+            });
+        }
+    }
+
+    /**
+     * A {@code deny} authorization on {@code credentials/password/value} must deny also a modify operation that
+     * replaces the whole {@code credentials} container (carrying the password value).
+     */
+    @Test
+    public void test431AutzDenySubItemViaParentCredentialsContainer() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_DENY_SUB_ITEMS.oid);
+        login(USER_JACK_USERNAME);
+
+        final ProtectedStringType passwordValue = new ProtectedStringType().clearValue("some password");
+        try {
+            when();
+
+            // Sanity: the denied item itself is denied.
+            assertDeny("modify lechuck credentials/password/value",
+                    (task, result) -> modifyUserReplace(USER_LECHUCK.oid, ItemPath.create(UserType.F_CREDENTIALS,
+                            CredentialsType.F_PASSWORD, PasswordType.F_VALUE), task, result, passwordValue));
+
+            // Replacing the credentials container carrying the denied password value must be denied as well.
+            assertDeny("replace lechuck credentials container",
+                    (task, result) -> {
+                        ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                                .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                        delta.addModificationReplaceContainer(UserType.F_CREDENTIALS,
+                                new CredentialsType().password(new PasswordType().value(passwordValue))
+                                        .asPrismContainerValue());
+                        modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+                    });
+        } finally {
+            // Restore lechuck's state so other tests are not affected.
+            asAdministrator((task, result) -> {
+                ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                        .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                delta.addModificationReplaceContainer(UserType.F_CREDENTIALS);
+                modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+            });
+        }
+    }
+
+    /**
+     * A {@code deny} authorization on a nested item of a multi-valued container (e.g. {@code assignment/activation})
+     * must deny a modify operation whose delta path contains the container value ID (e.g. {@code assignment/[1]/activation}).
+     */
+    @Test
+    public void test440AutzDenySubItemWithContainerId() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_DENY_SUB_ITEMS.oid);
+        Long assignmentId = getUser(USER_LECHUCK.oid).asObjectable().getAssignment().get(0).getId();
+        assertThat(assignmentId).as("lechuck's assignment id").isNotNull();
+        ItemPath administrativeStatusPath = ItemPath.create(UserType.F_ASSIGNMENT, assignmentId,
+                AssignmentType.F_ACTIVATION, ActivationType.F_ADMINISTRATIVE_STATUS);
+        login(USER_JACK_USERNAME);
+
+        try {
+            when();
+
+            assertDeny("modify lechuck assignment/[id]/activation/administrativeStatus",
+                    (task, result) -> modifyUserReplace(USER_LECHUCK.oid, administrativeStatusPath,
+                            task, result, ActivationStatusType.DISABLED));
+        } finally {
+            // Restore lechuck's state so other tests are not affected.
+            asAdministrator((task, result) -> modifyUserReplace(USER_LECHUCK.oid, administrativeStatusPath, task, result));
+        }
+    }
+
+    /**
+     * A {@code deny} authorization on {@code assignment/activation/administrativeStatus} must deny a modify operation
+     * that replaces the parent container value addressed by ID ({@code assignment/[id]/activation}) with a value
+     * carrying the denied item.
+     */
+    @Test
+    public void test441AutzDenyNestedSubItemViaParentContainerWithId() throws Exception {
+        given();
+        cleanupAutzTest(USER_JACK_OID);
+        assignRole(USER_JACK_OID, ROLE_MODIFY_DENY_ASSIGNMENT_ADMINISTRATIVE_STATUS.oid);
+        Long assignmentId = getUser(USER_LECHUCK.oid).asObjectable().getAssignment().get(0).getId();
+        assertThat(assignmentId).as("lechuck's assignment id").isNotNull();
+        ItemPath activationPath = ItemPath.create(UserType.F_ASSIGNMENT, assignmentId, AssignmentType.F_ACTIVATION);
+        login(USER_JACK_USERNAME);
+
+        try {
+            when();
+
+            // Sanity: the denied item itself is denied.
+            assertDeny("modify lechuck assignment/[id]/activation/administrativeStatus",
+                    (task, result) -> modifyUserReplace(USER_LECHUCK.oid,
+                            activationPath.append(ActivationType.F_ADMINISTRATIVE_STATUS),
+                            task, result, ActivationStatusType.DISABLED));
+
+            // Replacing the parent container value (addressed by ID) carrying the denied item must be denied as well.
+            assertDeny("replace lechuck assignment/[id]/activation container",
+                    (task, result) -> {
+                        ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                                .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                        delta.addModificationReplaceContainer(activationPath,
+                                new ActivationType().administrativeStatus(ActivationStatusType.DISABLED)
+                                        .asPrismContainerValue());
+                        modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+                    });
+        } finally {
+            // Restore lechuck's state so other tests are not affected.
+            asAdministrator((task, result) -> {
+                ObjectDelta<UserType> delta = prismContext.deltaFactory().object()
+                        .createEmptyModifyDelta(UserType.class, USER_LECHUCK.oid);
+                delta.addModificationReplaceContainer(activationPath);
+                modelService.executeChanges(MiscSchemaUtil.createCollection(delta), null, task, result);
+            });
+        }
     }
 
     private <R extends AbstractRoleType> void assertSearchByNonPermittedItems(Class<R> type, String message, String... expectedOids) throws Exception {

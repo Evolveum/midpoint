@@ -1,0 +1,49 @@
+<!--
+  ~ Copyright (c) 2010-2026 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  -->
+
+<!--
+  A role that allows modifying users, but a deny authorization denies `credentials` container. The net effect is that
+  only `description` may be modified; all other items are denied.
+-->
+<role oid="268f9777-a2ee-4dd5-a988-3d8be8e59f87"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3">
+    <name>Modify Deny Credentials Container</name>
+
+    <!-- read users so the actor can see them -->
+    <authorization>
+        <name>read</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object><type>UserType</type></object>
+    </authorization>
+
+    <!-- allow modify (request phase), no item constraints -->
+    <authorization>
+        <name>allow-modify-request</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+
+    <!-- deny modify (request phase) for `credentials` container -->
+    <authorization>
+        <name>deny-modify-request-except-description</name>
+        <decision>deny</decision>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+        <item>credentials</item>
+    </authorization>
+
+    <!-- execution phase: let the request actually execute -->
+    <authorization>
+        <name>modify-execution</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>execution</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+</role>

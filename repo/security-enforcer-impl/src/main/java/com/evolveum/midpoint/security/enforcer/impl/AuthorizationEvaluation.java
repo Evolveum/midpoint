@@ -24,10 +24,7 @@ import com.evolveum.axiom.concepts.Lazy;
 import com.evolveum.midpoint.prism.PrismContainerValue;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.PrismValue;
-import com.evolveum.midpoint.prism.delta.ItemDelta;
 import com.evolveum.midpoint.prism.delta.ObjectDelta;
-import com.evolveum.midpoint.prism.path.ItemPath;
-import com.evolveum.midpoint.prism.path.PathSet;
 import com.evolveum.midpoint.prism.util.ObjectDeltaObject;
 import com.evolveum.midpoint.prism.xml.XsdTypeMapper;
 import com.evolveum.midpoint.repo.common.expression.ExpressionUtil;
@@ -36,7 +33,6 @@ import com.evolveum.midpoint.schema.expression.VariablesMap;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.selector.eval.ObjectFilterExpressionEvaluator;
 import com.evolveum.midpoint.schema.selector.spec.ValueSelector;
-import com.evolveum.midpoint.schema.util.MiscSchemaUtil;
 import com.evolveum.midpoint.security.api.Authorization;
 import com.evolveum.midpoint.security.enforcer.api.AbstractAuthorizationParameters;
 import com.evolveum.midpoint.security.enforcer.api.AuthorizationParameters;
@@ -47,11 +43,15 @@ import com.evolveum.midpoint.security.enforcer.impl.SecurityTraceEvent.Authoriza
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.util.MiscUtil;
 import com.evolveum.midpoint.util.QNameUtil;
-import com.evolveum.midpoint.util.exception.*;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.AuthorizationLimitationsType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.FocusType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.ObjectType;
-import com.evolveum.midpoint.xml.ns._public.common.common_3.OrderConstraintsType;
+import com.evolveum.midpoint.util.exception.CommunicationException;
+import com.evolveum.midpoint.util.exception.ConfigurationException;
+import com.evolveum.midpoint.util.exception.ExpressionEvaluationException;
+import com.evolveum.midpoint.util.exception.NotHereAssertionError;
+import com.evolveum.midpoint.util.exception.ObjectNotFoundException;
+import com.evolveum.midpoint.util.exception.SchemaException;
+import com.evolveum.midpoint.util.exception.SecurityViolationException;
+import com.evolveum.midpoint.util.exception.SubscriptionComplianceException;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
 /**
  * Evaluates given {@link Authorization} either for the applicability to the current situation, represented by action
@@ -365,17 +365,17 @@ public class AuthorizationEvaluation {
     }
 
     /** Returns `true` if the items specified by the authorization match the given parameters (delta or object). */
-    ItemsMatchResult matchesOnItems(@NotNull AbstractAuthorizationParameters params) throws SchemaException {
+    ItemsMatchResult matchesDenyOnItems(@NotNull AbstractAuthorizationParameters params) throws SchemaException {
         if (params instanceof AuthorizationParameters<?, ?> objectParams) {
-            return matchesOnItems(getValue(objectParams.getOldObject()), objectParams.getDelta());
+            return matchesDenyOnItems(getValue(objectParams.getOldObject()), objectParams.getDelta());
         } else if (params instanceof ValueAuthorizationParameters<?> valueParams) {
-            return matchesOnItems(valueParams.getValue(), null);
+            return matchesDenyOnItems(valueParams.getValue(), null);
         } else {
             throw new NotHereAssertionError();
         }
     }
 
-    private ItemsMatchResult matchesOnItems(PrismValue value, ObjectDelta<? extends ObjectType> delta)
+    private ItemsMatchResult matchesDenyOnItems(PrismValue value, ObjectDelta<? extends ObjectType> delta)
             throws SchemaException {
         var positiveItemPaths = authorization.getItems();
         if (positiveItemPaths.isEmpty()) {
@@ -383,58 +383,38 @@ public class AuthorizationEvaluation {
             if (negativeItemPaths.isEmpty()) {
                 return ItemsMatchResult.positive("no item constraints -> applicable to all items");
             } else {
-                return matchesOnItems(value, delta, negativeItemPaths, false);
+                return matchesDenyOnItems(value, delta, DenyAuthorizationItemMatcher.forExcludedPaths(negativeItemPaths));
             }
         } else {
-            return matchesOnItems(value, delta, positiveItemPaths, true);
+            return matchesDenyOnItems(value, delta, DenyAuthorizationItemMatcher.forIncludedPaths(positiveItemPaths));
         }
     }
 
-    /**
-     * @param positive True if the `itemPaths` denote those _included_ (i.e. others are excluded); false if those paths
-     * are _excluded_ (i.e. others are included).
-     */
-    private static ItemsMatchResult matchesOnItems(
+    /** Evaluates the item constraints of the authorization using the given {@code matcher}. */
+    private static ItemsMatchResult matchesDenyOnItems(
             PrismValue value,
             ObjectDelta<? extends ObjectType> delta,
-            PathSet itemPaths,
-            boolean positive)
+            DenyAuthorizationItemMatcher matcher)
             throws SchemaException {
-        for (ItemPath itemPath : itemPaths) {
-            if (delta != null) {
-                ItemDelta<?, ?> itemDelta = delta.findItemDelta(itemPath);
-                if (itemDelta != null && !itemDelta.isEmpty()) {
-                    if (positive) {
-                        return ItemsMatchResult.positive("applicable delta item '%s'", itemPath);
-                    } else {
-                        return ItemsMatchResult.negative("excluded delta item '%s'", itemPath);
-                    }
-                }
-            } else if (value != null) {
-                if (containsItem(value, itemPath)) {
-                    if (positive) {
-                        return ItemsMatchResult.positive("applicable object item '%s'", itemPath);
-                    } else {
-                        return ItemsMatchResult.negative("excluded object item '%s'", itemPath);
-                    }
-                }
+        final DenyAuthorizationItemMatcher.ItemMatchOutcome outcome;
+        if (delta != null && delta.isModify()) {
+            outcome = matcher.matchModifyDelta(delta);
+        } else {
+            final PrismValue objectValue;
+            if (delta != null && delta.isAdd()) {
+                final PrismObject<?> objectToAdd = delta.getObjectToAdd();
+                objectValue = objectToAdd != null ? objectToAdd.getValue() : null;
+            } else {
+                objectValue = value;
             }
+            if (!(objectValue instanceof PrismContainerValue<?> containerValue)) {
+                throw new NotHereAssertionError();
+            }
+            outcome = matcher.matchObject(containerValue);
         }
-        if (positive) {
-            return ItemsMatchResult.negative("no applicable item");
-        } else {
-            return ItemsMatchResult.positive("no excluded item");
-        }
-    }
-
-    private static boolean containsItem(@NotNull PrismValue value, @NotNull ItemPath itemPath) throws SchemaException {
-        if (itemPath.isEmpty()) {
-            return true;
-        } else if (value instanceof PrismContainerValue<?> pcv) {
-            return pcv.containsItem(itemPath, false);
-        } else {
-            return false;
-        }
+        return outcome.matchedPath()
+                .map(matched -> ItemsMatchResult.positive("applicable item '%s'", matched))
+                .orElse(ItemsMatchResult.negative("excluded items '%s'", outcome.unmatchedPaths()));
     }
 
     ObjectFilterExpressionEvaluator createFilterEvaluator(String desc) {

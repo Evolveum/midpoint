@@ -1,0 +1,49 @@
+<!--
+  ~ Copyright (c) 2010-2026 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  -->
+
+<!--
+  A role that allows modifying users, but a deny authorization excludes only the `description`
+  item. The net effect is that only `description` may be modified; all other items are denied.
+-->
+<role oid="d5e6f7a8-b9c0-4d1e-8f2a-3b4c5d6e7f80"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3">
+    <name>Modify Deny Except Description</name>
+
+    <!-- read users so the actor can see them -->
+    <authorization>
+        <name>read</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object><type>UserType</type></object>
+    </authorization>
+
+    <!-- allow modify (request phase), no item constraints -->
+    <authorization>
+        <name>allow-modify-request</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+
+    <!-- deny modify (request phase) for every item except `description` -->
+    <authorization>
+        <name>deny-modify-request-except-description</name>
+        <decision>deny</decision>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+        <exceptItem>description</exceptItem>
+    </authorization>
+
+    <!-- execution phase: let the request actually execute -->
+    <authorization>
+        <name>modify-execution</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>execution</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+</role>
