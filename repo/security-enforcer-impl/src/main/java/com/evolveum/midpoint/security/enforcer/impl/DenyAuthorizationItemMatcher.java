@@ -10,9 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import com.evolveum.midpoint.prism.Item;
+import com.evolveum.midpoint.prism.PrismContainer;
 import com.evolveum.midpoint.prism.PrismContainerValue;
 import com.evolveum.midpoint.prism.delta.ContainerDelta;
 import com.evolveum.midpoint.prism.delta.ItemDelta;
@@ -103,7 +107,7 @@ class DenyAuthorizationItemMatcher {
         // Here we misuse the `walk` method a bit. It's not the most optimal approach, because it does not
         // short circuit immediately, i.e., even if match is found, the siblings are processed (but are not
         // recursed into). But it is quite concise and straight forward.
-        value.walk(
+        walk(value,
                 (path, consumed) -> !anyMatch.get(),
                 path -> {
                     final boolean match = this.pathMatcher.test(path);
@@ -135,6 +139,25 @@ class DenyAuthorizationItemMatcher {
 
     /** The result of a match: the decision and the paths collected for tracing. */
     record ItemMatchOutcome(Optional<ItemPath> matchedPath, List<ItemPath> unmatchedPaths) {
+    }
+
+
+    private static void walk(PrismContainerValue<?> container, BiPredicate<? super ItemPath, Boolean> descendPredicate,
+            Predicate<? super ItemPath> consumePredicate, Consumer<? super Item<?, ?>> itemConsumer) {
+        for (Item<?, ?> item : container.getItems()) {
+            final ItemPath itemPath = item.getPath().removeIds();
+            final boolean consume = consumePredicate.test(itemPath);
+            if (consume) {
+                itemConsumer.accept(item);
+            }
+            if (descendPredicate.test(itemPath, consume)) {
+                if (item instanceof PrismContainer<?> innerContainer) {
+                    for (PrismContainerValue<?> v : innerContainer.getValues()) {
+                        walk(v, descendPredicate, consumePredicate, itemConsumer);
+                    }
+                }
+            }
+        }
     }
 
 }
