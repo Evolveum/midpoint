@@ -95,6 +95,6 @@ Therefore you have to use list literal (`[]`) when passing multiple arguments to
 
 == See Also
 
-* xref:../introduction/[MidPoint Expression Language Introduction]
+* xref:/midpoint/reference/expressions/expressions/script/mel/[MidPoint Expression Language Introduction]
 * xref:../specification/[MidPoint Expression Language Specification]
 * xref:/midpoint/reference/diag/troubleshooting/mappings/[Troubleshooting Mappings]
