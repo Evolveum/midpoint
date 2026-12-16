@@ -29,8 +29,7 @@ The {release-version} release brings security, stability, and miscellaneous bug 
 ++++
 
 == Changes with Respect To Version 4.8.15
-
-// TODO
+* Fixed an organization tree view in Role catalog after "Roles of teammate" was used. See bug:MID-13481[].
 
 == Changes with Respect To Version 4.8.14
 * Account activation now uses a dedicated authentication sequence and a one-time link.
