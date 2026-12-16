@@ -15,7 +15,7 @@ MidPoint Expression Language (MEL) is an expression language designed to support
 This page provides detailed description of the language.
 It is meant to be a reference documentation of the language.
 
-TIP: See xref:../introduction/[MEL Introduction] for a step-by-step introduction to MEL language.
+TIP: See xref:/midpoint/reference/expressions/expressions/script/mel/[] for a step-by-step introduction to MEL language.
 If you are used to create Groovy scripts, xref:../migration/[MEL Migration Guide] may be a good start.
 
 == Literals
@@ -3618,7 +3618,7 @@ MEL expressions are living in their own safe little world.
 
 == See Also
 
-* xref:../introduction/[MidPoint Expression Language Introduction]
+* xref:/midpoint/reference/expressions/expressions/script/mel/[MidPoint Expression Language Introduction]
 * xref:../migration/[MEL Migration Guide]
 * link:https://cel.dev/[Common Expression Language]
 * link:https://github.com/google/cel-spec/blob/master/doc/langdef.md[CEL Language Specification]
