@@ -49,7 +49,8 @@ Windows is supported for production deployments only in LTS releases, see xref:/
 Services `Internal`, `User entry`, `Artificial intelligence` and `System intelligence` now have the `Value origin` archetype, service `Identity recovery` has the `System service` archetype.
 This makes their purpose clear and separates them from other services, e.g. applications.
 Existing deployments have to import these five service objects again to get the archetypes assigned. See bug:MID-11202[].
-
+* Fixed item-level authorization bypass in combined authorizations. See xref:/midpoint/security/advisories/030-item-authorization-bypass-in-combined-authorizations/[security advisory 30].
+* Updated ConnId Connector Framework to 1.7.2.0.
 
 == Changes With Respect to Version 4.11.0
 
@@ -547,7 +548,7 @@ We reserve the right not to support customized web browsers.
 | Web container
 
 | ConnId
-| 1.7.0.0-M0
+| 1.7.2.0
 | ConnId Connector Framework
 
 | xref:/connectors/connectors/com.evolveum.polygon.connector.ldap.LdapConnector/[LDAP connector bundle]
