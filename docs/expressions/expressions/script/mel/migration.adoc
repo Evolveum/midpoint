@@ -650,6 +650,6 @@ Correctness of the computation depends on the assumption that functions invoked 
 
 == See Also
 
-* xref:../introduction/[MidPoint Expression Language Introduction]
+* xref:/midpoint/reference/expressions/expressions/script/mel/[MidPoint Expression Language Introduction]
 * xref:../specification/[MidPoint Expression Language Specification]
 * xref:../troubleshooting/[Troubleshooting MidPoint Expression Language]
