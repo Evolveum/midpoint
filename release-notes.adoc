@@ -1,10 +1,10 @@
 ---
 layout: release
-release-version: '4.10.6'
+release-version: '4.10.7'
 visibility: hidden
 ---
-= MidPoint 4.10 "Braille" - Update 6
-:release-version: 4.10.6
+= MidPoint 4.10 "Braille" - Update 7
+:release-version: 4.10.7
 :page-visibility: hidden
 :page-liquid:
 :page-toc: top
