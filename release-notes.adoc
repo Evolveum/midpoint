@@ -28,6 +28,7 @@ The {release-version} release brings security, stability and miscellaneous bug f
 
 == Changes with Respect To Version 4.8.15
 * Fixed an organization tree view in Role catalog after "Roles of teammate" was used. See bug:MID-13481[].
+* Fixed item-level authorization bypass in combined authorizations. See xref:/midpoint/security/advisories/030-item-authorization-bypass-in-combined-authorizations/[security advisory 30].
 
 == Changes with Respect To Version 4.8.14
 * Account activation now uses a dedicated authentication sequence and a one-time link.
