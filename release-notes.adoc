@@ -1,16 +1,14 @@
 ---
 layout: release
 release-version: '4.8.16'
-visibility: hidden
 ---
 = MidPoint 4.8 "Curie" - Update 16
 :release-version: 4.8.16
-:page-visibility: hidden
 :page-liquid:
 :page-toc: top
 
-Release {release-version} is midPoint release, code-named _Curie_.
-The {release-version} release brings security, stability, and miscellaneous bug fixes.
+Release {release-version} is a midPoint release, code-named _Curie_.
+The {release-version} release brings security, stability and miscellaneous bug fixes.
 
 ++++
 {% include release-data.html %}

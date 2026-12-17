@@ -1,12 +1,12 @@
-MidPoint 4.8 "Curie" Update 15
--------------------------------
+MidPoint 4.8 "Curie" Update 16
+------------------------------
 
-Release 4.8.15 is midPoint release code-named Curie.
-The 4.8.15 release brings security, stability and miscellaneous bugfixes.
+Release 4.8.16 is a midPoint release, code-named Curie.
+The 4.8.16 release brings security, stability and miscellaneous bug fixes.
 
-Release date: 27th November 2026
+Release date: 17th December 2026
 Release type: Long-term support release (LTS)
 End of support: 17th October 2028
 
 Please see the release notes for detailed list of changes:
-https://docs.evolveum.com/midpoint/release/4.8.15/
+https://docs.evolveum.com/midpoint/release/4.8.16/

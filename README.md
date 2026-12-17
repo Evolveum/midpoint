@@ -1,5 +1,5 @@
-MidPoint 4.8 Support Branch
----------------------------
+MidPoint 4.8 "Curie" Update 16
+------------------------------
 
 General information:
 
