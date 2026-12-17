@@ -2,26 +2,271 @@
 :page-nav-title: Module oidc
 :page-keywords: oidc, openid connect, authentication, flexible authentication
 :page-description: This section describes how to configure the OIDC authentication module in midPoint to integrate with an OpenID Connect identity provider.
+:page-toc: top
 
-This section describes how to configure the OIDC authentication module in midPoint to integrate with an OpenID Connect identity provider.
+This describes how to configure the OIDC authentication module in midPoint to integrate with an OpenID Connect identity provider.
 It does not provide security recommendations.
 Instead, the configuration should be determined by your particular security requirements.
 
+== Introduction
 
 The OIDC module allows you to use the OpenID Connect (OIDC) authentication protocol in midPoint in the following authentication scenarios:
 
-* Interactive link:/midpoint/reference/support-4.11/security/authentication/flexible-authentication/modules/oidc/gui/[GUI authentication] - Uses OIDC authentication provider to provide GUI authentication for midPoint users.
-* Incoming link:/midpoint/reference/support-4.11/security/authentication/flexible-authentication/modules/oidc/rest/[REST API authentication] - Using a token issued by an OIDC authentication provider and evaluated by midPoint.
+* Interactive *GUI authentication* - Using an OIDC authentication provider to provide GUI authentication for midPoint users.
+* Incoming *REST API authentication* - Using a token issued by an OIDC authentication provider and evaluated by midPoint.
 
 OIDC authentication providers include Keycloak, Okta, Auth0, etc.
 
-The OIDC module relies considerably on HTTPS.
+== Configuration
+
+This section describes the configuration that is common to both GUI and REST API authentication scenarios.
+Apply the configuration described here, and then extend it with the scenario-specific configuration described in the following pages:
+
+* xref:/midpoint/reference/security/authentication/flexible-authentication/modules/oidc/gui/[]
+* xref:/midpoint/reference/security/authentication/flexible-authentication/modules/oidc/rest/[]
+
+Example configurations are captured in those pages as well.
+
+The OIDC module configuration consists of the following parts applied through xref:/midpoint/reference/security/security-policy/[Security Policy configuration]:
+
+* Creating an OIDC module
+* Adding a sequence referencing the OIDC module
+
+[#create-oidc-module]
+=== Create an OIDC module
+
+The OIDC module is configured as `oidc` in the `modules` section of the `authentication` configuration.
+
+The elements of the `oidc` module configuration are described in the following table.
+
+[cols="1,1,1,1", options="header"]
+|===
+|Name | Description | Required | Type
+|`identifier`
+|Unique identifier among `module` elements.
+
+This identifier will be used to reference this module.
+|true
+|String
+
+|`client`
+|Parent element for the definition of OIDC client configuration.
+
+Multiple `client` configurations can be used.
+
+This is relevant for the xref:/midpoint/reference/security/authentication/flexible-authentication/modules/oidc/gui/[GUI configuration].
+|false
+|Complex client type
+
+|`resourceServer`
+|Contains configuration of the OIDC resource server
+
+This is relevant for the xref:/midpoint/reference/security/authentication/flexible-authentication/modules/oidc/rest/[REST configuration].
+|false
+|Complex resourceServer type
+
+|`focusType`
+|Type of object this authentication module applies to, such as `UserType` or `RoleType`.
+
+Default value is `UserType`.
+|false
+|QName
+
+|`name`
+|Unique name of the authentication module
+
+Deprecated, use `identifier` instead.
+|false
+|String
+
+|===
+
+[#create-oidc-sequence]
+=== Add a sequence referencing the OIDC module
+
+An authentication sequence defines the authentication flow for a particular channel.
+It specifies which authentication modules are used and how they participate in the authentication process.
+
+[cols="1,1,1,1", options="header"]
+|===
+
+|Name | Description | Required | Type
+
+|`identifier`
+|Unique sequence identifier. Can be used to reference the `sequence`.
+|true
+|String
+
+|`channel`
+|Specification of the channel(s) this authentication sequence applies to (GUI, REST, etc.)
+|true
+|Complex xref:#channel[channel type]
+
+|`module`
+|Specification of an authentication module used in this sequence.
+
+At least one module is required
+|true
+|Complex xref:#module[module type]
+
+|`name`
+|A short identifier for administrator diagnostics. Not meant as a user-friendly label. Must be unique.
+
+Deprecated, use `identifier` instead.
+|false
+|String
+
+|`displayName`
+|Display name of the sequence, shown for identifying the authentication sequence in the GUI.
+|false
+|String
+
+|`description`
+|Free form description (administrator comment).
+|false
+|String
+
+|`requireAssignmentTarget`
+|Required assignment target(s).
+
+The authenticated user must hold all of the listed assignment targets. If not, the authentication sequence will fail.
+
+For multiple targets, add this parameter multiple times, each time with a single value.
+
+Example use case: emergency administrator access - can only work for administrator roles.
+
+Example value: `<requireAssignmentTarget oid="00000000-0000-0000-0000-000000000004" relation="org:default" type="c:RoleType"/>`
+|false
+|ObjectReferenceType
+
+|`nodeGroup`
+|Required node group(s)
+
+The authenticated user must carry one of the listed node groups (archetypes). If none applies, the authentication sequence will fail.
+
+For multiple targets, add this parameter multiple times, each time with a single value.
+
+Example use case: Only managers can log in to the GUI, but not regular users.
+
+Example value: `<nodeGroup oid="05b6933a-b7fc-4543-b8fa-fd8b278ff9ee" relation="org:default" type="c:ArchetypeType"/>`
+|false
+|ObjectReferenceType
+
+|`focusBehaviorUpdate`
+|Controls updating of focus authentication behaviour attributes (e.g. failed login count, lockout state)
+
+Possible values:
+
+enabled - update focus authentication behaviour attributes on every login
+
+disabled - never update focus authentication behaviour attributes
+
+failureOnly - update focus authentication behaviour attributes only on failure
+
+Default value is `enabled`.
+|false
+|String
+
+|===
+
+[#channel]
+==== Available fields in `channel` section
+
+[cols="1,1,1,1", options="header"]
+|===
+
+|Name | Description | Required | Type
+
+|`channelId`
+|Name (URI) of the channel this configuration applies to.
+
+This is different for xref:/midpoint/reference/security/authentication/flexible-authentication/modules/oidc/gui/#create-oidc-sequence[GUI] and for xref:/midpoint/reference/security/authentication/flexible-authentication/modules/oidc/rest/#create-oidc-sequence[REST].
+|true
+|String
+
+|`description`
+|Free form description (administrator comment).
+|false
+|String
+
+|`default`
+|Specifies whether this sequence is the default one for the given channel.
+
+It is used, when no specific sequence is requested (e.g. via URL suffix).
+
+It is recommended to keep one default sequence for each channel in use.
+|false
+|Boolean
+
+|`urlSuffix`
+|URL suffix used to select this authentication sequence specifically.
+
+_Must not contain a slash (`/`)_.
+|true
+|String
+
+|===
+
+[#module]
+==== Available fields in `module` section
+
+[cols="1,1,1,1", options="header"]
+|===
+
+|Name | Description | Required | Type
+
+|`identifier`
+|Unique module identifier. Used to reference the module by `module` / `identifier`.
+|true
+|String
+
+|`name`
+|Reference to the authentication module name.
+
+Value must match the name of an existing authentication module.
+
+Deprecated, use `identifier` instead.
+|false
+|String
+
+|`description`
+|Free form description (administrator comment).
+|false
+|String
+
+|`order`
+|Ordering number for the module within the sequence.
+
+Modules are sorted by `order` value
+
+Modules sharing the same order may be evaluated in parallel where the authentication mechanism allows it.
+
+Default value is `100`.
+|false
+|Integer
+
+|`necessity`
+|Level of requirement for this module.
+
+Possible values are: `sufficient`, `required`, `requisite`, or `optional`.
+
+Default value is: `sufficient`.
+|false
+|String
+
+|===
+
+
+=== Configuration notes
+
+* The OIDC module relies considerably on HTTPS.
 While this may be acceptable in testing environment, in production environments, it is strongly recommended to increase security, for example, by adding the relevant keys to the midPoint's keystore file (`<midpoint-home>/keystore.jceks`).
 
-NOTE: The presence of the `../.well-known/openid-configuration` endpoint on the OIDC provider side simplifies the configuration considerably.
+* The presence of the `../.well-known/openid-configuration` endpoint on the OIDC provider side simplifies the configuration considerably.
 However, as the midPoint's OIDC module offers wide flexibility in configuration, the endpoint is not required.
 Alternatively, you can also use other OIDC edge implementations, i.e., OIDC-like providers.
 
 
 == See also
+
 * xref:/midpoint/reference/security/authentication/flexible-authentication/configuration/[Flexible Authentication]
