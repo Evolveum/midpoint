@@ -74,8 +74,8 @@
                             <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#mel</language>
                             <code><![CDATA[
                                 campaigns
-                                    .filter(campaign, stringify(campaign.state) != 'CREATED'
-                                    && stringify(campaign.state) != 'CLOSED')
+                                    .filter(campaign, stringify(campaign.state) != 'created'
+                                    && stringify(campaign.state) != 'closed')
                                     .size()
                             ]]></code>
                         </script>

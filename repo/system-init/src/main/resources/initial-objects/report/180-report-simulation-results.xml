@@ -199,7 +199,7 @@
                     <expression>
                         <script>
                             <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#mel</language>
-                            <code>metric.aggregationFunction</code>
+                            <code>format.enumLabel('SimulationMetricAggregationFunctionType', metric.aggregationFunction)</code>
                         </script>
                     </expression>
                 </export>
@@ -307,7 +307,7 @@
                         <script>
                             <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#mel</language>
                             <code>
-                                partition.scope.kind
+                                format.enumLabel('ShadowKindType', partition.scope.kind)
                             </code>
                         </script>
                     </expression>

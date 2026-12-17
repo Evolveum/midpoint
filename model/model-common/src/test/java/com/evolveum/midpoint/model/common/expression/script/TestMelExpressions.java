@@ -548,6 +548,18 @@ public class TestMelExpressions extends AbstractScriptTest {
                 "");
     }
 
+    /**
+     * Enum value is translated using the usual `Type.CONSTANT` key (also for camel-case values).
+     * Unknown value, unknown type and null fall back to the value itself.
+     */
+    @Test
+    public void testFormatEnumLabel() throws Exception {
+        executeAndAssertStringScalarExpression(
+                "expression-format-enum-label.xml",
+                createVariables(),
+                "Selection total value|foo|bar|NULL");
+    }
+
     @Test
     public void testFormatCertificationOutcomeInvalid() throws Exception {
         try {
@@ -4074,6 +4086,18 @@ public class TestMelExpressions extends AbstractScriptTest {
                         ExpressionConstants.VAR_FOCUS, null, userJack.getDefinition()
                 ),
                 false);
+    }
+
+    /** Enum property accessed as a field is a string with its schema value, as in XML (`enabled`). */
+    @Test
+    public void testAdministrativeStatusEqualsEnabled() throws Exception {
+        PrismObject<UserType> userJack = prismContext.parseObject(USER_JACK_FILE);
+        evaluateAndAssertBooleanScalarExpression(
+                "expression-administrative-status-eq-enabled.xml",
+                createVariables(
+                        ExpressionConstants.VAR_FOCUS, userJack, userJack.getDefinition()
+                ),
+                true);
     }
 
     // PATH

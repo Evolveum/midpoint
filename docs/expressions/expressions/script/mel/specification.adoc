@@ -1125,6 +1125,27 @@ Each argument is converted to string (stringified), trimmed and the result is co
 format.concatName(['Radovan', 'Semančík'])
 ----
 
+==== format.enumLabel
+
+`format.enumLabel(typeName, value)` -> string
+
+Returns a display label of an enumeration value, e.g. `ShadowKindType` value `account` gives `Account`.
+The arguments are the enumeration type name and the value as stored in midPoint.
+If no label is found, the value itself is returned (null for null).
+
+.Example
+[source,mel]
+----
+// Returns 'Account'
+format.enumLabel('ShadowKindType', 'account')
+
+// Returns 'Selection total value'
+format.enumLabel('SimulationMetricAggregationFunctionType', 'selectionTotalValue')
+
+// Returns e.g. 'Enabled'
+format.enumLabel('ActivationStatusType', focus.activation.administrativeStatus)
+----
+
 ==== format.strftime
 
 `format.strftime(timestamp, format)` -> string +

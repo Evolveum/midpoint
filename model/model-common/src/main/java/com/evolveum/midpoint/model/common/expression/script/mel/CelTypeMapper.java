@@ -418,6 +418,9 @@ public class CelTypeMapper implements CelTypeProvider  {
         if (javaValue instanceof QName qname) {
             return QNameCelValue.create(qname);
         }
+        if (javaValue instanceof TypeSafeEnum tse) {
+            return tse.value();
+        }
         if (javaValue instanceof XMLGregorianCalendar xmlCal) {
             return toInstant(xmlCal);
         }
