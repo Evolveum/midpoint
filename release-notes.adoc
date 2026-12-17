@@ -1,9 +1,11 @@
 ---
 layout: release
-release-version: '4.10.7'
+release-version: '4.10.8'
+visibility: hidden
 ---
-= MidPoint 4.10 "Braille" - Update 7
-:release-version: 4.10.7
+= MidPoint 4.10 "Braille" - Update 8
+:release-version: 4.10.8
+:page-visibility: hidden
 :page-liquid:
 :page-toc: top
 
@@ -31,6 +33,10 @@ Overall, midPoint 4.10 opens up the world of identity management and governance 
 {% endcapture %}
 {% include release-dedication.html content=dedicationContent %}
 ++++
+
+== Changes With Respect To Version 4.10.7
+
+// TODO
 
 == Changes With Respect To Version 4.10.6
 * Fixed download report file extension. See bug:MID-11312[].
