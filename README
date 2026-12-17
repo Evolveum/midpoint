@@ -1,5 +1,5 @@
-MidPoint 4.10 Support Branch
-----------------------------
+MidPoint 4.10 "Braille" Update 7
+--------------------------------
 
 General information:
 

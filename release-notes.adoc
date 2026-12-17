@@ -1,15 +1,13 @@
 ---
 layout: release
 release-version: '4.10.7'
-visibility: hidden
 ---
 = MidPoint 4.10 "Braille" - Update 7
 :release-version: 4.10.7
-:page-visibility: hidden
 :page-liquid:
 :page-toc: top
 
-Release {release-version} is midPoint release, code-named _Braille_.
+Release {release-version} is a midPoint release, code-named _Braille_.
 The {release-version} release brings security, stability and miscellaneous bug fixes.
 
 ++++
