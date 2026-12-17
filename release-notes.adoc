@@ -793,7 +793,7 @@ If your deployment lets users fill in other assignment items when requesting acc
 Existing deployments keep their `End user` role, as midPoint does not overwrite existing initial objects.
 It is strongly recommended to apply this change to the `End user` role, and to review all custom roles that contain `#assign` (or `#delegate`) authorization for the request phase without `item` specification.
 Also make sure that the default expression profile for authorized objects (`expressions/defaults/authorizedObjects` in the system configuration) is set to a restrictive profile.
-See xrefv:/midpoint/reference/support-4.11/security/authorization/configuration/#limiting-assignment-items[Limiting Assignment Items].
+See xrefv:/midpoint/reference/support-4.10/security/authorization/configuration/#limiting-assignment-items[Limiting Assignment Items].
 
 ++++
 {% include release-issues.html %}
