@@ -12,6 +12,7 @@ import com.evolveum.midpoint.prism.crypto.Protector;
 import com.evolveum.midpoint.prism.crypto.SecretsResolver;
 import com.evolveum.midpoint.web.component.AjaxButton;
 import com.evolveum.midpoint.web.component.input.TextPanel;
+import com.evolveum.midpoint.web.component.util.EnableBehaviour;
 import com.evolveum.midpoint.web.page.admin.configuration.component.EmptyOnChangeAjaxFormUpdatingBehavior;
 import com.evolveum.midpoint.web.security.MidPointApplication;
 import com.evolveum.prism.xml.ns._public.types_3.ExternalDataType;
@@ -20,6 +21,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.wicket.Application;
 import org.apache.wicket.ajax.AjaxEventBehavior;
 import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.ajax.attributes.AjaxRequestAttributes;
 import org.apache.wicket.behavior.AttributeAppender;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.FormComponent;
@@ -29,6 +31,7 @@ import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +43,7 @@ import java.util.Optional;
  * @author skublik
  */
 public class SecretProviderPanel extends BasePanel<ExternalDataType> {
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     private static final String ID_IDENTIFIERS = "identifiers";
     private static final String ID_IDENTIFIER = "identifier";
@@ -90,6 +93,7 @@ public class SecretProviderPanel extends BasePanel<ExternalDataType> {
             }
         };
         dropdownButton.setOutputMarkupId(true);
+        dropdownButton.add(new EnableBehaviour(() -> !getIdentifiers().isEmpty()));
         add(dropdownButton);
 
         IModel<String> providerIdentifierModel = new IModel<>() {
@@ -122,24 +126,31 @@ public class SecretProviderPanel extends BasePanel<ExternalDataType> {
 
         ListView<SecretProvider> menuItems = new ListView<>(ID_IDENTIFIERS, Model.ofList(getIdentifiers())) {
 
-            private static final long serialVersionUID = 1L;
+            @Serial private static final long serialVersionUID = 1L;
 
             @Override
             protected void populateItem(ListItem<SecretProvider> item) {
                 AjaxButton ajaxLinkPanel = new AjaxButton(ID_IDENTIFIER, () -> item.getModelObject().displayName) {
 
                     @Override
+                    protected void updateAjaxAttributes(AjaxRequestAttributes attributes) {
+                        super.updateAjaxAttributes(attributes);
+                        FormComponent<?> keyField = getKeyTextPanel();
+                        attributes.getDynamicExtraParameters().add("var input = Wicket.$('" + keyField.getMarkupId()
+                                + "'); return input ? { '" + keyField.getInputName() + "': input.value } : {};");
+                    }
+
+                    @Override
                     public void onClick(AjaxRequestTarget target) {
+                        boolean previousKey = getKeyTextPanel().getRawInput() != null;
+
                         providerIdentifierModel.setObject(item.getModelObject().identifier);
 
                         target.add(SecretProviderPanel.this);
                         target.add(SecretProviderPanel.this.get(
                                 createComponentPath(ID_PROVIDER_IDENTIFIER_DROPDOWN_BUTTON, ID_PROVIDER_IDENTIFIER_LABEL)));
 
-                        if (getKeyTextPanel().getRawInput() != null) {
-                            getKeyTextPanel().validate();
-                            refreshFeedback(target);
-                        }
+                        validateKeyForSelectedProvider(target, previousKey);
                     }
                 };
 
@@ -194,6 +205,24 @@ public class SecretProviderPanel extends BasePanel<ExternalDataType> {
                 LocalizationUtil.translate("SecretProviderPanel.key.placeholder")));
         providerKeyPanel.setOutputMarkupId(true);
         add(providerKeyPanel);
+    }
+
+    private void validateKeyForSelectedProvider(AjaxRequestTarget target, boolean previousKey) {
+        FormComponent<?> keyField = getKeyTextPanel();
+        keyField.inputChanged();
+        if (!previousKey && StringUtils.isBlank(keyField.getRawInput())) {
+            keyField.clearInput();
+            return;
+        }
+
+        keyField.validate();
+        if (keyField.isValid()) {
+            keyField.valid();
+            keyField.updateModel();
+        } else {
+            keyField.invalid();
+        }
+        refreshFeedback(target);
     }
 
     protected void refreshFeedback(AjaxRequestTarget target) {

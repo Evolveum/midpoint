@@ -19,6 +19,7 @@ import com.evolveum.midpoint.web.security.MidPointApplication;
 import com.evolveum.prism.xml.ns._public.types_3.ExternalDataType;
 import com.evolveum.prism.xml.ns._public.types_3.ProtectedStringType;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.wicket.Application;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.model.IModel;
@@ -45,16 +46,12 @@ public class ProtectedStringValidatorForKeyField implements INullAcceptingValida
 
     @Override
     public void validate(IValidatable<String> validatable) {
-        if (protectedValueWrapperModel == null || protectedValueWrapperModel.getObject() == null
-                || protectedValueWrapperModel.getObject().getRealValue() == null) {
+        if (protectedValueWrapperModel == null || protectedValueWrapperModel.getObject() == null) {
             return;
         }
 
-        if (protectedValueWrapperModel.getObject().getRealValue().getExternalData() == null) {
-            return;
-        }
-
-        ProtectedStringType protectedType = protectedValueWrapperModel.getObject().getRealValue().clone();
+        ProtectedStringType realValue = protectedValueWrapperModel.getObject().getRealValue();
+        ProtectedStringType protectedType = realValue != null ? realValue.clone() : new ProtectedStringType();
 
         ExternalDataType externalData = protectedType.getExternalData();
         protectedType.clear();
@@ -64,6 +61,9 @@ public class ProtectedStringValidatorForKeyField implements INullAcceptingValida
         }
 
         externalData.setKey(validatable.getValue());
+        if (externalData.getProvider() == null && externalData.getKey() == null) {
+            return;
+        }
         protectedType.setExternalData(externalData);
 
         try {
@@ -75,11 +75,13 @@ public class ProtectedStringValidatorForKeyField implements INullAcceptingValida
                 LocalizableMessage friendlyMessage = commonException.getUserFriendlyMessage();
                 if (friendlyMessage != null) {
                     err.setMessage(LocalizationUtil.translateMessage(friendlyMessage));
+                } else if (StringUtils.isNotBlank(commonException.getLocalizedMessage())) {
+                    err.setMessage(commonException.getLocalizedMessage());
                 } else {
-                    err.addKey("ProtectedStringValidator.incorrectValueError");
+                    err.addKey("ProtectedStringValidatorForKeyField.secretProviderError");
                 }
             } else {
-                err.addKey("ProtectedStringValidator.incorrectValueError");
+                err.addKey("ProtectedStringValidatorForKeyField.secretProviderError");
             }
             validatable.error(err);
         }
