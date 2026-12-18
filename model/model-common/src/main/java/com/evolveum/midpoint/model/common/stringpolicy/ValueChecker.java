@@ -6,10 +6,16 @@
 
 package com.evolveum.midpoint.model.common.stringpolicy;
 
+import java.util.*;
+import java.util.function.Consumer;
+
+import org.apache.commons.lang3.mutable.MutableBoolean;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import com.evolveum.midpoint.model.api.validator.StringLimitationResult;
 import com.evolveum.midpoint.model.common.ModelCommonBeans;
 import com.evolveum.midpoint.prism.*;
-import com.evolveum.midpoint.prism.crypto.EncryptionException;
 import com.evolveum.midpoint.prism.crypto.Protector;
 import com.evolveum.midpoint.prism.path.ItemName;
 import com.evolveum.midpoint.prism.path.ItemPath;
@@ -18,7 +24,6 @@ import com.evolveum.midpoint.repo.common.expression.ExpressionUtil;
 import com.evolveum.midpoint.schema.ResultHandler;
 import com.evolveum.midpoint.schema.constants.ExpressionConstants;
 import com.evolveum.midpoint.schema.constants.SchemaConstants;
-import com.evolveum.midpoint.schema.expression.ExpressionProfile;
 import com.evolveum.midpoint.schema.expression.VariablesMap;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.LocalizationUtil;
@@ -29,18 +34,9 @@ import com.evolveum.midpoint.util.exception.*;
 import com.evolveum.midpoint.util.logging.Trace;
 import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
-
 import com.evolveum.prism.xml.ns._public.types_3.ItemPathType;
 import com.evolveum.prism.xml.ns._public.types_3.PolyStringTranslationType;
 import com.evolveum.prism.xml.ns._public.types_3.PolyStringType;
-import com.evolveum.prism.xml.ns._public.types_3.ProtectedStringType;
-
-import org.apache.commons.lang3.mutable.MutableBoolean;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.*;
-import java.util.function.Consumer;
 
 /**
  * Checks string values against the string policy.
@@ -64,6 +60,12 @@ class ValueChecker {
     @NotNull private final ExpressionFactory expressionFactory;
     @NotNull private final Task task;
 
+    @NotNull private final ProhibitedValueMatcherFactory prohibitedValueMatcherFactory;
+
+    /** Matchers created for the prohibited items, one per item, so that the configuration is read only once. */
+    @NotNull private final Map<ProhibitedValueItemType, ProhibitedValueMatcher> prohibitedValueMatchers =
+            new IdentityHashMap<>();
+
     ValueChecker(
             @NotNull StringPolicy stringPolicy,
             @Nullable ProhibitedValuesType prohibitedValues,
@@ -79,6 +81,16 @@ class ValueChecker {
         this.protector = protector;
         this.expressionFactory = expressionFactory;
         this.task = task;
+        this.prohibitedValueMatcherFactory = new ProhibitedValueMatcherFactory(protector);
+    }
+
+    private @NotNull ProhibitedValueMatcher getProhibitedValueMatcher(@NotNull ProhibitedValueItemType item) {
+        ProhibitedValueMatcher matcher = prohibitedValueMatchers.get(item);
+        if (matcher == null) {
+            matcher = prohibitedValueMatcherFactory.create(item);
+            prohibitedValueMatchers.put(item, matcher);
+        }
+        return matcher;
     }
 
     boolean checkExpressionsAndProhibitions(@NotNull String value, @NotNull OperationResult result)
@@ -169,6 +181,7 @@ class ValueChecker {
                     throw new SchemaException("No item path defined in prohibited item in " + shortDesc);
                 }
                 ItemPath itemPath = itemPathType.getItemPath();
+                ProhibitedValueMatcher matcher = getProhibitedValueMatcher(prohibitedValue);
 
                 ResultHandler<R> handler = (object, lResult) -> {
 
@@ -179,7 +192,7 @@ class ValueChecker {
                         return true;
                     }
 
-                    if (isMatching(value, objectProperty)) {
+                    if (matcher.matches(value, objectProperty.getRealValues())) {
                         if (failAction != null) {
                             failAction.accept(prohibitedValue);
                         }
@@ -193,30 +206,6 @@ class ValueChecker {
             }
 
             return isAcceptable.booleanValue();
-        }
-
-        private boolean isMatching(String value, PrismProperty<Object> objectProperty) {
-            for (Object objectRealValue: objectProperty.getRealValues()) {
-                if (objectRealValue instanceof String) {
-                    if (value.equals(objectRealValue)) {
-                        return true;
-                    }
-                } else if (objectRealValue instanceof ProtectedStringType) {
-                    ProtectedStringType newPasswordPs = new ProtectedStringType().clearValue(value);
-                    try {
-                        if (protector.compareCleartext(newPasswordPs, (ProtectedStringType) objectRealValue)) {
-                            return true;
-                        }
-                    } catch (SchemaException | EncryptionException e) {
-                        throw new SystemException(e);
-                    }
-                } else {
-                    if (value.equals(objectRealValue.toString())) {
-                        return true;
-                    }
-                }
-            }
-            return false;
         }
 
         /** See also {@link #testCharacterClass(StringPolicy.CharacterClassLimitation)}. */
