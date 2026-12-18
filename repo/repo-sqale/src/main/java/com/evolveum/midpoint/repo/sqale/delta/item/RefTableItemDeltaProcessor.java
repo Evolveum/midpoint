@@ -7,7 +7,6 @@
 package com.evolveum.midpoint.repo.sqale.delta.item;
 
 import java.util.Collection;
-import java.util.UUID;
 
 import com.evolveum.midpoint.prism.Referencable;
 import com.evolveum.midpoint.repo.sqale.SqaleUtils;
@@ -69,7 +68,7 @@ public class RefTableItemDeltaProcessor<Q extends QReference<?, OR>, OQ extends 
         Integer relId = context.repositoryContext().searchCachedRelationId(ref.getRelation());
         context.jdbcSession().newDelete(r)
                 .where(r.isOwnedBy(context.row())
-                        .and(r.targetOid.eq(UUID.fromString(ref.getOid())))
+                        .and(r.targetOid.eq(SqaleUtils.oidToUuidMandatory(ref.getOid())))
                         .and(r.relationId.eq(relId)))
                 .execute();
     }

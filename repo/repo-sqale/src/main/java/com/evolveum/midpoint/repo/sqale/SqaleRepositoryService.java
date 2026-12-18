@@ -794,11 +794,7 @@ public class SqaleRepositoryService extends SqaleServiceBase implements Reposito
                 if (visitable instanceof PrismReferenceValue prv) {
                     String oid = prv.getOid();
                     if (oid != null) {
-                        try {
-                             UUID.fromString(oid);
-                        } catch (IllegalArgumentException e) {
-                            throw new IllegalArgumentException("Cannot convert OID '" + oid + "' to UUID", e);
-                        }
+                        SqaleUtils.oidToUuidMandatory(oid);
                     }
                 }
             }, false);
