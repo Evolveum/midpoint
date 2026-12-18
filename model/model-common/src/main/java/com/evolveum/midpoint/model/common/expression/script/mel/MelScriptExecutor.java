@@ -127,8 +127,7 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
             throws ExpressionEvaluationException, SecurityViolationException {
         CelValidationResult validationResult;
         try {
-            validationResult = createCompiler(context, context.getScriptLanguageExpressionProfile())
-                    .compile(codeString, context.getContextDescription());
+            validationResult = createCompiler(context).compile(codeString, context.getContextDescription());
         } catch (Throwable e) {
             throw new ExpressionEvaluationException(
                     "Unexpected error during compilation of script in %s: %s".formatted(
@@ -140,8 +139,9 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
                     context.getScriptLanguageExpressionProfile());
             if (!forbiddenLibraries.isEmpty() && compilesWithAllLibraries(codeString, context)) {
                 throw new SecurityViolationException(
-                        ("MEL libraries not allowed (applied expression profile '%s', not permitted libraries: %s)"
-                                + " in %s; compilation errors: %s").formatted(
+                        ("Script uses a MEL library not allowed by the applied expression profile '%s'."
+                                + " Libraries not permitted by this profile: %s."
+                                + " Script location: %s. Compilation errors: %s").formatted(
                                 context.getExpressionProfile().getIdentifier(),
                                 String.join(", ", forbiddenLibraries),
                                 context.getContextDescription(),
@@ -168,7 +168,7 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
             return !createCompiler(context, ScriptLanguageExpressionProfile.full())
                     .compile(codeString, context.getContextDescription())
                     .hasError();
-        } catch (Throwable e) {
+        } catch (Exception e) {
             LOGGER.trace("Cannot compile the script with all MEL libraries: {}", e.getMessage(), e);
             return false;
         }
@@ -205,6 +205,15 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
         }
     }
 
+    /** Creates the compiler for the language profile applied to the script. */
+    private CelCompiler createCompiler(ScriptExecutionContext context)
+            throws SecurityViolationException,
+            SchemaException, ExpressionEvaluationException, CommunicationException, ConfigurationException,
+            ObjectNotFoundException, SubscriptionComplianceException {
+        return createCompiler(context, context.getScriptLanguageExpressionProfile());
+    }
+
+    /** Creates the compiler with the libraries allowed by the given profile (not necessarily the applied one). */
     private CelCompiler createCompiler(ScriptExecutionContext context, ScriptLanguageExpressionProfile languageProfile)
             throws SecurityViolationException,
             SchemaException, ExpressionEvaluationException, CommunicationException, ConfigurationException,

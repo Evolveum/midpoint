@@ -177,7 +177,7 @@ public class GroovyScriptExecutor extends AbstractCachingScriptExecutor<GroovyCl
         if (others == 0) {
             return sandboxErrors.get(0);
         }
-        return "%s (and %d more denied %s, see the cause or the log)".formatted(
+        return "%s (and %d more denied %s, see the cause)".formatted(
                 sandboxErrors.get(0), others, others == 1 ? "access" : "accesses");
     }
 

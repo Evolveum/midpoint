@@ -937,7 +937,7 @@ public class ExpressionUtil {
             try {
                 return expressionProfileManager.determineExpressionProfile(trustDescriptor, task, task.getResult());
             } catch (SecurityViolationException e) {
-                LOGGER.error("Couldn't get expression profiles: {}", e.getMessage(), e);
+                LOGGER.error("Couldn't get expression profiles", e);
                 pageBase.error(pageBase.getString("ScriptExpressionPanel.error.getExpressionProfile") + ": " + e.getMessage());
             }
         }
