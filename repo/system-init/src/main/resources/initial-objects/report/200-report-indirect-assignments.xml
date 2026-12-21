@@ -261,7 +261,8 @@
                                             !isPresent(owner) ? nil : cel.bind(assignments,
                                                 owner.assignment.filter(assignment,
                                                     assignment.id == path.segment[0].assignmentId),
-                                                assignments.size() == 0 ? nil : assignments[0].activation.effectiveStatus))))
+                                                assignments.size() == 0 ? nil : format.enumLabel('ActivationStatusType',
+                                                    assignments[0].activation.effectiveStatus)))))
                             </code>
                         </script>
                     </expression>
