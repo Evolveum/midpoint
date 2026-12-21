@@ -57,7 +57,7 @@ public class SandboxTypeCheckingExtension extends AbstractTypeCheckingExtension 
             } else {
                 sb.append("not allowed");
             }
-            sb.append(" (expression profile '").append(getContext().getExpressionProfile().getIdentifier()).append("')");
+            sb.append(" (applied expression profile '").append(getContext().getExpressionProfile().getIdentifier()).append("')");
             addStaticTypeError(sb.toString(), expression);
         }
     }
