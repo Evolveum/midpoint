@@ -6,18 +6,17 @@
   -->
 
 <xsd:schema targetNamespace="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
-            xmlns:tns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
-            xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-            xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
-            xmlns:a="http://prism.evolveum.com/xml/ns/public/annotation-3"
-            xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3"
-            xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
-            xmlns:s="http://midpoint.evolveum.com/xml/ns/public/model/scripting-3"
-            xmlns:xjc="http://java.sun.com/xml/ns/jaxb/xjc"
-            xmlns:jaxb="https://jakarta.ee/xml/ns/jaxb"
-            elementFormDefault="qualified"
-            jaxb:extensionBindingPrefixes="xjc"
-            jaxb:version="3.0">
+        xmlns:tns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:a="http://prism.evolveum.com/xml/ns/public/annotation-3"
+        xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3"
+        xmlns:q="http://prism.evolveum.com/xml/ns/public/query-3"
+        xmlns:s="http://midpoint.evolveum.com/xml/ns/public/model/scripting-3"
+        xmlns:jaxb="https://jakarta.ee/xml/ns/jaxb"
+        elementFormDefault="qualified"
+        jaxb:extensionBindingPrefixes="xjc"
+        jaxb:version="3.0">
 
     <xsd:import namespace="http://prism.evolveum.com/xml/ns/public/annotation-3"/>
     <xsd:import namespace="http://prism.evolveum.com/xml/ns/public/types-3"/>
@@ -11412,6 +11411,22 @@
             </xsd:appinfo>
         </xsd:annotation>
         <xsd:sequence>
+            <xsd:element name="defaultMatching" type="tns:ProhibitedValueMatchingType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        Matching used by all items of this set.
+                        An item that has its own matching overrides only the options it specifies,
+                        the other options are taken from here.
+                        Items with path credentials/password/value never use the default matching,
+                        so that comparison of passwords stays as before unless configured explicitly.
+                        Without any matching, an item is compared exactly and case-sensitively,
+                        as in midPoint versions before 4.12.
+                    </xsd:documentation>
+                    <xsd:appinfo>
+                        <a:since>4.12</a:since>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
             <xsd:element name="item" type="tns:ProhibitedValueItemType" minOccurs="0" maxOccurs="unbounded"/>
         </xsd:sequence>
         <xsd:attribute name="id" type="xsd:long"/>
@@ -11437,9 +11452,108 @@
                     </xsd:appinfo>
                 </xsd:annotation>
             </xsd:element>
-            <!-- TODO: matching (exact, norm, case ignore, partial, ...), matching parameters ( 3 characters difference ) -->
+            <xsd:element name="display" type="tns:DisplayType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        Display properties of the item. The label names the item in messages
+                        (e.g. "family name"), the help is shown as the help of the limitation.
+                    </xsd:documentation>
+                    <xsd:appinfo>
+                        <a:since>4.12</a:since>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="matching" type="tns:ProhibitedValueMatchingType" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        How the value is compared with the values of the item.
+                        Options not specified here are taken from defaultMatching of the set.
+                        Without any matching, the item is compared exactly and case-sensitively,
+                        as in midPoint versions before 4.12.
+                    </xsd:documentation>
+                    <xsd:appinfo>
+                        <a:since>4.12</a:since>
+                    </xsd:appinfo>
+                </xsd:annotation>
+            </xsd:element>
         </xsd:sequence>
         <xsd:attribute name="id" type="xsd:long"/>
+    </xsd:complexType>
+
+    <xsd:complexType name="ProhibitedValueMatchingType">
+        <xsd:annotation>
+            <xsd:documentation>
+                Options of the comparison of a value (typically a password) with the values of a prohibited item,
+                e.g. with the given name, family name or username of the user.
+                Each option makes the comparison stricter.
+            </xsd:documentation>
+            <xsd:appinfo>
+                <a:since>4.12</a:since>
+            </xsd:appinfo>
+        </xsd:annotation>
+        <xsd:sequence>
+            <xsd:element name="substring" type="xsd:boolean" default="false" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        If true, the value is rejected if it contains the item value anywhere,
+                        e.g. "Novak2026" is rejected for family name "Novak".
+                        If false, the value is rejected only if it is equal to the item value.
+                        White space is ignored on both sides if true.
+                        Item values shorter than minLength are ignored if true.
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="normalization" type="xsd:boolean" default="true" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        If true, both the value and the item values are normalized by the PolyString normalizer
+                        configured in the system (the same as the "norm" part of PolyString values) before comparison.
+                        With the default normalizer, case and diacritics are ignored, e.g. "jan novak" matches "Ján Novák".
+                        Note that the default normalizer removes characters other than ASCII letters and digits,
+                        so values written in non-Latin scripts may be ignored.
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="tokenize" type="xsd:boolean" default="false" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        If true, the item value is also split into parts at white space and the characters
+                        - _ . , ; : / \ ' " ( ) @ + and the parts and their concatenation are compared too,
+                        e.g. "Ján Novák" gives "Ján", "Novák" and "JánNovák",
+                        "jan.novak@example.com" gives "jan", "novak", "example", "com" and "jannovakexamplecom".
+                        The splitting is done before normalization.
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="reversed" type="xsd:boolean" default="false" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        If true, the item value written backwards is compared too,
+                        e.g. "kavon" is rejected for family name "Novak".
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="leetspeak" type="xsd:boolean" default="false" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        If true, common substitutions of letters by digits and symbols are reversed in the value
+                        before comparison, in the same way as in the dictionary check
+                        (0 o, 1 i or l, 3 e, 4 a, 5 s, 7 t, @ a, $ s, + t),
+                        e.g. "N0v4k" is rejected for family name "Novak".
+                        The item values are not changed.
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+            <xsd:element name="minLength" type="xsd:int" default="3" minOccurs="0">
+                <xsd:annotation>
+                    <xsd:documentation>
+                        Item values (and parts, if tokenize is true) shorter than this are ignored
+                        if substring is true, so that e.g. given name "Li" does not reject every value containing "li".
+                        Not used if substring is false.
+                    </xsd:documentation>
+                </xsd:annotation>
+            </xsd:element>
+        </xsd:sequence>
     </xsd:complexType>
 
     <xsd:simpleType name="ValuePolicyOriginType">
