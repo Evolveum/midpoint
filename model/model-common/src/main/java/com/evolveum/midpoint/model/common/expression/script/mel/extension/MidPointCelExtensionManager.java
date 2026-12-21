@@ -23,6 +23,7 @@ import dev.cel.runtime.CelRuntimeLibrary;
 import dev.cel.runtime.RuntimeEquality;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -113,6 +114,14 @@ public class MidPointCelExtensionManager {
         } else {
             return null;
         }
+    }
+
+    /** Returns sorted names of the libraries that the profile does not allow. */
+    public List<String> getForbiddenLibraryNames(ScriptLanguageExpressionProfile scriptLanguageExpressionProfile) {
+        return libraryMap.keySet().stream()
+                .filter(name -> !isAllowed(scriptLanguageExpressionProfile, name))
+                .sorted()
+                .toList();
     }
 
     public Iterable<? extends CelRuntimeLibrary> getRuntimeLibraries(

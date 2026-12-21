@@ -108,20 +108,21 @@ public class ExpressionProfileCompiler {
             List<BulkActionsProfile> bulkActionsProfiles,
             List<FunctionLibrariesProfile> librariesProfiles)
             throws ConfigurationException {
+        String identifier = configNonNull(
+                expressionProfileBean.getIdentifier(), "No identifier in profile: %s", expressionProfileBean);
         List<ExpressionEvaluatorProfileImpl> compiledEvaluatorProfiles = new ArrayList<>();
         for (ExpressionEvaluatorProfileType evaluatorBean : expressionProfileBean.getEvaluator()) {
-            compiledEvaluatorProfiles.add(compileEvaluatorProfile(evaluatorBean, permissionProfiles));
+            compiledEvaluatorProfiles.add(compileEvaluatorProfile(identifier, evaluatorBean, permissionProfiles));
         }
         var evaluatorsProfile = new ExpressionEvaluatorsProfile(
                 AccessDecision.translate(expressionProfileBean.getDecision()),
                 compiledEvaluatorProfiles);
 
         return new ExpressionProfile(
-                configNonNull(
-                        expressionProfileBean.getIdentifier(), "No identifier in profile: %s", expressionProfileBean),
+                identifier,
                 evaluatorsProfile,
-                determineScriptingProfile(bulkActionsProfiles, expressionProfileBean.getBulkActionsProfile()),
-                determineLibrariesProfile(librariesProfiles, expressionProfileBean.getFunctionLibrariesProfile()),
+                determineScriptingProfile(identifier, bulkActionsProfiles, expressionProfileBean.getBulkActionsProfile()),
+                determineLibrariesProfile(identifier, librariesProfiles, expressionProfileBean.getFunctionLibrariesProfile()),
                 AccessDecision.translate(
                         Objects.requireNonNullElse(
                                 expressionProfileBean.getPrivilegeElevation(),
@@ -129,7 +130,8 @@ public class ExpressionProfileCompiler {
     }
 
     private static @NotNull BulkActionsProfile determineScriptingProfile(
-            List<BulkActionsProfile> bulkActionsProfiles, String profileId) throws ConfigurationException {
+            String expressionProfileId, List<BulkActionsProfile> bulkActionsProfiles, String profileId)
+            throws ConfigurationException {
         if (profileId == null) {
             return BulkActionsProfile.full();
         } else {
@@ -139,14 +141,17 @@ public class ExpressionProfileCompiler {
             return MiscUtil.extractSingletonRequired(
                     matching,
                     () -> new ConfigurationException(
-                            "Multiple scripting profiles with the identifier '" + profileId + "' found"),
+                            "Multiple scripting profiles with the identifier '%s' found (referenced from expression profile '%s')"
+                                    .formatted(profileId, expressionProfileId)),
                     () -> new ConfigurationException(
-                            "Scripting profile '" + profileId + "' not found"));
+                            "Scripting profile '%s' not found (referenced from expression profile '%s')"
+                                    .formatted(profileId, expressionProfileId)));
         }
     }
 
     private static @NotNull FunctionLibrariesProfile determineLibrariesProfile(
-            List<FunctionLibrariesProfile> librariesProfiles, String librariesProfileId) throws ConfigurationException {
+            String expressionProfileId, List<FunctionLibrariesProfile> librariesProfiles, String librariesProfileId)
+            throws ConfigurationException {
         if (librariesProfileId == null) {
             return FunctionLibrariesProfile.full();
         } else {
@@ -156,21 +161,24 @@ public class ExpressionProfileCompiler {
             return MiscUtil.extractSingletonRequired(
                     matching,
                     () -> new ConfigurationException(
-                            "Multiple libraries profiles with the identifier '" + librariesProfileId + "' found"),
+                            "Multiple libraries profiles with the identifier '%s' found (referenced from expression profile '%s')"
+                                    .formatted(librariesProfileId, expressionProfileId)),
                     () -> new ConfigurationException(
-                            "Libraries profile '" + librariesProfileId + "' not found"));
+                            "Libraries profile '%s' not found (referenced from expression profile '%s')"
+                                    .formatted(librariesProfileId, expressionProfileId)));
         }
     }
 
     private ExpressionEvaluatorProfileImpl compileEvaluatorProfile(
-            ExpressionEvaluatorProfileType evaluatorBean, List<ExpressionPermissionProfile> permissionProfiles)
+            String expressionProfileId, ExpressionEvaluatorProfileType evaluatorBean,
+            List<ExpressionPermissionProfile> permissionProfiles)
             throws ConfigurationException {
+        QName type = configNonNull(evaluatorBean.getType(), "No evaluator type in profile: %s", evaluatorBean);
         List<ScriptLanguageExpressionProfileImpl> compiledScriptLanguageProfiles = new ArrayList<>();
         for (var scriptProfileBean : evaluatorBean.getScript()) {
             compiledScriptLanguageProfiles.add(
-                    compileScriptLanguageProfile(scriptProfileBean, permissionProfiles));
+                    compileScriptLanguageProfile(expressionProfileId, type, scriptProfileBean, permissionProfiles));
         }
-        QName type = configNonNull(evaluatorBean.getType(), "No evaluator type in profile: %s", evaluatorBean);
         return new ExpressionEvaluatorProfileImpl(
                 QNameUtil.qualifyIfNeeded(type, SchemaConstants.NS_C),
                 AccessDecision.translate(evaluatorBean.getDecision()),
@@ -178,18 +186,20 @@ public class ExpressionProfileCompiler {
     }
 
     private ScriptLanguageExpressionProfileImpl compileScriptLanguageProfile(
-            ScriptLanguageExpressionProfileType bean, List<ExpressionPermissionProfile> permissionProfiles)
+            String expressionProfileId, QName evaluatorType, ScriptLanguageExpressionProfileType bean,
+            List<ExpressionPermissionProfile> permissionProfiles)
             throws ConfigurationException {
+        String language = configNonNull(bean.getLanguage(), "No language URL in script profile: %s", bean);
         return new ScriptLanguageExpressionProfileImpl(
-                configNonNull(bean.getLanguage(), "No language URL in script profile: %s", bean),
+                language,
                 AccessDecision.translate(bean.getDecision()),
                 Boolean.TRUE.equals(bean.isTypeChecking()),
                 findPermissionProfile(
-                        permissionProfiles,
-                        bean.getPermissionProfile()));
+                        expressionProfileId, evaluatorType, language, permissionProfiles, bean.getPermissionProfile()));
     }
 
     private ExpressionPermissionProfile findPermissionProfile(
+            String expressionProfileId, QName evaluatorType, String language,
             List<ExpressionPermissionProfile> permissionProfiles, String profileIdentifier) throws ConfigurationException {
         if (profileIdentifier == null) {
             return null;
@@ -199,6 +209,8 @@ public class ExpressionProfileCompiler {
                 return permissionProfile;
             }
         }
-        throw new ConfigurationException("Permission profile '"+profileIdentifier+"' not found");
+        throw new ConfigurationException(
+                "Permission profile '%s' not found (referenced from expression profile '%s', evaluator '%s', language '%s')"
+                        .formatted(profileIdentifier, expressionProfileId, evaluatorType.getLocalPart(), language));
     }
 }
