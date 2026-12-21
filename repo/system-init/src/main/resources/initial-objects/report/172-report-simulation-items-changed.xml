@@ -359,7 +359,7 @@
                         <script>
                             <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#mel</language>
                             <code>
-                                list(relatedAssignment).map(a, a.construction.kind)
+                                list(relatedAssignment).map(a, format.enumLabel('ShadowKindType', a.construction.kind))
                             </code>
                         </script>
                     </expression>

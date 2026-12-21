@@ -268,7 +268,7 @@ public class CreateObjectForReferencePanel<R extends Referencable> extends BaseP
         WebMarkupContainer container = new WebMarkupContainer(ID_USE_EXISTING_CONTAINER);
         container.setOutputMarkupId(true);
         container.add(new VisibleBehaviour(() -> State.USE_EXISTING.equals(currentState.getObject())));
-        add(createArchetypeSuggestionButton());
+        container.add(createArchetypeSuggestionButton());
         add(container);
 
         IModel<R> referenceModel = new ItemRealValueModel<>(getModel()) {

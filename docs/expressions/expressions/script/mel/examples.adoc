@@ -11,7 +11,7 @@ doc-type: example
 :page-description: This article shows examples of MEL usage in practical scenarios.
 
 This article presents examples of MEL usage in practical scenarios.
-xref:../introduction/[MidPoint Expression Language (MEL)] is an expression language, designed to support customization of midPoint functionality in an easy-to-use and secure way.
+xref:/midpoint/reference/expressions/expressions/script/mel/[MidPoint Expression Language (MEL)] is an expression language, designed to support customization of midPoint functionality in an easy-to-use and secure way.
 
 == Assignments
 

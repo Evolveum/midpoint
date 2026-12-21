@@ -13,9 +13,12 @@ import com.evolveum.midpoint.model.common.expression.script.mel.value.ContainerV
 import com.evolveum.midpoint.model.common.expression.script.mel.value.ObjectDeltaOperationCelValue;
 import com.evolveum.midpoint.model.common.expression.script.mel.value.PolyStringCelValue;
 import com.evolveum.midpoint.model.common.expression.script.mel.value.ReferenceCelValue;
+import com.evolveum.midpoint.prism.PrismContext;
+import com.evolveum.midpoint.prism.binding.TypeSafeEnum;
 import com.evolveum.midpoint.schema.DeltaConvertor;
 import com.evolveum.midpoint.schema.ObjectDeltaOperation;
 import com.evolveum.midpoint.schema.constants.MidPointConstants;
+import com.evolveum.midpoint.schema.util.LocalizationUtil;
 import com.evolveum.midpoint.schema.util.SchemaDisplayUtil;
 import com.evolveum.midpoint.util.exception.CommonException;
 import com.evolveum.midpoint.util.exception.SchemaException;
@@ -32,12 +35,14 @@ import dev.cel.common.CelOverloadDecl;
 import dev.cel.common.types.ListType;
 import dev.cel.common.types.NullableType;
 import dev.cel.common.types.SimpleType;
+import dev.cel.common.values.NullValue;
 import dev.cel.extensions.CelExtensionLibrary;
 import dev.cel.runtime.CelFunctionBinding;
 import dev.cel.runtime.CelFunctionOverload;
 import dev.cel.runtime.NullabilityProperties;
 import org.jetbrains.annotations.NotNull;
 
+import javax.xml.namespace.QName;
 import java.lang.reflect.InvocationTargetException;
 import java.text.ParseException;
 import java.time.Instant;
@@ -112,6 +117,22 @@ public class CelFormatExtensions extends AbstractMidPointCelExtensions {
                                         NullableType.create(SimpleType.STRING))),
                         CelFunctionBinding.from(FUNCTION_NAME_PREFIX + "_certificationOutcome", Object.class,
                                 CelFormatExtensions::formatCertificationOutcome,
+                                NullabilityProperties.NULLABLE)),
+
+                // format.enumLabel
+                new Function(
+                        CelFunctionDecl.newFunctionDeclaration(
+                                FUNCTION_NAME_PREFIX_DOT + "enumLabel",
+                                CelOverloadDecl.newGlobalOverload(
+                                        FUNCTION_NAME_PREFIX + "_enumLabel",
+                                        "Returns display label of a schema enumeration value, "
+                                                + "e.g. format.enumLabel('ShadowKindType', 'account') returns 'Account'. "
+                                                + "If no label is found, the value itself is returned. "
+                                                + "Returns null if the value is null.",
+                                        SimpleType.STRING,
+                                        SimpleType.STRING, NullableType.create(SimpleType.STRING))),
+                        CelFunctionBinding.from(FUNCTION_NAME_PREFIX + "_enumLabel", String.class, Object.class,
+                                CelFormatExtensions::formatEnumLabel,
                                 NullabilityProperties.NULLABLE)),
 
                 // DateTime functions:
@@ -418,6 +439,29 @@ public class CelFormatExtensions extends AbstractMidPointCelExtensions {
         return SchemaDisplayUtil.formatCertificationOutcome(
                 isCelNull(outcome) ? null : (String) outcome,
                 false);
+    }
+
+    /**
+     * Returns display label of a schema enumeration value, using the enum localization key
+     * (e.g. `SimulationMetricAggregationFunctionType.SELECTION_TOTAL_VALUE` for `selectionTotalValue`).
+     * Returns the value itself if the type or the value is not known, or if there is no label for it.
+     */
+    private static Object formatEnumLabel(String typeName, Object value) {
+        if (isCelNull(value)) {
+            return NullValue.NULL_VALUE;
+        }
+        String stringValue = value instanceof TypeSafeEnum tse ? tse.value() : value.toString();
+        Class<?> enumClass = PrismContext.get().getSchemaRegistry().determineCompileTimeClass(new QName(typeName));
+        if (enumClass == null || !enumClass.isEnum() || !TypeSafeEnum.class.isAssignableFrom(enumClass)) {
+            return stringValue;
+        }
+        for (Object constant : enumClass.getEnumConstants()) {
+            if (stringValue.equals(((TypeSafeEnum) constant).value())) {
+                return SchemaDisplayUtil.getPropertyString(
+                        LocalizationUtil.createKeyForEnum((Enum<?>) constant), stringValue);
+            }
+        }
+        return stringValue;
     }
 
     public String parseGivenName(Object fullName) {

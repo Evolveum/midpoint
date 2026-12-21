@@ -318,7 +318,7 @@
                         <script>
                             <language>http://midpoint.evolveum.com/xml/ns/public/expression/language#mel</language>
                             <code>
-                                relatedAssignment.construction.kind
+                                format.enumLabel('ShadowKindType', relatedAssignment.construction.kind)
                             </code>
                         </script>
                     </expression>

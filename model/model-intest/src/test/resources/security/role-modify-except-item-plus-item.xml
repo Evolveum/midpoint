@@ -1,0 +1,51 @@
+<!--
+  ~ Copyright (c) 2018 Evolveum and contributors
+  ~
+  ~ Licensed under the EUPL-1.2 or later.
+  -->
+
+<!--
+  Tests that order of the item vs exceptItem in authorizations does not cause issues.
+-->
+<role oid="b3e5c7a9-d1f3-4b5e-8f0a-2c4e6f8a0b1d"
+        xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
+        xmlns:t="http://prism.evolveum.com/xml/ns/public/types-3">
+    <name>Modify except item plus item</name>
+
+    <!-- read users and roles so the actor can see them -->
+    <authorization>
+        <name>read</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#read</action>
+        <object><type>UserType</type></object>
+        <object><type>RoleType</type></object>
+    </authorization>
+
+    <!-- (A) exceptItem: every item EXCEPT credentials and assignment (intentionally listed FIRST) -->
+    <authorization>
+        <name>a-modify-request-except</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+        <exceptItem>credentials</exceptItem>
+        <exceptItem>assignment</exceptItem>
+    </authorization>
+
+    <!-- (B) item: only telephoneNumber (listed AFTER (A)) -->
+    <authorization>
+        <name>b-modify-request-item</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>request</phase>
+        <object><type>UserType</type></object>
+        <item>telephoneNumber</item>
+    </authorization>
+
+    <!-- execution phase: let the request actually execute. No #assign anywhere. -->
+    <authorization>
+        <name>modify-execution</name>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#add</action>
+        <action>http://midpoint.evolveum.com/xml/ns/public/security/authorization-model-3#modify</action>
+        <phase>execution</phase>
+        <object><type>UserType</type></object>
+    </authorization>
+</role>
