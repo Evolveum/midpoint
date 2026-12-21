@@ -24,6 +24,7 @@ import org.springframework.test.context.ContextConfiguration;
 import com.evolveum.midpoint.prism.Item;
 import com.evolveum.midpoint.prism.match.MatchingRule;
 import com.evolveum.midpoint.util.exception.SchemaException;
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ActivationStatusType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.CachingMetadataType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ResourceType;
 
@@ -39,6 +40,12 @@ public class TestModelServiceContractCaching extends TestModelServiceContract {
     @Override
     protected File getResourceDummyFile() {
         return RESOURCE_DUMMY_CACHING_FILE;
+    }
+
+    /** The Groovy script of this dummy resource renders the Java enum constant (e.g. `ENABLED`). */
+    @Override
+    protected String getScriptAdministrativeStatus(ActivationStatusType status) {
+        return status.toString();
     }
 
     @Override
