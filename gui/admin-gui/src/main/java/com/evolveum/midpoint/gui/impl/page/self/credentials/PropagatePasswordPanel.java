@@ -591,7 +591,7 @@ public class PropagatePasswordPanel<F extends FocusType> extends ChangePasswordP
                     registry.findObjectDefinitionByCompileTimeClass(ShadowType.class);
 
             PropertyDelta<ProtectedStringType> delta = getPrismContext().deltaFactory().property()
-                    .createModificationReplaceProperty(valuePath, objDef, currentPassword);
+                    .createModificationReplaceProperty(valuePath, objDef, newPasswordValue);
             if (currentPassword != null) {
                 delta.addEstimatedOldValue(getPrismContext().itemFactory().createPropertyValue(currentPassword));
             }
@@ -703,7 +703,20 @@ public class PropagatePasswordPanel<F extends FocusType> extends ChangePasswordP
         return false;
     }
 
+    private boolean isDirectPropagationRequestedByUser() {
+        CredentialsPropagationUserControlType propagationUserControl = getCredentialsPropagationUserControl();
+        if (CredentialsPropagationUserControlType.MAPPING.equals(propagationUserControl)
+                || CredentialsPropagationUserControlType.ONLY_MAPPING.equals(propagationUserControl)) {
+            return false;
+        }
+        CheckBoxPanel checkBox = getPropagatePasswordCheckbox();
+        return checkBox != null && Boolean.TRUE.equals(checkBox.getCheckboxModel().getObject());
+    }
+
     private List<PasswordAccountDto> getAccountsListToChangePassword() {
+        if (!isDirectPropagationRequestedByUser()) {
+            return new ArrayList<>();
+        }
         List<PasswordAccountDto> result = Lists.newArrayList(provider.internalIterator(0, provider.size()));
         result.removeIf(account -> !account.isSelected());
         result.removeIf(account -> !isPasswordPropagationEnabled(account));
