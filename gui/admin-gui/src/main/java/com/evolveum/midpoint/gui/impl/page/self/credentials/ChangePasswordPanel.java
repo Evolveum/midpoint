@@ -292,7 +292,7 @@ public class ChangePasswordPanel<F extends FocusType> extends BasePanel<F> {
 
 
     private void changePasswordPerformed(AjaxRequestTarget target) {
-        ProtectedStringType currentPassword;
+        ProtectedStringType currentPassword = null;
         if (shouldCheckOldPassword()) {
             LOGGER.debug("Check old password");
             if (currentPasswordValue == null || currentPasswordValue.trim().isEmpty()) {
@@ -358,10 +358,13 @@ public class ChangePasswordPanel<F extends FocusType> extends BasePanel<F> {
             if (!newPasswordValue.isEncrypted()) {
                 WebComponentUtil.encryptProtectedString(newPasswordValue, true, getParentPage().getMidpointApplication());
             }
+            if (currentPassword != null && !currentPassword.isEncrypted()) {
+                WebComponentUtil.encryptProtectedString(currentPassword, true, getParentPage().getMidpointApplication());
+            }
             Collection<ObjectDelta<? extends ObjectType>> deltas = new ArrayList<>();
             ItemPath valuePath = ItemPath.create(SchemaConstantsGenerated.C_CREDENTIALS,
                     CredentialsType.F_PASSWORD, PasswordType.F_VALUE);
-            collectDeltas(deltas, newPasswordValue, valuePath);
+            collectDeltas(deltas, currentPassword, valuePath);
             getParentPage().getModelService().executeChanges(
                     deltas, null, getParentPage().createSimpleTask(OPERATION_SAVE_PASSWORD, SchemaConstants.CHANNEL_SELF_SERVICE_URI),
                     Collections.singleton(reporter), result);
