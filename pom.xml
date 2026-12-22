@@ -2450,13 +2450,26 @@
 
         Properties:
           bsi.enricher.home       - enricher checkout (the directory with enricher/), required
-          bsi.python              - Python 3.11+ executable; default python3 (on Windows usually python)
+          bsi.python              - Python 3.11+ executable; default: downloaded through Nexus (python-build-standalone,
+                                    like Node in admin-gui) into target/bsi-python of the module, version and hashes are
+                                    pinned below. On a platform without a bsi-python-* profile: python3 from PATH. Windows has
+                                    none, these builds are not signed and Smart App Control blocks them: install Python
+                                    and set -Dbsi.python=python. Linux: glibc only, on Alpine use an own Python.
+          bsi.python.skip         - true: no download; for an own Python use it with -Dbsi.python=python3
           bsi.sbom.allowedExitCode - 0 (default): a failed gate fails the build. 1: a failed gate passes (trial runs) -
                                     the SBOM is written and attached either way. An enricher error (exit 2) always fails.
         -->
         <profile>
             <id>bsi-sbom</id>
             <properties>
+                <!-- Update: release and version here, sha256 in the bsi-python-* profiles below. -->
+                <bsi.python.release>20261215</bsi.python.release>
+                <bsi.python.version>3.13.18</bsi.python.version>
+                <bsi.python.downloadRoot>https://nexus.evolveum.com/nexus/repository/python-build-standalone</bsi.python.downloadRoot>
+                <!-- No platform matched: nothing to download. The URL must be valid also when skipped. -->
+                <bsi.python.platform>none</bsi.python.platform>
+                <bsi.python.sha256>none</bsi.python.sha256>
+                <bsi.python.skip>true</bsi.python.skip>
                 <bsi.python>python3</bsi.python>
                 <bsi.sbom.allowedExitCode>0</bsi.sbom.allowedExitCode>
             </properties>
@@ -2518,6 +2531,40 @@
                 <pluginManagement>
                     <plugins>
                         <plugin>
+                            <!-- Python for the enricher; kept in the local Maven repository (.cache), unpacked per module. -->
+                            <groupId>io.github.download-maven-plugin</groupId>
+                            <artifactId>download-maven-plugin</artifactId>
+                            <version>2.2.0</version>
+                            <executions>
+                                <execution>
+                                    <id>bsi-python</id>
+                                    <phase>generate-resources</phase>
+                                    <goals>
+                                        <goal>wget</goal>
+                                    </goals>
+                                    <configuration>
+                                        <skip>${bsi.python.skip}</skip>
+                                        <!-- %2B is the + of the file name -->
+                                        <url>${bsi.python.downloadRoot}/${bsi.python.release}/cpython-${bsi.python.version}%2B${bsi.python.release}-${bsi.python.platform}-install_only_stripped.tar.gz</url>
+                                        <outputFileName>python.tar.gz</outputFileName>
+                                        <outputDirectory>${project.build.directory}/bsi-python</outputDirectory>
+                                        <sha256>${bsi.python.sha256}</sha256>
+                                        <!-- Nexus fetches a new version from GitHub first; the default is 3 s and no retry of a timeout -->
+                                        <readTimeOut>60000</readTimeOut>
+                                        <retries>5</retries>
+                                        <retriesOnExceptions>
+                                            <retriesOnException>java.io.IOException</retriesOnException>
+                                        </retriesOnExceptions>
+                                        <unpack>true</unpack>
+                                        <!-- terminfo, man: not needed, names differ only by case - fails on such file systems -->
+                                        <excludes>
+                                            <exclude>python/share/**</exclude>
+                                        </excludes>
+                                    </configuration>
+                                </execution>
+                            </executions>
+                        </plugin>
+                        <plugin>
                             <!--
                             The enricher call; a module declares the plugin and sets bsi.sbom.product (the midPoint
                             checkout) and bsi.sbom.configs (which tools/sbom/bsi-*.toml it enriches).
@@ -2563,6 +2610,65 @@
                     </plugins>
                 </pluginManagement>
             </build>
+        </profile>
+        <!--
+        Python for the bsi-sbom profile, one profile per platform: hash from SHA256SUMS of the release. Must stay after
+        bsi-sbom, they override its bsi.python* defaults. The property keeps them out of normal builds: any active
+        profile turns off the activeByDefault ones (dist). So set bsi.enricher.home only together with -P dist,sbom,bsi-sbom.
+        -->
+        <profile>
+            <id>bsi-python-linux-x86_64</id>
+            <activation>
+                <os>
+                    <name>linux</name>
+                    <arch>amd64</arch>
+                </os>
+                <property>
+                    <name>bsi.enricher.home</name>
+                </property>
+            </activation>
+            <properties>
+                <bsi.python.platform>x86_64-unknown-linux-gnu</bsi.python.platform>
+                <bsi.python.sha256>ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7</bsi.python.sha256>
+                <bsi.python.skip>false</bsi.python.skip>
+                <bsi.python>${project.build.directory}/bsi-python/python/bin/python3</bsi.python>
+            </properties>
+        </profile>
+        <profile>
+            <id>bsi-python-linux-aarch64</id>
+            <activation>
+                <os>
+                    <name>linux</name>
+                    <arch>aarch64</arch>
+                </os>
+                <property>
+                    <name>bsi.enricher.home</name>
+                </property>
+            </activation>
+            <properties>
+                <bsi.python.platform>aarch64-unknown-linux-gnu</bsi.python.platform>
+                <bsi.python.sha256>6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a61748d</bsi.python.sha256>
+                <bsi.python.skip>false</bsi.python.skip>
+                <bsi.python>${project.build.directory}/bsi-python/python/bin/python3</bsi.python>
+            </properties>
+        </profile>
+        <profile>
+            <id>bsi-python-mac-aarch64</id>
+            <activation>
+                <os>
+                    <family>mac</family>
+                    <arch>aarch64</arch>
+                </os>
+                <property>
+                    <name>bsi.enricher.home</name>
+                </property>
+            </activation>
+            <properties>
+                <bsi.python.platform>aarch64-apple-darwin</bsi.python.platform>
+                <bsi.python.sha256>d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8</bsi.python.sha256>
+                <bsi.python.skip>false</bsi.python.skip>
+                <bsi.python>${project.build.directory}/bsi-python/python/bin/python3</bsi.python>
+            </properties>
         </profile>
     </profiles>
 </project>
