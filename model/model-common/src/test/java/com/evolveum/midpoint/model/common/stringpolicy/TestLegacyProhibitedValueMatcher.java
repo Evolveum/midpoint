@@ -12,7 +12,9 @@ import static org.testng.AssertJUnit.assertFalse;
 import static org.testng.AssertJUnit.assertTrue;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 
+import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
 import com.evolveum.midpoint.prism.polystring.PolyString;
@@ -23,8 +25,13 @@ public class TestLegacyProhibitedValueMatcher {
 
     private final FakeProtector fake = new FakeProtector();
 
-    private final ProhibitedValueMatcher matcher =
-            new ProhibitedValueMatcherFactory(fake.protector).create(new ProhibitedValueItemType());
+    private ProhibitedValueMatcher matcher;
+
+    @BeforeClass
+    public void createMatcher() throws Exception {
+        matcher = new ProhibitedValueMatcherFactory(fake.protector, UnaryOperator.identity())
+                .create(new ProhibitedValueItemType(), null);
+    }
 
     @Test
     public void testItemWithoutMatchingIsLegacy() {

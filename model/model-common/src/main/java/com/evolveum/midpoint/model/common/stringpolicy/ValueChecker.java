@@ -81,13 +81,16 @@ class ValueChecker {
         this.protector = protector;
         this.expressionFactory = expressionFactory;
         this.task = task;
-        this.prohibitedValueMatcherFactory = new ProhibitedValueMatcherFactory(protector);
+        this.prohibitedValueMatcherFactory = new ProhibitedValueMatcherFactory(
+                protector, s -> PrismContext.get().getDefaultPolyStringNormalizer().normalize(s));
     }
 
-    private @NotNull ProhibitedValueMatcher getProhibitedValueMatcher(@NotNull ProhibitedValueItemType item) {
+    private @NotNull ProhibitedValueMatcher getProhibitedValueMatcher(@NotNull ProhibitedValueItemType item)
+            throws ConfigurationException {
         ProhibitedValueMatcher matcher = prohibitedValueMatchers.get(item);
         if (matcher == null) {
-            matcher = prohibitedValueMatcherFactory.create(item);
+            matcher = prohibitedValueMatcherFactory.create(
+                    item, prohibitedValues != null ? prohibitedValues.getDefaultMatching() : null);
             prohibitedValueMatchers.put(item, matcher);
         }
         return matcher;
