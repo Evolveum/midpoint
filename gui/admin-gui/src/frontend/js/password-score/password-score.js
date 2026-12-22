@@ -1,9 +1,14 @@
-/*
- * Copyright (c) 2010-2025 Evolveum and contributors
- *
- * Licensed under the EUPL-1.2 or later.
+/**
+ * Copyright (c) 2013 - 2018 David Stutz
+ * License: https://github.com/davidstutz/password-score
  */
 
+/**
+ * Represents a keyboard for checking adjacency on.
+ *
+ * @param {object} object
+ * @param {number} average
+ */
 function Keyboard(object, average) {
     this.keyboard = object;
     this.averageNeighbours = average;

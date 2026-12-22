@@ -9,10 +9,11 @@
 
 # Build outputs, relative to the midPoint checkout; glob, must match one file.
 # A missing merge SBOM is not merged and the gate fails (no-merge-input).
+# packages: what webpack read (webpack.sbom.js) - each must be in the SBOM. source: where the copied code below is.
 [inputs]
 sbom = "gui/midpoint-jar/target/bom.json"
 artifact = "gui/midpoint-jar/target/midpoint.jar"
-merge.admin-gui = { sbom = "gui/admin-gui/target/sbom-npm/bom.json", lock = "gui/admin-gui/package-lock.json" }
+merge.admin-gui = { sbom = "gui/admin-gui/target/sbom-npm/bom.json", lock = "gui/admin-gui/package-lock.json", packages = "gui/admin-gui/target/sbom-npm/packages.json", source = "gui/admin-gui" }
 
 [root]
 # hash comes from the shipped artifact; filename is how it ships (finalName), the repository name comes from the purl
@@ -52,6 +53,35 @@ licence = "GPL-2.0-only WITH Classpath-exception-2.0"
 # no filename / file properties - see the pkg:npm/ exception (TR 3.2.1).
 [merge.admin-gui]
 under = "pkg:maven/com.evolveum.midpoint.gui/admin-gui@"
+# A package that is only imported by Sass is not in the SBOM of the webpack plugin: add = ["name"], version, URL and
+# hash come from the build. None needed now, the gate fails (not-in-sbom) when one is.
+
+# Third-party code copied into another package or into our source - no tool finds it, so it is declared here.
+# "inside" / "files" + "sha256" say what was looked at; when that changes the gate fails (copied-changed): check the
+# version and licence of the copy, then update the entry (the finding prints the new hash).
+[[merge.admin-gui.copied]]
+purl = "pkg:github/davidstutz/password-score@1.0.1"
+version = "1.0.1"
+description = "Password strength estimation"
+files = ["src/frontend/js/password-score/password-score.js",
+         "src/frontend/js/password-score/password-score-options.js"]
+sha256 = "1920b431c0a485b689e0381881a8f43f3a975b93f817617d0083e26659ff6ea2"
+licence = "BSD-3-Clause"
+creator = "https://github.com/davidstutz"
+vcs = "https://github.com/davidstutz/password-score"
+notes = "Copied into the midPoint source and modified: gui/admin-gui/src/frontend/js/password-score"
+
+[[merge.admin-gui.copied]]
+purl = "pkg:github/davidstutz/bootstrap-strength-meter@1.0.0"
+version = "1.0.0"
+description = "Password strength meter for Bootstrap"
+files = ["src/frontend/js/bootstrap-strength-meter/bootstrap-strength-meter.js",
+         "src/frontend/js/bootstrap-strength-meter/bootstrap-strength-meter-options.js"]
+sha256 = "15d717540b73194a3cbe70035fc2ef94a1a2f2b2bed4bd4008e8e171609caa9d"
+licence = "BSD-3-Clause"
+creator = "https://github.com/davidstutz"
+vcs = "https://github.com/davidstutz/bootstrap-strength-meter"
+notes = "Copied into the midPoint source and modified: gui/admin-gui/src/frontend/js/bootstrap-strength-meter"
 
 
 # CycloneDX compositions - completeness of the dependency graph, claim complete only where it is true
@@ -83,3 +113,8 @@ reason = "runtime, outside the scope of delivery - identified component only (TR
 purl = "pkg:npm/"
 checks = ["filename", "file-properties"]
 reason = "bundled by webpack, the packages are not files in the bundle - filename and file properties omitted per TR-03183-2 v2.1 3.2.1"
+
+[[exceptions]]
+purl = "pkg:github/davidstutz/"
+checks = ["filename", "distribution", "hash", "file-properties"]
+reason = "modified copy in our source, bundled by webpack - not a file in the bundle and not downloaded from anywhere (TR 3.2.1)"
