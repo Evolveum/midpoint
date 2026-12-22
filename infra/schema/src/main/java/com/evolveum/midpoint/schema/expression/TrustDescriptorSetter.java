@@ -78,7 +78,9 @@ public class TrustDescriptorSetter {
         public void visit(V visitable) {
             if (visitable instanceof PrismPropertyValue<?> propertyValue) {
                 if (propertyValue.isRaw()) {
-                    ((XNodeImpl) propertyValue.getRawElement()).setTrustDescriptor(descriptor);
+                    XNodeImpl rawElementCopy = ((XNodeImpl) propertyValue.getRawElement()).clone();
+                    rawElementCopy.setTrustDescriptor(descriptor);
+                    propertyValue.setRawElement(rawElementCopy);
                 } else {
                     Object realValue = propertyValue.getRealValue();
                     setTrustDescriptorsIfApplicable(realValue);
