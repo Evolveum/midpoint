@@ -1,0 +1,43 @@
+# BSI SBOM enricher - product config for ninja (ninja.jar, Spring Boot fat jar)
+#
+# Only what is about this product; knowledge about components is in the enricher's base (enricher/base.toml).
+# Inputs: [inputs] for the runner (python -m enricher.build), or the same files on the command line (python -m enricher).
+# The timestamp is not in config: the build time, from the runner or the command line.
+
+# Build outputs, relative to the midPoint checkout; glob, must match one file.
+[inputs]
+sbom = "tools/ninja/target/bom.json"
+artifact = "tools/ninja/target/ninja.jar"
+
+[root]
+filename = "ninja.jar"
+
+
+# Runtime, outside the delivery (TR 3.2.1, 5.1) - same as midpoint.jar.
+[[extra_components]]
+purl = "pkg:generic/openjdk@21"
+name = "OpenJDK"
+version = "21"
+type = "platform"
+creator = "https://openjdk.org"
+licence = "GPL-2.0-only WITH Classpath-exception-2.0"
+
+
+[compositions]
+"pkg:maven/" = "complete"
+"pkg:generic/" = "unknown"     # extra components (runtime), their dependencies are not listed
+
+
+[[exceptions]]
+purl = "pkg:generic/openjdk@"
+checks = ["filename", "distribution", "hash", "file-properties"]
+reason = "runtime, outside the scope of delivery - identified component only (TR 5.1, 3.2.4)"
+
+
+# 4.8 is dual-licensed: Apache-2.0 or EUPL-1.2, the user chooses (LICENSE); the base has EUPL-1.2+ of the newer branches.
+# Prism, axiom and commons (prism repository): Apache-2.0 by its LICENSE and pom; the file headers say dual - TODO confirm.
+[licences.components]
+"pkg:maven/com.evolveum.midpoint" = { declared = "Apache-2.0 OR EUPL-1.2", concluded = "Apache-2.0 OR EUPL-1.2" }
+"pkg:maven/com.evolveum.prism" = { declared = "Apache-2.0", concluded = "Apache-2.0" }
+"pkg:maven/com.evolveum.axiom" = { declared = "Apache-2.0", concluded = "Apache-2.0" }
+"pkg:maven/com.evolveum.commons" = { declared = "Apache-2.0", concluded = "Apache-2.0" }

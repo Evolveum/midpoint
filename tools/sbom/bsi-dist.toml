@@ -1,0 +1,108 @@
+# BSI SBOM enricher - config for the midPoint distribution archive (archive mode: python -m enricher.archive)
+#
+# Inputs: [inputs] for the runner (python -m enricher.build): it runs the jar configs first and links their SBOMs
+# ([[files]] sbom = "NAME" -> target NAME of the same run). Or on the command line (python -m enricher.archive):
+# the archive, and the enriched SBOMs of the shipped jars (--link midpoint-jar=... --link ninja=...).
+# The timestamp is not in config: the build time.
+# The SBOM is built from the archive: root = the archive file, components = the files in it that are not ours.
+# Every file must match a [[files]] rule - a new file in the archive fails the gate until it is classified here.
+# Only what is about the archive; knowledge about components is in the enricher's base (enricher/base.toml).
+
+# Build outputs, relative to the midPoint checkout; glob, each must match one file. One SBOM per archive.
+[inputs]
+archives = ["dist/target/midpoint-*-dist.zip", "dist/target/midpoint-*-dist.tar.gz"]
+
+[archive]
+# the single top directory of the archive, gives the version
+directory = "midpoint-{version}"
+
+[root]
+# {version} from the top directory, {type} zip or tar.gz, {filename} the archive file name
+group = "com.evolveum.midpoint"
+name = "midpoint"
+description = "midPoint distribution archive"
+purl = "pkg:maven/com.evolveum.midpoint/dist@{version}?classifier=dist&type={type}"   # deployed to Nexus as dist-{version}-dist.{type}
+distribution = "https://download.evolveum.com/midpoint/{version}/{filename}"         # where customers download it
+vcs = "https://github.com/Evolveum/midpoint.git"
+
+
+# Files of the archive, paths without the top directory, glob (* matches / too). First matching rule wins.
+[[files]]
+paths = ["lib/midpoint.jar"]
+sbom = "midpoint-jar"
+
+[[files]]
+paths = ["lib/ninja.jar"]
+sbom = "ninja"
+
+# Apache Commons Daemon 1.1.0 (2017), renamed. Byte-identical to the files in the official Windows binary zip
+# (checked 2026-12-10). TODO an upgrade branch exists; not decided whether midPoint keeps shipping it.
+[[files]]
+paths = ["bin/midpoint.exe"]
+component = { name = "commons-daemon-prunsrv", version = "1.1.0", description = "Apache Commons Daemon prunsrv (Windows service runner, amd64)", purl = "pkg:generic/apache/commons-daemon-prunsrv@1.1.0?arch=amd64", cpe = "cpe:2.3:a:apache:commons_daemon:1.1.0:*:*:*:*:*:*:*", creator = "https://commons.apache.org/proper/commons-daemon/", licence = "Apache-2.0", distribution = "https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.1.0-bin-windows.zip", distribution_path = "amd64/prunsrv.exe", vcs = "https://github.com/apache/commons-daemon.git" }
+
+[[files]]
+paths = ["bin/midpointw.exe"]
+component = { name = "commons-daemon-prunmgr", version = "1.1.0", description = "Apache Commons Daemon prunmgr (Windows service manager GUI, x86)", purl = "pkg:generic/apache/commons-daemon-prunmgr@1.1.0?arch=x86", cpe = "cpe:2.3:a:apache:commons_daemon:1.1.0:*:*:*:*:*:*:*", creator = "https://commons.apache.org/proper/commons-daemon/", licence = "Apache-2.0", distribution = "https://archive.apache.org/dist/commons/daemon/binaries/windows/commons-daemon-1.1.0-bin-windows.zip", distribution_path = "prunmgr.exe", vcs = "https://github.com/apache/commons-daemon.git" }
+
+# Own executable files (TR 3.2.1: every single executable file MUST be a component; 8.1.4: shell, Python... are executable).
+# One component per file, pkg:generic/evolveum/midpoint-dist/<path>@<version>, distribution = the archive.
+# Configuration (XML objects, also with embedded scripts), Dockerfiles and docs are not executable files here
+# (TR table 7: configuration files need not be listed) - they stay part of the root.
+# SQL scripts are listed too (our choice: scripts someone runs against a database; the TR does not name SQL).
+#
+# Sample scripts first (first match wins): doc/samples is the midpoint-samples artifact unpacked (dist.xml), its own
+# repository and licence (Apache-2.0, see [licences.components]). Samples are examples, but a script is still an
+# executable file in the delivery (TR 8.1.4 classifies by file type, not purpose), so each is a component.
+[[files]]
+paths = ["doc/samples/*.sh", "doc/samples/*.groovy", "doc/samples/*.py", "doc/samples/*.sql", "doc/samples/*.mysql"]
+each = { namespace = "evolveum/midpoint-dist", vcs = "https://github.com/Evolveum/midpoint-samples.git" }
+
+[[files]]
+paths = ["bin/*.sh", "bin/*.bat", "doc/*.sh", "doc/*.groovy", "doc/*.py", "doc/*.sql", "doc/*.mysql"]
+each = { namespace = "evolveum/midpoint-dist", vcs = "https://github.com/Evolveum/midpoint.git" }
+
+# Part of the root component: licences and readmes, config templates and initial objects, schema (XSD from
+# prism / midPoint), samples (unpacked midpoint-samples) except their scripts, var placeholder.
+# Let's Encrypt root CA certificates (ISRG Root X1, X2; imported into the keystore by bin/midpoint.sh) are third-party,
+# but not listed as components: D11 decided 2026-12-10 - option A for now, the TR does not require non-executable
+# files (3.2.1 "MAY"); a CycloneDX cryptographic-asset (certificate) component is the option for later.
+[[files]]
+own = true
+paths = ["doc/config/*", "doc/schema/*", "doc/samples/*", "var/README.txt", "certs/lets-encrypt-root-certs/*.pem",
+         "INSTALL", "install.adoc", "LICENSE", "LICENSE.*", "NOTICE", "NEWS", "README", "RELEASE-NOTES", "release-notes.adoc"]
+
+
+# Linked jars are referenced components (TR 3.2.5): only creator, name, version and the "bom" reference are recorded.
+# Where the linked SBOMs are published - decided 2026-12-16: Nexus, next to the jars. TODO the URL entries.
+# Without an entry the link is a BOM-Link URN (urn:cdx:serial/version) of the linked SBOM, plus its SHA-512.
+[links]
+
+
+[licences.components]
+# Archive: code Apache-2.0 or EUPL-1.2 (4.8 is dual-licensed), documentation CC BY-NC-ND 4.0 (LICENSE); the sample files that are part of the root
+# (doc/samples, midpoint-samples) Apache-2.0.
+"pkg:maven/com.evolveum.midpoint/dist@" = { declared = "(Apache-2.0 OR EUPL-1.2) AND CC-BY-NC-ND-4.0 AND Apache-2.0", concluded = "(Apache-2.0 OR EUPL-1.2) AND CC-BY-NC-ND-4.0 AND Apache-2.0" }
+# Own scripts (bin/, doc/config).
+"pkg:generic/evolveum/midpoint-dist/" = { declared = "Apache-2.0 OR EUPL-1.2", concluded = "Apache-2.0 OR EUPL-1.2" }
+# Sample scripts: the midpoint-samples repository is Apache-2.0 (LICENSE, pom, headers in resources/cmd/*.sh) - D13.
+"pkg:generic/evolveum/midpoint-dist/doc/samples/" = { declared = "Apache-2.0", concluded = "Apache-2.0" }
+
+
+# Source code URI (TR 5.2.4) -> externalReferences[source-distribution]. Not on Maven, no sources jar: the repository
+# (TR: the repository itself when no version can be given; SNAPSHOTs have no tag). doc/samples is the midpoint-samples
+# artifact unpacked (dist/src/main/assembly/dist.xml).
+[source]
+"pkg:maven/com.evolveum.midpoint/dist@" = "https://github.com/Evolveum/midpoint"
+"pkg:generic/evolveum/midpoint-dist/" = "https://github.com/Evolveum/midpoint"
+"pkg:generic/evolveum/midpoint-dist/doc/samples/" = "https://github.com/Evolveum/midpoint-samples"
+# Commons Daemon: the Apache source release of the version, next to the binary zip ([[files]] distribution)
+"pkg:generic/apache/commons-daemon-" = "https://archive.apache.org/dist/commons/daemon/source/commons-daemon-{version}-src.tar.gz"
+
+
+# The root lists every file of the archive (checked against [[files]]): complete.
+# Linked jars: their dependencies are in their own SBOMs, not in this one - incomplete here.
+# Components declared in [[files]] and own scripts are stated unknown (what a script calls is not listed).
+[compositions]
+"pkg:maven/com.evolveum.midpoint/dist@" = "complete"
+"pkg:maven/" = "incomplete"

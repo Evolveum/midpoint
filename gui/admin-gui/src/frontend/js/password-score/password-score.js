@@ -1,4 +1,9 @@
 /**
+ * Copyright (c) 2013 - 2018 David Stutz
+ * License: https://github.com/davidstutz/password-score
+ */
+
+/**
  * Represents a keyboard for checking adjacency on.
  *
  * @param {object} object

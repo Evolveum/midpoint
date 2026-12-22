@@ -128,5 +128,82 @@
                 <module>javadoc</module>
             </modules>
         </profile>
+        <profile>
+            <!--
+            BSI SBOMs of the dist archives (tools/sbom/bsi-dist.toml), see the bsi-sbom profile in the root pom.
+            The dist SBOM links the SBOMs of midpoint.jar and ninja.jar of the same enricher run, so this runs every
+            config again: the jar SBOMs come out the same as the ones the jar modules attached (same inputs, one
+            timestamp for the build). Only the dist SBOMs are attached here. Not inherited by midpoint-api and javadoc.
+            -->
+            <id>bsi-sbom</id>
+            <properties>
+                <bsi.sbom.product>${project.basedir}/..</bsi.sbom.product>
+                <bsi.sbom.configs>tools/sbom/bsi-*.toml</bsi.sbom.configs>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <inherited>false</inherited>
+                    </plugin>
+                    <plugin>
+                        <!-- Also when a failed gate is allowed: the SBOMs must be there to be attached. -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>bsi-sbom-output</id>
+                                <inherited>false</inherited>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireFilesExist>
+                                            <files>
+                                                <file>${project.build.directory}/bsi-sbom/dist-zip-bsi.json</file>
+                                                <file>${project.build.directory}/bsi-sbom/dist-tar.gz-bsi.json</file>
+                                            </files>
+                                            <message>BSI SBOM enricher wrote no dist SBOM, see its output above</message>
+                                        </requireFilesExist>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>bsi-sbom-attach</id>
+                                <inherited>false</inherited>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>attach-artifact</goal>
+                                </goals>
+                                <configuration>
+                                    <artifacts>
+                                        <!-- the archives are classifier dist, type zip / tar.gz -->
+                                        <artifact>
+                                            <file>${project.build.directory}/bsi-sbom/dist-zip-bsi.json</file>
+                                            <type>json</type>
+                                            <classifier>dist-zip-cyclonedx-bsi</classifier>
+                                        </artifact>
+                                        <artifact>
+                                            <file>${project.build.directory}/bsi-sbom/dist-tar.gz-bsi.json</file>
+                                            <type>json</type>
+                                            <classifier>dist-tar.gz-cyclonedx-bsi</classifier>
+                                        </artifact>
+                                    </artifacts>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

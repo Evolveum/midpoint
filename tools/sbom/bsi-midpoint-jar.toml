@@ -1,0 +1,136 @@
+# BSI SBOM enricher - product config for midpoint-jar (midpoint.jar, Spring Boot fat jar with the admin-gui npm bundle)
+#
+# Only what is about this product. Knowledge about components (licences, creators, download URLs, forks, file types,
+# gate defaults) is in the enricher's built-in base (enricher/base.toml); any key here overrides it.
+# Inputs: [inputs] for the runner (python -m enricher.build), or the same files on the command line (python -m enricher).
+# The timestamp is not in config: the build time, from the runner or the command line.
+# Keys like "pkg:maven/com.evolveum" are purl prefixes, the longest matching prefix wins.
+# Whatever no rule covers is reported, not guessed.
+
+# Build outputs, relative to the midPoint checkout; glob, must match one file.
+# A missing merge SBOM is not merged and the gate fails (no-merge-input).
+# packages: what webpack read (webpack.sbom.js) - each must be in the SBOM. source: where the copied code below is.
+[inputs]
+sbom = "gui/midpoint-jar/target/bom.json"
+artifact = "gui/midpoint-jar/target/midpoint.jar"
+merge.admin-gui = { sbom = "gui/admin-gui/target/sbom-npm/bom.json", lock = "gui/admin-gui/package-lock.json", packages = "gui/admin-gui/target/sbom-npm/packages.json", source = "gui/admin-gui" }
+
+[root]
+# hash comes from the shipped artifact; filename is how it ships (finalName), the repository name comes from the purl
+filename = "midpoint.jar"
+
+
+# Patched npm packages -> component.pedigree (patched = one unofficial patch). Version in the key: after an
+# upgrade the rule reports unused-pedigree.
+[pedigree."pkg:npm/admin-lte@3.2.0"]
+patched = true
+notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/admin-lte#3.2.0.patch in the midPoint source"
+
+[pedigree."pkg:npm/bootstrap-multiselect@1.1.0"]
+patched = true
+notes = "Patched at build time (npm prepare, scripts/patch-packages.mjs): gui/admin-gui/patches/bootstrap-multiselect#1.1.0.patch in the midPoint source"
+
+
+# Components not in the generated SBOM and not shipped.
+[[extra_components]]
+# Runtime, outside the delivery (TR 3.2.1, 5.1). midPoint 4.8 supports Java 17 and 21, 21 is recommended (release notes);
+# the SBOM names the recommended one. Not project.source.version (17) - that is only the compile target.
+purl = "pkg:generic/openjdk@21"
+name = "OpenJDK"
+version = "21"
+type = "platform"
+creator = "https://openjdk.org"
+licence = "GPL-2.0-only WITH Classpath-exception-2.0"
+
+
+# Bundled npm SBOMs (webpack plugin), files in [inputs] merge.NAME or on the command line: --merge NAME=SBOM --lock NAME=package-lock.json
+# The npm root becomes the component matching "under" (the jar that bundles the code). Each npm component gets its
+# registry tarball URL and SHA-512 (lockfile integrity, version checked) and property bundled-in naming the shipped jar;
+# no filename / file properties - see the pkg:npm/ exception (TR 3.2.1).
+[merge.admin-gui]
+under = "pkg:maven/com.evolveum.midpoint.gui/admin-gui@"
+# In the bundle, but not in the SBOM of the webpack plugin: imported by Sass only. Version, URL and hash from the build.
+# Bootstrap: also its JavaScript, from the copy in admin-lte/plugins/bootstrap (same version).
+add = ["bootstrap", "datatables.net-bs4"]
+
+# Third-party code copied into another package or into our source - no tool finds it, so it is declared here.
+# "inside" / "files" + "sha256" say what was looked at; when that changes the gate fails (copied-changed): check the
+# version and licence of the copy, then update the entry (the finding prints the new hash).
+[[merge.admin-gui.copied]]
+purl = "pkg:npm/bootstrap-switch@3.4.0"
+version = "3.4.0"
+description = "Turn checkboxes and radio buttons into toggle switches"
+inside = "pkg:npm/admin-lte@3.2.0"     # plugins/bootstrap-switch, version in the file header
+licence = "MIT"
+creator = "https://bttstrp.github.io/bootstrap-switch"
+vcs = "https://github.com/Bttstrp/bootstrap-switch"
+notes = "Copy in admin-lte 3.2.0, plugins/bootstrap-switch"
+
+[[merge.admin-gui.copied]]
+purl = "pkg:github/davidstutz/password-score@1.0.1"
+version = "1.0.1"
+description = "Password strength estimation"
+files = ["src/frontend/js/password-score/password-score.js",
+         "src/frontend/js/password-score/password-score-options.js"]
+sha256 = "158dd064d63376c26c2a808fd54a077ff49ebe4f64b01629d14d038010d68af7"
+licence = "BSD-3-Clause"
+creator = "https://github.com/davidstutz"
+vcs = "https://github.com/davidstutz/password-score"
+notes = "Copied into the midPoint source and modified: gui/admin-gui/src/frontend/js/password-score"
+
+[[merge.admin-gui.copied]]
+purl = "pkg:github/davidstutz/bootstrap-strength-meter@1.0.0"
+version = "1.0.0"
+description = "Password strength meter for Bootstrap"
+files = ["src/frontend/js/bootstrap-strength-meter/bootstrap-strength-meter.js",
+         "src/frontend/js/bootstrap-strength-meter/bootstrap-strength-meter-options.js"]
+sha256 = "7f832ae9c7fe47e8f1304e2a19c8dd2420039e16d0a29510cb204bd22fb5c0d2"
+licence = "BSD-3-Clause"
+creator = "https://github.com/davidstutz"
+vcs = "https://github.com/davidstutz/bootstrap-strength-meter"
+notes = "Copied into the midPoint source and modified: gui/admin-gui/src/frontend/js/bootstrap-strength-meter; closest to upstream commit 1e745f5 (2019-11-25, after 1.0.0)"
+
+
+# CycloneDX compositions - completeness of the dependency graph, claim complete only where it is true
+[compositions]
+"pkg:maven/" = "complete"
+"pkg:npm/" = "unknown"
+"pkg:generic/" = "unknown"     # extra components (runtime), their dependencies are not listed
+
+
+# Known gaps - the final check does not fail on these checks for matching components (purl prefix).
+# Checks: creator, version, filename, distribution, hash, file-properties, licence, declared-licence, dependencies
+# An exception that excuses nothing is reported (unused-exception).
+[[exceptions]]
+purl = "pkg:maven/org.springframework.boot/spring-boot-starter"
+checks = ["filename", "distribution", "hash", "file-properties"]
+reason = "empty starter, not packaged by Spring Boot repackage - logical component (TR 3.2.2), no filename/hash"
+
+[[exceptions]]
+purl = "pkg:maven/org.apache.groovy/groovy-all@"
+checks = ["filename", "distribution", "hash", "file-properties"]
+reason = "pom dependency, nothing shipped - logical component (TR 3.2.2), no filename/hash"
+
+[[exceptions]]
+purl = "pkg:generic/openjdk@"
+checks = ["filename", "distribution", "hash", "file-properties"]
+reason = "runtime, outside the scope of delivery - identified component only (TR 5.1, 3.2.4)"
+
+[[exceptions]]
+purl = "pkg:npm/"
+checks = ["filename", "file-properties"]
+reason = "bundled by webpack, the packages are not files in the bundle - filename and file properties omitted per TR-03183-2 v2.1 3.2.1"
+
+[[exceptions]]
+purl = "pkg:github/davidstutz/"
+checks = ["filename", "distribution", "hash", "file-properties"]
+reason = "modified copy in our source, bundled by webpack - not a file in the bundle and not downloaded from anywhere (TR 3.2.1)"
+
+
+# 4.8 is dual-licensed: Apache-2.0 or EUPL-1.2, the user chooses (LICENSE); the base has EUPL-1.2+ of the newer branches.
+# Prism, axiom and commons (prism repository): Apache-2.0 by its LICENSE and pom; the file headers say dual - TODO confirm.
+[licences.components]
+"pkg:maven/com.evolveum.midpoint" = { declared = "Apache-2.0 OR EUPL-1.2", concluded = "Apache-2.0 OR EUPL-1.2" }
+"pkg:maven/com.evolveum.prism" = { declared = "Apache-2.0", concluded = "Apache-2.0" }
+"pkg:maven/com.evolveum.axiom" = { declared = "Apache-2.0", concluded = "Apache-2.0" }
+"pkg:maven/com.evolveum.commons" = { declared = "Apache-2.0", concluded = "Apache-2.0" }

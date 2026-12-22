@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2013 - 2014 David Stutz
+ * License: https://github.com/davidstutz/password-score
+ */
 Score.prototype.options = [
     {
         'type': 'dictionary',

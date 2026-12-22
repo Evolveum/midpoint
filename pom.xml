@@ -7,7 +7,8 @@
   -->
 
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+        xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+        child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <!--
@@ -114,6 +115,8 @@
 
     <name>midPoint Project</name>
     <description>Main parent Maven module for all midPoint sub-modules.</description>
+    <!-- Own URL, otherwise the one from spring-boot-dependencies is inherited (with module path appended). -->
+    <url>https://evolveum.com/midpoint/</url>
     <organization>
         <name>evolveum</name>
         <url>https://www.evolveum.com</url>
@@ -143,7 +146,10 @@
         <module>testing</module>
     </modules>
 
-    <scm>
+    <!-- No module path appended in children, there is only one repository URL. -->
+    <scm child.scm.connection.inherit.append.path="false"
+            child.scm.developerConnection.inherit.append.path="false"
+            child.scm.url.inherit.append.path="false">
         <connection>https://github.com/Evolveum/midpoint.git</connection>
         <developerConnection>git@github.com:Evolveum/midpoint.git</developerConnection>
         <url>https://github.com/Evolveum/midpoint.git</url>
@@ -2349,6 +2355,133 @@
                         </executions>
                     </plugin>
                 </plugins>
+            </build>
+        </profile>
+        <!--
+        BSI SBOM: enriches the CycloneDX SBOMs towards BSI TR-03183-2 v2.1 with the BSI SBOM enricher
+        (gitlab.evolveum.com/evolveum/bsi-sbom-enricher, Python 3.11+, stdlib only) and attaches them
+        (classifier *cyclonedx-bsi, type json), so they are installed and deployed with the artifacts they describe.
+        Use with the sbom profile: mvn -P dist,sbom,bsi-sbom -Dbsi.enricher.home=/path/to/bsi-sbom-enricher verify
+
+        Modules: gui/midpoint-jar, tools/ninja, dist (their own bsi-sbom profiles). Configs: tools/sbom/bsi-*.toml.
+        The enricher runs at pre-integration-test - after package, where the jar is repackaged, signed and its SBOM made -
+        its output is checked at post-integration-test and attached at verify. With deployAtEnd nothing is deployed
+        unless every module got through verify: a failed gate deploys nothing.
+
+        Properties:
+          bsi.enricher.home       - enricher checkout (the directory with enricher/), required
+          bsi.python              - Python 3.11+ executable; default python3 (on Windows usually python)
+          bsi.sbom.allowedExitCode - 0 (default): a failed gate fails the build. 1: a failed gate passes (trial runs) -
+                                    the SBOM is written and attached either way. An enricher error (exit 2) always fails.
+        -->
+        <profile>
+            <id>bsi-sbom</id>
+            <properties>
+                <bsi.python>python3</bsi.python>
+                <bsi.sbom.allowedExitCode>0</bsi.sbom.allowedExitCode>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>bsi-sbom-enricher</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireProperty>
+                                            <property>bsi.enricher.home</property>
+                                            <message>bsi-sbom profile: set -Dbsi.enricher.home to the BSI SBOM enricher checkout</message>
+                                        </requireProperty>
+                                        <requireFilesExist>
+                                            <files>
+                                                <file>${bsi.enricher.home}/enricher/build.py</file>
+                                            </files>
+                                            <message>bsi-sbom profile: bsi.enricher.home is not a BSI SBOM enricher checkout</message>
+                                        </requireFilesExist>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <!--
+                                One SBOM timestamp for the whole build: the build start time. The dist module enriches
+                                the jars again (to link them); with the same timestamp it gets the same bytes as the
+                                jar modules attached, so the link hashes match the deployed SBOMs.
+                                -->
+                                <id>bsi-sbom-timestamp</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>timestamp-property</goal>
+                                </goals>
+                                <configuration>
+                                    <name>bsi.sbom.timestamp</name>
+                                    <pattern>yyyy-MM-dd'T'HH:mm:ss'Z'</pattern>
+                                    <timeZone>UTC</timeZone>
+                                    <timeSource>build</timeSource>
+                                    <locale>en,US</locale>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <!--
+                            The enricher call; a module declares the plugin and sets bsi.sbom.product (the midPoint
+                            checkout) and bsi.sbom.configs (which tools/sbom/bsi-*.toml it enriches).
+                            Output: target/bsi-sbom/ of the module (NAME-bsi.json, NAME-bsi-report.json, summary.json).
+                            -->
+                            <groupId>org.codehaus.mojo</groupId>
+                            <artifactId>exec-maven-plugin</artifactId>
+                            <version>3.8.0</version>
+                            <executions>
+                                <execution>
+                                    <id>bsi-sbom</id>
+                                    <phase>pre-integration-test</phase>
+                                    <goals>
+                                        <goal>exec</goal>
+                                    </goals>
+                                    <configuration>
+                                        <executable>${bsi.python}</executable>
+                                        <!-- -P: nothing from the working directory on sys.path, only PYTHONPATH -->
+                                        <arguments>
+                                            <argument>-P</argument>
+                                            <argument>-m</argument>
+                                            <argument>enricher.build</argument>
+                                            <argument>--product</argument>
+                                            <argument>${bsi.sbom.product}</argument>
+                                            <argument>--configs</argument>
+                                            <argument>${bsi.sbom.configs}</argument>
+                                            <argument>--out</argument>
+                                            <argument>${project.build.directory}/bsi-sbom</argument>
+                                            <argument>--timestamp</argument>
+                                            <argument>${bsi.sbom.timestamp}</argument>
+                                        </arguments>
+                                        <environmentVariables>
+                                            <PYTHONPATH>${bsi.enricher.home}</PYTHONPATH>
+                                        </environmentVariables>
+                                        <successCodes>
+                                            <successCode>0</successCode>
+                                            <successCode>${bsi.sbom.allowedExitCode}</successCode>
+                                        </successCodes>
+                                    </configuration>
+                                </execution>
+                            </executions>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
             </build>
         </profile>
     </profiles>
