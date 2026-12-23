@@ -7,6 +7,7 @@
 package com.evolveum.midpoint.model.impl.lens;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.testng.AssertJUnit.assertFalse;
 import static org.testng.AssertJUnit.assertNotNull;
 
@@ -17,8 +18,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -27,6 +30,7 @@ import com.evolveum.midpoint.model.common.expression.functions.BasicExpressionFu
 import com.evolveum.midpoint.model.common.expression.script.ScriptFactory;
 import com.evolveum.midpoint.model.common.expression.script.TestingExpressionConfiguration;
 import com.evolveum.midpoint.model.common.expression.script.mel.MelScriptExecutor;
+import com.evolveum.midpoint.model.api.validator.StringLimitationResult;
 import com.evolveum.midpoint.model.common.stringpolicy.StringPolicy;
 
 import com.evolveum.midpoint.model.common.stringpolicy.StringPolicy.CharacterClassLimitation;
@@ -52,11 +56,14 @@ import com.evolveum.midpoint.schema.constants.SchemaConstants;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.task.api.Task;
 import com.evolveum.midpoint.test.util.TestUtil;
+import com.evolveum.midpoint.util.LocalizableMessage;
+import com.evolveum.midpoint.util.SingleLocalizableMessage;
 import com.evolveum.midpoint.util.exception.*;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.DictionaryCheckType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.StringLimitType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.ValuePolicyType;
+import com.evolveum.prism.xml.ns._public.types_3.PolyStringType;
 
 /** Tests generating and validating passwords (or values in general) using a value policy. */
 @ContextConfiguration(locations = { "classpath:ctx-model-test-main.xml" })
@@ -72,6 +79,13 @@ public class TestPasswordPolicy extends AbstractInternalModelIntegrationTest {
     private static final String USER_AB_GIVEN_NAME = "Ad";
     private static final String USER_AB_FAMILY_NAME = "Fel";
     private static final String USER_AB_ADDITIONAL_NAME = "x";
+    private static final String USER_JNOVAK_USERNAME = "jnovak";
+    private static final String USER_JNOVAK_GIVEN_NAME = "Ján";
+    private static final String USER_JNOVAK_FAMILY_NAME = "Novák";
+    private static final String USER_JNOVAK_EMAIL = "jan.novak@example.com";
+    private static final String PROHIBITED_ITEM_KEY_PREFIX = "ValuePolicy.prohibitedValue.item.";
+    private static final String FAMILY_NAME_LABEL = "family name";
+    private static final int PROHIBITED_GENERATOR_ATTEMPTS = 3000;
     private static final int USERNAME_ATTEMPTS = 200;
     private static final int USER_PROPS_ATTEMPTS = 5000;
 
@@ -544,6 +558,271 @@ public class TestPasswordPolicy extends AbstractInternalModelIntegrationTest {
             assertNotNull(password);
             assertThat(isPasswordValid(password, pp)).as("generated password " + password).isTrue();
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Prohibited identity values with matching configuration (MID-12253)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Equality after normalization: case and diacritics do not matter. */
+    @Test
+    public void testProhibitedIdentityEqualsDiacritics() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(isPasswordValid("NOVAK", pp, user)).as("family name in upper case, without diacritics").isFalse();
+        assertThat(failedProhibitedItems("NOVAK", pp, user)).as("failed items").contains(FAMILY_NAME_LABEL);
+    }
+
+    /** The whole value of the attribute inside the password. */
+    @Test
+    public void testProhibitedIdentitySubstring() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(isPasswordValid("xNovak2024!", pp, user)).as("family name inside the password").isFalse();
+    }
+
+    /** Only the whole value is prohibited, not its parts. Also: the non-existing item path is ignored. */
+    @Test
+    public void testProhibitedIdentityPartialAccepted() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(isPasswordValid("Nova2024!x", pp, user)).as("part of the family name").isTrue();
+        assertThat(isPasswordValid("Zk7mQx2pLw", pp, user)).as("unrelated password").isTrue();
+    }
+
+    /** The parts of the full name in another order are found only thanks to tokenization. */
+    @Test
+    public void testProhibitedIdentityTokenize() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(failedProhibitedItems("NovakJan77", pp, user))
+                .as("failed items")
+                .contains(PROHIBITED_ITEM_KEY_PREFIX + "fullName");
+    }
+
+    /** Leetspeak is undone on the password, the attribute is reversed; both together. */
+    @Test
+    public void testProhibitedIdentityReversedLeetspeak() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(isPasswordValid("k4v0N!2024", pp, user)).as("reversed family name in leetspeak").isFalse();
+        assertThat(failedProhibitedItems("k4v0N!2024", pp, user)).as("failed items").contains(FAMILY_NAME_LABEL);
+    }
+
+    /** E-mail address is split into tokens; its own minimal length (5) overrides the default. */
+    @Test
+    public void testProhibitedIdentityEmailToken() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(failedProhibitedItems("MyExample77", pp, user))
+                .as("failed items")
+                .containsExactly(PROHIBITED_ITEM_KEY_PREFIX + "emailAddress");
+    }
+
+    /** Tokens shorter than the minimal length (default 3) are not prohibited with substring comparison. */
+    @Test
+    public void testProhibitedIdentityMinLength() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUser("abo", "Al", "Bo", true);
+
+        assertThat(isPasswordValid("xAl2024!", pp, user)).as("short given name inside the password").isTrue();
+        assertThat(isPasswordValid("xAlBo2024!", pp, user)).as("joined tokens of the full name").isFalse();
+    }
+
+    /** Items without matching configuration keep the exact, case-sensitive comparison. */
+    @Test
+    public void testProhibitedIdentityLegacyUnchanged() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-legacy.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThat(isPasswordValid(USER_JNOVAK_FAMILY_NAME, pp, user)).as("exactly the family name").isFalse();
+        assertThat(isPasswordValid("NOVAK", pp, user)).as("family name in other case").isTrue();
+        assertThat(isPasswordValid("xNovák", pp, user)).as("family name inside the password").isTrue();
+    }
+
+    /** The item with a path that users do not have is ignored, but still reported (as passed). */
+    @Test
+    public void testProhibitedIdentityMissingPath() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        List<StringLimitationResult> results = validate("Zk7mQx2pLw", pp, user);
+
+        StringLimitationResult roleName = findResult(results, PROHIBITED_ITEM_KEY_PREFIX + "roleName");
+        assertThat(roleName.isSuccess()).as("roleName result success").isTrue();
+    }
+
+    /** Invalid matching configuration is reported as a configuration problem, not ignored. */
+    @Test
+    public void testProhibitedIdentityInvalidConfig() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-invalid.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        assertThatThrownBy(() -> validate("Zk7mQx2pLw", pp, user))
+                .as("validation with negative minLength")
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    /** Results and messages of configured items: label, help, message key and argument. */
+    @Test
+    public void testProhibitedIdentityMessages() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-identity.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        when("password contains the family name");
+        List<StringLimitationResult> results = validate("xNovak2024!", pp, user);
+
+        then("family name is reported with its display label, help and substring message");
+        StringLimitationResult familyName = findResult(results, FAMILY_NAME_LABEL);
+        assertThat(familyName.isSuccess()).as("family name result success").isFalse();
+        assertThat(familyName.getHelp().getOrig())
+                .as("family name help")
+                .isEqualTo("The password must not contain your family name.");
+        SingleLocalizableMessage message = singleMessage(familyName);
+        assertThat(message.getKey()).as("message key").isEqualTo("ValuePolicy.prohibitedValue.substring");
+        assertThat(message.getArgs()).as("message arguments").hasSize(1);
+        assertThat(((PolyStringType) message.getArgs()[0]).getOrig()).as("message argument").isEqualTo(FAMILY_NAME_LABEL);
+
+        and("full name without display is named by the item key, with the default help");
+        StringLimitationResult fullName = findResult(results, PROHIBITED_ITEM_KEY_PREFIX + "fullName");
+        assertThat(fullName.getName().getTranslation().getFallback()).as("full name fallback").isEqualTo("fullName");
+        assertThat(fullName.getHelp().getTranslation().getKey())
+                .as("full name help key")
+                .isEqualTo("ValuePolicy.prohibitedValue.help.substring");
+
+        and("no legacy result, as all items have matching configuration");
+        assertThat(results.stream().filter(r -> hasName(r, "ValuePolicy.prohibitedValueName")))
+                .as("legacy results")
+                .isEmpty();
+
+        when("password is the user name");
+        StringLimitationResult name = findResult(validate("jnovak", pp, user), PROHIBITED_ITEM_KEY_PREFIX + "name");
+
+        then("user name is reported with equals message");
+        assertThat(name.isSuccess()).as("name result success").isFalse();
+        assertThat(singleMessage(name).getKey()).as("message key").isEqualTo("ValuePolicy.prohibitedValue.equals");
+    }
+
+    /** Items without matching configuration are reported together, with the generic message, as before. */
+    @Test
+    public void testProhibitedIdentityLegacyMessages() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-legacy.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        List<StringLimitationResult> results = validate(USER_JNOVAK_FAMILY_NAME, pp, user);
+
+        assertThat(results.stream().filter(r -> isProhibitedValueResult(r)).toList())
+                .as("prohibited value results")
+                .hasSize(1);
+        StringLimitationResult legacy = findResult(results, "ValuePolicy.prohibitedValueName");
+        assertThat(legacy.isSuccess()).as("legacy result success").isFalse();
+        assertThat(singleMessage(legacy).getKey()).as("message key").isEqualTo("ValuePolicy.prohibitedValue");
+    }
+
+    /** Legacy items reported together, the configured item separately. */
+    @Test
+    public void testProhibitedIdentityMixedMessages() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-mixed.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        List<StringLimitationResult> results = validate(USER_JNOVAK_GIVEN_NAME, pp, user);
+
+        assertThat(findResult(results, "ValuePolicy.prohibitedValueName").isSuccess())
+                .as("legacy result success (given name)")
+                .isFalse();
+        assertThat(findResult(results, PROHIBITED_ITEM_KEY_PREFIX + "familyName").isSuccess())
+                .as("family name result success")
+                .isTrue();
+    }
+
+    /** Generated values respect the matching configuration (here: reversed family name). */
+    @Test
+    public void testProhibitedIdentityGenerator() throws Exception {
+        ValuePolicyType pp = parsePasswordPolicy("password-policy-prohibited-generator.xml");
+        PrismObject<UserType> user = createUserJnovak();
+
+        when();
+        for (int i = 0; i < PROHIBITED_GENERATOR_ATTEMPTS; i++) {
+            Task task = getTestTask();
+            OperationResult result = task.getResult();
+
+            String password = valuePolicyProcessor.generate(
+                    SchemaConstants.PATH_PASSWORD_VALUE, pp, 5, createUserOriginResolver(user), getTestNameShort(), task, result);
+
+            result.computeStatus();
+            TestUtil.assertSuccess(result);
+            assertNotNull(password);
+            assertThat(password).as("generated password").isNotEqualTo("novak").isNotEqualTo("kavon");
+            assertPasswordValid(password, pp, user);
+        }
+
+        then();
+    }
+
+    private PrismObject<UserType> createUserJnovak() throws SchemaException {
+        PrismObject<UserType> user =
+                createUser(USER_JNOVAK_USERNAME, USER_JNOVAK_GIVEN_NAME, USER_JNOVAK_FAMILY_NAME, true);
+        user.asObjectable().setEmailAddress(USER_JNOVAK_EMAIL);
+        return user;
+    }
+
+    private List<StringLimitationResult> validate(String password, ValuePolicyType pp, PrismObject<UserType> user)
+            throws CommonException {
+        Task task = getTestTask();
+        OperationResult result = task.getResult();
+        return valuePolicyProcessor.validateValue(
+                password, pp, createUserOriginResolver(user), getTestNameShort(), task, result);
+    }
+
+    /** Names (label or key) of the prohibited value results that failed. */
+    private Set<String> failedProhibitedItems(String password, ValuePolicyType pp, PrismObject<UserType> user)
+            throws CommonException {
+        return validate(password, pp, user).stream()
+                .filter(r -> !r.isSuccess())
+                .map(r -> nameOf(r))
+                .collect(Collectors.toSet());
+    }
+
+    private StringLimitationResult findResult(List<StringLimitationResult> results, String name) {
+        return results.stream()
+                .filter(r -> hasName(r, name))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No result named '" + name + "' in " + results));
+    }
+
+    private boolean hasName(StringLimitationResult result, String name) {
+        return name.equals(nameOf(result));
+    }
+
+    /** Translation key of the result name if present (built-in names), otherwise the name itself (display label). */
+    private String nameOf(StringLimitationResult result) {
+        PolyStringType name = result.getName();
+        if (name == null) {
+            return null;
+        } else if (name.getTranslation() != null && name.getTranslation().getKey() != null) {
+            return name.getTranslation().getKey();
+        } else {
+            return name.getOrig();
+        }
+    }
+
+    private boolean isProhibitedValueResult(StringLimitationResult result) {
+        String name = nameOf(result);
+        return name != null
+                && (name.equals("ValuePolicy.prohibitedValueName") || name.startsWith(PROHIBITED_ITEM_KEY_PREFIX));
+    }
+
+    private SingleLocalizableMessage singleMessage(StringLimitationResult result) {
+        List<LocalizableMessage> messages = result.getMessages();
+        assertThat(messages).as("messages of " + nameOf(result)).hasSize(1);
+        assertThat(messages.get(0)).as("message").isInstanceOf(SingleLocalizableMessage.class);
+        return (SingleLocalizableMessage) messages.get(0);
     }
 
     private PrismObject<UserType> createUserAb() throws SchemaException {
