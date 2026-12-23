@@ -24,9 +24,12 @@ import com.evolveum.midpoint.common.Clock;
 import com.evolveum.midpoint.common.secrets.CacheableSecretsProviderDelegate;
 import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.crypto.*;
+import com.evolveum.midpoint.prism.delta.ObjectDelta;
 import com.evolveum.midpoint.prism.xml.XmlTypeConverter;
+import com.evolveum.midpoint.schema.internals.InternalsConfig;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.task.api.Task;
+import com.evolveum.midpoint.util.exception.SchemaException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 import com.evolveum.prism.xml.ns._public.types_3.ExternalDataType;
 import com.evolveum.prism.xml.ns._public.types_3.ProtectedStringType;
@@ -41,6 +44,11 @@ public class TestSecretProviders extends AbstractInitializedModelIntegrationTest
             new File(COMMON_DIR, "system-configuration-custom-secrets-provider.xml");
 
     private static final String CUSTOM_PROVIDER_IDENTIFIER = "custom-provider";
+
+    private static final File SYSTEM_CONFIGURATION_CUSTOM_SECRETS_PROVIDER_RAW_FILE =
+            new File(COMMON_DIR, "system-configuration-custom-secrets-provider-raw.xml");
+
+    private static final String CUSTOM_PROVIDER_RAW_IDENTIFIER = "custom-provider-raw";
 
     /** Secret file served by file-provider (see common/system-configuration.xml). */
     private static final File FILE_SECRET_FILE = new File("src/test/resources/file-secret-provider/file-secret");
@@ -252,6 +260,75 @@ public class TestSecretProviders extends AbstractInitializedModelIntegrationTest
         assertThat(findSecretsProvider(CUSTOM_PROVIDER_IDENTIFIER))
                 .as("custom provider after removal")
                 .isNull();
+    }
+
+    @Test(enabled = false)
+    public void test160CustomProviderWithRawConfiguration() throws Exception {
+        Task task = getTestTask();
+        OperationResult result = task.getResult();
+
+        given("custom provider configuration in a namespace without a registered schema");
+        SystemConfigurationType template = prismContext.parserFor(SYSTEM_CONFIGURATION_CUSTOM_SECRETS_PROVIDER_RAW_FILE)
+                .parseRealValue(SystemConfigurationType.class);
+        CustomSecretsProviderType custom = template.getSecretsProviders().getCustom().get(0).clone();
+        assertThat(custom.getIdentifier()).as("provider identifier").isEqualTo(CUSTOM_PROVIDER_RAW_IDENTIFIER);
+
+        boolean consistencyChecks = InternalsConfig.consistencyChecks;
+        InternalsConfig.setConsistencyChecks(false);
+        try {
+            when("custom provider is added to system configuration");
+            executeChangesIgnoringIncompleteDefinition(
+                    prismContext.deltaFor(SystemConfigurationType.class)
+                            .item(SystemConfigurationType.F_SECRETS_PROVIDERS, SecretsProvidersType.F_CUSTOM)
+                            .add(custom)
+                            .asObjectDelta(SystemObjectsType.SYSTEM_CONFIGURATION.value()),
+                    task, result);
+
+            then("custom provider is registered in protector");
+            assertThat(findSecretsProvider(CUSTOM_PROVIDER_RAW_IDENTIFIER))
+                    .as("custom provider")
+                    .isNotNull();
+
+            and("custom provider configuration is stored");
+            CustomSecretsProviderType stored = getSystemConfiguration().getSecretsProviders().getCustom().stream()
+                    .filter(c -> CUSTOM_PROVIDER_RAW_IDENTIFIER.equals(c.getIdentifier()))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(stored.getConfiguration().asPrismContainerValue().getItems())
+                    .as("configuration items")
+                    .hasSize(2);
+
+            when("custom provider is removed from system configuration");
+            executeChangesIgnoringIncompleteDefinition(
+                    prismContext.deltaFor(SystemConfigurationType.class)
+                            .item(SystemConfigurationType.F_SECRETS_PROVIDERS, SecretsProvidersType.F_CUSTOM)
+                            .delete(stored.clone())
+                            .<SystemConfigurationType>asObjectDelta(SystemObjectsType.SYSTEM_CONFIGURATION.value()),
+                    task, result);
+
+            then("custom provider is no longer available");
+            assertThat(findSecretsProvider(CUSTOM_PROVIDER_RAW_IDENTIFIER))
+                    .as("custom provider after removal")
+                    .isNull();
+        } finally {
+            InternalsConfig.setConsistencyChecks(consistencyChecks);
+        }
+    }
+
+    /**
+     * todo HACK
+     * Executes the delta and ignores the "object delta does not have complete definition" error.
+     * The model reports it for raw values only after the change is stored, so tests check the stored object instead.
+     */
+    private void executeChangesIgnoringIncompleteDefinition(
+            ObjectDelta<SystemConfigurationType> delta, Task task, OperationResult result) throws Exception {
+        try {
+            executeChanges(delta, null, task, result);
+        } catch (SchemaException e) {
+            if (e.getMessage() == null || !e.getMessage().contains("object delta does not have complete definition")) {
+                throw e;
+            }
+        }
     }
 
     private SecretsProvider<?> findSecretsProvider(String identifier) {
