@@ -13,6 +13,7 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
@@ -27,14 +28,14 @@ import org.testng.annotations.Test;
 
 /**
  * Tests extraction of bundled ConnId connectors into midPoint home,
- * including preservation of existing files and handling of invalid or missing resources.
+ * including replacement of changed bundles and handling of invalid or missing resources.
  */
 public class TestBundledConnectorSetup {
 
     private static final String RESOURCE_DIRECTORY = "META-INF/midpoint/bundled-connectors";
-    private static final String LDAP_RESOURCE = "connector-ldap.jar";
-    private static final String DATABASE_TABLE_RESOURCE = "connector-databasetable.jar";
-    private static final String CSV_RESOURCE = "connector-csv.jar";
+    private static final String LDAP_RESOURCE = "connector-ldap-4.0.0.jar";
+    private static final String DATABASE_TABLE_RESOURCE = "connector-databasetable-1.5.3.0.jar";
+    private static final String CSV_RESOURCE = "connector-csv-2.10.jar";
 
     private Path testDirectory;
     private Path resourceDirectory;
@@ -85,14 +86,46 @@ public class TestBundledConnectorSetup {
         assertTrue(Files.isRegularFile(temporaryDirectory.resolve("bundled-connectors.lock")));
         assertFalse(Files.exists(connectorDirectory.resolve("bundled-connectors.lock")));
 
-        byte[] replacement = "administrator-provided connector".getBytes(StandardCharsets.UTF_8);
-        Files.write(ldapTarget, replacement);
+        Files.writeString(ldapTarget, "different contents with the same version");
+        Files.setLastModifiedTime(databaseTableTarget, FileTime.fromMillis(0));
+        FileTime databaseTableTimestamp = Files.getLastModifiedTime(databaseTableTarget);
+        Path olderLdapTarget = connectorDirectory.resolve("connector-ldap-3.0.0.jar");
+        Files.writeString(olderLdapTarget, "older LDAP connector");
         Files.delete(csvTarget);
 
         setup.extract();
 
-        assertEquals(Files.readAllBytes(ldapTarget), replacement);
+        assertEquals(Files.readAllBytes(ldapTarget), Files.readAllBytes(ldapResource));
+        assertEquals(Files.getLastModifiedTime(databaseTableTarget), databaseTableTimestamp);
+        assertEquals(Files.readString(olderLdapTarget), "older LDAP connector");
         assertEquals(Files.readAllBytes(csvTarget), Files.readAllBytes(csvResource));
+        try (var connectorFiles = Files.list(connectorDirectory)) {
+            assertTrue(connectorFiles.noneMatch(path -> path.getFileName().toString().endsWith(".tmp")));
+        }
+    }
+
+    @Test
+    public void testMissingTemporaryDirectory() throws Exception {
+        createConnectorResource(LDAP_RESOURCE, "4.0.0");
+        BundledConnectorSetup setup = createSetup();
+        Files.delete(temporaryDirectory);
+
+        setup.extract();
+
+        try (var connectorFiles = Files.list(connectorDirectory)) {
+            assertEquals(connectorFiles.count(), 0);
+        }
+    }
+
+    @Test
+    public void testMissingConnectorDirectory() throws Exception {
+        createConnectorResource(LDAP_RESOURCE, "4.0.0");
+        BundledConnectorSetup setup = createSetup();
+        Files.delete(connectorDirectory);
+
+        setup.extract();
+
+        assertTrue(Files.notExists(connectorDirectory));
     }
 
     // During IDE execution, connectors are available via the classpath, so extraction should be skipped.
@@ -109,17 +142,6 @@ public class TestBundledConnectorSetup {
     }
 
     @Test
-    public void testIncompletePackagedResourcesFail() throws Exception {
-        createConnectorResource(LDAP_RESOURCE, "4.0.0");
-        BundledConnectorSetup setup = createSetup();
-
-        SystemException exception = expectThrows(SystemException.class, setup::extract);
-
-        assertTrue(exception.getCause() instanceof IOException);
-        assertTrue(exception.getCause().getMessage().contains(DATABASE_TABLE_RESOURCE));
-    }
-
-    @Test
     public void testInvalidConnectorVersionFails() throws Exception {
         createConnectorResource(LDAP_RESOURCE, "../invalid");
         createConnectorResource(DATABASE_TABLE_RESOURCE, "1.5.3.0");
@@ -130,6 +152,22 @@ public class TestBundledConnectorSetup {
 
         assertTrue(exception.getCause() instanceof IOException);
         assertTrue(exception.getCause().getMessage().contains("invalid ConnectorBundle-Version"));
+        try (var connectorFiles = Files.list(connectorDirectory)) {
+            assertEquals(connectorFiles.filter(path -> path.getFileName().toString().endsWith(".jar")).count(), 0);
+        }
+    }
+
+    @Test
+    public void testConnectorVersionMismatchFails() throws Exception {
+        createConnectorResource(LDAP_RESOURCE, "4.0.1");
+        BundledConnectorSetup setup = createSetup();
+
+        SystemException exception = expectThrows(SystemException.class, setup::extract);
+
+        assertTrue(exception.getCause() instanceof IOException);
+        String message = exception.getCause().getMessage();
+        assertTrue(message.contains("filename does not match ConnectorBundle-Version"));
+        assertTrue(message.contains(LDAP_RESOURCE));
         try (var connectorFiles = Files.list(connectorDirectory)) {
             assertEquals(connectorFiles.filter(path -> path.getFileName().toString().endsWith(".jar")).count(), 0);
         }

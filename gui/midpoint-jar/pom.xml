@@ -20,8 +20,6 @@
 
     <properties>
         <maven.test.skip>true</maven.test.skip>
-        <!-- Keep in sync with BundledConnectorSetup.CONNECTOR_RESOURCES. -->
-        <bundled.connector.artifactIds>connector-ldap,connector-databasetable,connector-csv</bundled.connector.artifactIds>
     </properties>
 
     <dependencies>
@@ -120,20 +118,6 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>com.evolveum.midpoint.web.boot.MidPointSpringApplication</mainClass>
-                    <excludes>
-                        <exclude>
-                            <groupId>com.evolveum.polygon</groupId>
-                            <artifactId>connector-ldap</artifactId>
-                        </exclude>
-                        <exclude>
-                            <groupId>com.evolveum.polygon</groupId>
-                            <artifactId>connector-databasetable</artifactId>
-                        </exclude>
-                        <exclude>
-                            <groupId>com.evolveum.polygon</groupId>
-                            <artifactId>connector-csv</artifactId>
-                        </exclude>
-                    </excludes>
                 </configuration>
                 <executions>
                     <execution>
@@ -152,28 +136,6 @@
                         <version>${project.version}</version>
                     </dependency>
                 </dependencies>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>copy-bundled-connectors</id>
-                        <phase>process-resources</phase>
-                        <goals>
-                            <goal>copy-dependencies</goal>
-                        </goals>
-                        <configuration>
-                            <includeGroupIds>com.evolveum.polygon</includeGroupIds>
-                            <includeArtifactIds>${bundled.connector.artifactIds}</includeArtifactIds>
-                            <includeTypes>jar</includeTypes>
-                            <stripVersion>true</stripVersion>
-                            <overWriteReleases>true</overWriteReleases>
-                            <overWriteSnapshots>true</overWriteSnapshots>
-                            <outputDirectory>${project.build.outputDirectory}/META-INF/midpoint/bundled-connectors</outputDirectory>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
             <plugin>
                 <groupId>org.cyclonedx</groupId>

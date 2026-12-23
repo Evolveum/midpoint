@@ -50,7 +50,7 @@ See xrefv:/midpoint/reference/master/repository/native-postgresql/usage/#automat
 * Added JSON logging: a logging appender can now write records as JSON objects, e.g. for SIEM integration. See xrefv:/midpoint/reference/master/diag/logging/json-logging/[JSON Logging].
 * MidPilot Smart Integration can recommend an existing archetype when you configure a resource object type.
 See xrefv:/midpoint/reference/master/midpilot/smart-integration/recommendations/archetype/archetype-recommendation/[Smart archetype recommendation].
-* Bundled connectors are now extracted into `midpoint.home/connid-connectors` on startup, preserving previously installed versions across midPoint upgrades. See bug:MID-13665[]
+* Bundled connectors are now extracted into `${midpoint.home}/connid-connectors` on startup. Existing JARs with the same filename are replaced if their contents differ, while older connector versions are preserved across midPoint upgrades. See bug:MID-13665[].
 
 ==== Security
 
