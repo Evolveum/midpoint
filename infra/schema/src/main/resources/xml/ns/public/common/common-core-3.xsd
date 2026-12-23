@@ -11486,7 +11486,7 @@
             <xsd:documentation>
                 Options of the comparison of a value (typically a password) with the values of a prohibited item,
                 e.g. with the given name, family name or username of the user.
-                Each option makes the comparison stricter.
+                A value equal to the item value is always rejected, whatever the options are.
             </xsd:documentation>
             <xsd:appinfo>
                 <a:since>4.12</a:since>
@@ -11500,7 +11500,7 @@
                         e.g. "Novak2026" is rejected for family name "Novak".
                         If false, the value is rejected only if it is equal to the item value.
                         White space is ignored on both sides if true.
-                        Item values shorter than minLength are ignored if true.
+                        Item values shorter than minLength are compared only for equality.
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
@@ -11510,8 +11510,9 @@
                         If true, both the value and the item values are normalized by the PolyString normalizer
                         configured in the system (the same as the "norm" part of PolyString values) before comparison.
                         With the default normalizer, case and diacritics are ignored, e.g. "jan novak" matches "Ján Novák".
-                        Note that the default normalizer removes characters other than ASCII letters and digits,
-                        so values written in non-Latin scripts may be ignored.
+                        Punctuation, including underscore, is ignored too.
+                        Values with letters that the normalizer does not support (non-Latin scripts for the default one)
+                        are compared ignoring only their case.
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
@@ -11541,14 +11542,15 @@
                         before comparison, in the same way as in the dictionary check
                         (0 o, 1 i or l, 3 e, 4 a, 5 s, 7 t, @ a, $ s, + t),
                         e.g. "N0v4k" is rejected for family name "Novak".
-                        The item values are not changed.
+                        Item values containing such digits and symbols are treated in the same way,
+                        so "jn0vak7" is rejected for username "jnovak7".
                     </xsd:documentation>
                 </xsd:annotation>
             </xsd:element>
             <xsd:element name="minLength" type="xsd:int" default="3" minOccurs="0">
                 <xsd:annotation>
                     <xsd:documentation>
-                        Item values (and parts, if tokenize is true) shorter than this are ignored
+                        Item values (and parts, if tokenize is true) shorter than this are compared only for equality
                         if substring is true, so that e.g. given name "Li" does not reject every value containing "li".
                         Not used if substring is false.
                     </xsd:documentation>

@@ -60,12 +60,12 @@ public class TestConfiguredProhibitedValueMatcher {
     }
 
     @Test
-    public void testPolyStringNormIsComparedToo() throws Exception {
+    public void testPolyStringNormIsNotComparedWithoutNormalization() throws Exception {
         var matcher = matcher(o -> o.normalization(false));
         var values = List.of(new PolyString("Ján Novák", "jan novak"));
 
         assertTrue("orig", matcher.matches("Ján Novák", values));
-        assertTrue("norm, unlike the legacy matcher", matcher.matches("jan novak", values));
+        assertFalse("norm", matcher.matches("jan novak", values));
     }
 
     @Test
@@ -89,6 +89,7 @@ public class TestConfiguredProhibitedValueMatcher {
     public void testSubstringIgnoresShortValues() throws Exception {
         assertFalse("Li is shorter than 3", matcher(o -> o.substring(true)).matches("Lizard77", List.of("Li")));
         assertTrue(matcher(o -> o.substring(true).minLength(2)).matches("Lizard77", List.of("Li")));
+        assertTrue("equal short value", matcher(o -> o.substring(true)).matches("LI", List.of("Li")));
         assertTrue("minLength is not used for equality",
                 matcher(o -> o.substring(false)).matches("li", List.of("Li")));
     }
@@ -125,6 +126,20 @@ public class TestConfiguredProhibitedValueMatcher {
 
         assertTrue(matcher.matches("1lona2026", List.of("Ilona")));
         assertTrue(matcher.matches("1ucia2026", List.of("Lucia")));
+        assertTrue("both in one value", matcher.matches("M11an2026", List.of("Milan")));
+        assertFalse("i and l are different letters", matcher.matches("Football2026", List.of("Ali")));
+    }
+
+    @Test
+    public void testLeetspeakWithDigitsInItemValue() throws Exception {
+        var substring = matcher(o -> o.substring(true).leetspeak(true));
+        var equality = matcher(o -> o.leetspeak(true));
+
+        assertTrue(substring.matches("jn0vak1", List.of("jnovak1")));
+        assertTrue(equality.matches("jn0vak1", List.of("jnovak1")));
+        assertTrue(substring.matches("xN0v4k7x", List.of("n0vak7")));
+        assertTrue("reversed", matcher(o -> o.leetspeak(true).reversed(true)).matches("7k4v0nj", List.of("jnovak7")));
+        assertFalse(substring.matches("jn0vak8", List.of("jnovak1")));
     }
 
     @Test
@@ -136,12 +151,55 @@ public class TestConfiguredProhibitedValueMatcher {
     }
 
     @Test
-    public void testNonLatinNameIsIgnoredWithNormalization() throws Exception {
-        // Known limitation of the default normalizer: non-Latin letters are removed.
+    public void testNonLatinNameWithNormalization() throws Exception {
+        // The default normalizer removes non-Latin letters, so only case is ignored.
         var values = List.of(poly("Иван"));
 
-        assertFalse(matcher(o -> o.substring(true)).matches("иван2026", values));
+        assertTrue(matcher(o -> { }).matches("Иван", values));
+        assertTrue(matcher(o -> o.substring(true)).matches("иван2026", values));
+        assertFalse(matcher(o -> o.substring(true)).matches("Пётр2026", values));
         assertTrue(matcher(o -> o.substring(true).normalization(false)).matches("Иван2026", values));
+    }
+
+    @Test
+    public void testRestOfLossyNormalizationIsNotProhibited() throws Exception {
+        assertFalse("only 7 is left of both", matcher(o -> { }).matches("Пароль7", List.of(poly("Новак7"))));
+        assertFalse("1985 is left", matcher(o -> o.substring(true)).matches("Heslo1985", List.of(poly("Новак1985"))));
+        assertFalse("wei is left", matcher(o -> o.substring(true)).matches("Weiche2026", List.of(poly("Weiß"))));
+    }
+
+    @Test
+    public void testLettersThatDoNotDecompose() throws Exception {
+        var matcher = matcher(o -> o.substring(true));
+
+        assertTrue(matcher.matches("Walesa2026!", List.of(poly("Wałęsa"))));
+        assertTrue(matcher.matches("Wałęsa2026!", List.of(poly("Wałęsa"))));
+    }
+
+    @Test
+    public void testUnderscoreIsIgnoredAsOtherPunctuation() throws Exception {
+        var matcher = matcher(o -> o.substring(true));
+
+        assertTrue(matcher.matches("jan.novak2026", List.of(poly("Ján Novák"))));
+        assertTrue(matcher.matches("jan_novak2026", List.of(poly("Ján Novák"))));
+    }
+
+    /** Whatever the legacy matcher rejects must be rejected with any combination of the options. */
+    @Test
+    public void testNeverWeakerThanLegacy() throws Exception {
+        for (String value : List.of("Li", "Новак", "李", "***", "J", "jnovak1", "Ján Novák", "a_b", "Weiß", " ")) {
+            for (int i = 0; i < 32; i++) {
+                int options = i;
+                var matcher = matcher(o -> o
+                        .substring((options & 1) != 0)
+                        .normalization((options & 2) != 0)
+                        .tokenize((options & 4) != 0)
+                        .reversed((options & 8) != 0)
+                        .leetspeak((options & 16) != 0));
+                assertTrue(value + " with " + matcher, matcher.matches(value, List.of(poly(value))));
+                assertTrue(value + " (string) with " + matcher, matcher.matches(value, List.of(value)));
+            }
+        }
     }
 
     @Test

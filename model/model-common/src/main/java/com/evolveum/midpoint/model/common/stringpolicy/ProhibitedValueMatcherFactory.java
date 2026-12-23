@@ -70,7 +70,7 @@ final class ProhibitedValueMatcherFactory {
                     "Negative minLength (" + minLength + ") in matching of prohibited item " + item.getPath());
         }
         if (credential && substring) {
-            LOGGER.warn("Prohibited item {} uses substring matching; hashed values of it can be compared"
+            LOGGER.debug("Prohibited item {} uses substring matching; hashed values of it can be compared"
                     + " only for equality", item.getPath());
         }
 
@@ -103,7 +103,7 @@ final class ProhibitedValueMatcherFactory {
                 .minLength(first(own.getMinLength(), defaults.getMinLength()));
     }
 
-    private static boolean  isCredentialItem(ProhibitedValueItemType item) {
+    private static boolean isCredentialItem(ProhibitedValueItemType item) {
         return item.getPath() != null
                 && item.getPath().getItemPath().equivalent(SchemaConstants.PATH_PASSWORD_VALUE);
     }
