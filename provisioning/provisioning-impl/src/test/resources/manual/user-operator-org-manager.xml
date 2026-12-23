@@ -8,7 +8,7 @@
 <user xmlns="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
         xmlns:c="http://midpoint.evolveum.com/xml/ns/public/common/common-3"
         xmlns:org="http://midpoint.evolveum.com/xml/ns/public/common/org-3"
-        oid="6f70657-2617-46f7-22d6-f72672d6d616">
+        oid="06f70657-2617-46f7-22d6-f72672d6d616">
 
     <name>operator-org-manager</name>
     <parentOrgRef oid="6f706572-6174-6f72-732d-6f7267616e69" relation="org:manager" type="c:OrgType">

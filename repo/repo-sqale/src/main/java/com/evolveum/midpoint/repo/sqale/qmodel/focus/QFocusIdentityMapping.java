@@ -9,12 +9,12 @@ package com.evolveum.midpoint.repo.sqale.qmodel.focus;
 import static com.evolveum.midpoint.xml.ns._public.common.common_3.FocusIdentityType.F_SOURCE;
 
 import java.util.Objects;
-import java.util.UUID;
 
 import com.evolveum.axiom.concepts.CheckedFunction;
 import com.evolveum.midpoint.prism.*;
 import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.prism.schema.SchemaRegistryState;
+import com.evolveum.midpoint.repo.sqale.SqaleUtils;
 import com.evolveum.midpoint.repo.sqale.qmodel.common.QContainerWithFullObjectMapping;
 import com.evolveum.midpoint.repo.sqale.qmodel.resource.QResourceMapping;
 
@@ -112,7 +112,7 @@ public class QFocusIdentityMapping<OR extends MFocus>
         if (source != null) {
             ObjectReferenceType resourceRef = source.getResourceRef();
             if (resourceRef != null) {
-                row.sourceResourceRefTargetOid = UUID.fromString(resourceRef.getOid());
+                row.sourceResourceRefTargetOid = SqaleUtils.oidToUuidMandatory(resourceRef.getOid());
             }
         }
 

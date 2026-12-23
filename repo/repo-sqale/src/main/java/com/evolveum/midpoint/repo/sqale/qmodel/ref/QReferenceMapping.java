@@ -8,7 +8,6 @@ package com.evolveum.midpoint.repo.sqale.qmodel.ref;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
@@ -21,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import com.evolveum.midpoint.prism.PrismConstants;
 import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.prism.path.PathKeyedMap;
+import com.evolveum.midpoint.repo.sqale.SqaleUtils;
 import com.evolveum.midpoint.repo.sqale.SqaleRepoContext;
 import com.evolveum.midpoint.repo.sqale.filtering.RefItemFilterProcessor;
 import com.evolveum.midpoint.repo.sqale.mapping.QOwnedByMapping;
@@ -190,7 +190,7 @@ public class QReferenceMapping<
 
     protected void initRowObject(R row, ObjectReferenceType reference) throws SchemaException {
         row.relationId = processCacheableRelation(reference.getRelation());
-        row.targetOid = UUID.fromString(reference.getOid());
+        row.targetOid = SqaleUtils.oidToUuidMandatory(reference.getOid());
         row.targetType = schemaTypeToObjectType(reference.getType());
     }
 }

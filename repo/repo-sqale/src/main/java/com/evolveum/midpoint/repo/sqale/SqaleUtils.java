@@ -10,6 +10,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import javax.xml.namespace.QName;
 
 import org.apache.commons.lang3.StringUtils;
@@ -79,6 +80,9 @@ public class SqaleUtils {
     public static final String REINDEX_NEEDED = "sqale.reindexNeeded";
 
     /** SQL state `program_limit_exceeded`, reported e.g. when value is too large for index row. */
+    private static final Pattern OID_PATTERN = Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
     private static final String PSQL_STATE_PROGRAM_LIMIT_EXCEEDED = "54000";
 
     /**
@@ -120,11 +124,11 @@ public class SqaleUtils {
     @NotNull
     public static UUID oidToUuidMandatory(@NotNull String oid) {
         Objects.requireNonNull(oid, "OID must not be null");
-        try {
-            return UUID.fromString(oid);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Cannot convert OID '" + oid + "' to UUID", e);
+        if (!OID_PATTERN.matcher(oid).matches()) {
+            throw new IllegalArgumentException("Cannot convert OID '" + oid + "' to UUID,"
+                    + " it must have 8-4-4-4-12 hexadecimal digits");
         }
+        return UUID.fromString(oid);
     }
 
     /** Parametrized type friendly version of {@link Object#getClass()}. */
