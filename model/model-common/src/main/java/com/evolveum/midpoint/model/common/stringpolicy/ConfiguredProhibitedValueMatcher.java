@@ -69,6 +69,11 @@ final class ConfiguredProhibitedValueMatcher implements ProhibitedValueMatcher {
         this.normalizer = normalizer;
     }
 
+    /** Whether the value is prohibited from containing the item value (true) or only from being equal to it. */
+    boolean isSubstring() {
+        return substring;
+    }
+
     @Override
     public boolean matches(@NotNull String value, @NotNull Collection<?> realValues) {
         Set<String> rawForms = new LinkedHashSet<>();
