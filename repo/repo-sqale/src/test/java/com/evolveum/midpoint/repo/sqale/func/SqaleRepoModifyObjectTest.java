@@ -4120,6 +4120,120 @@ public class SqaleRepoModifyObjectTest extends SqaleRepoBaseTest {
         repositoryService.modifyObject(RoleType.class, roleOid, deltas, result);
     }
 
+    /**
+     * {@code assignment} and {@code inducement} share {@code m_assignment}, discriminated by
+     * {@code containerType}; a REPLACE on one container must not delete the other's rows.
+     */
+    @Test
+    public void test705ReplaceInducementDoesNotDeleteAssignment()
+            throws SchemaException, ObjectAlreadyExistsException, ObjectNotFoundException {
+        OperationResult result = createOperationResult();
+
+        given("role is created with both a directly-assigned archetype and an inducement");
+        UUID archetypeOid = UUID.randomUUID();
+        UUID inducedRole1Oid = UUID.randomUUID();
+        UUID inducedRole2Oid = UUID.randomUUID();
+        var role = new RoleType().name("test705-role")
+                .assignment(new AssignmentType()
+                        .targetRef(archetypeOid.toString(), ArchetypeType.COMPLEX_TYPE))
+                .inducement(new AssignmentType()
+                        .targetRef(inducedRole1Oid.toString(), RoleType.COMPLEX_TYPE));
+        String roleOid = repositoryService.addObject(role.asPrismObject(), null, result);
+
+        QAssignment<?> a = QAssignmentMapping.getAssignmentMapping().defaultAlias();
+        MAssignment originalAssignmentRow = selectOne(a,
+                a.ownerOid.eq(UUID.fromString(roleOid)), a.containerType.eq(MContainerType.ASSIGNMENT));
+        assertThat(originalAssignmentRow.targetRefTargetOid).isEqualTo(archetypeOid);
+
+        when("the inducement container is replaced");
+        ObjectDelta<RoleType> delta = prismContext.deltaFor(RoleType.class)
+                .item(RoleType.F_INDUCEMENT)
+                .replace(new AssignmentType().targetRef(inducedRole2Oid.toString(), RoleType.COMPLEX_TYPE))
+                .asObjectDelta(roleOid);
+        repositoryService.modifyObject(RoleType.class, roleOid, delta.getModifications(), result);
+
+        then("operation is successful");
+        assertThatOperationResult(result).isSuccess();
+
+        and("the inducement row reflects the replacement");
+        MAssignment inducementRow = selectOne(a,
+                a.ownerOid.eq(UUID.fromString(roleOid)), a.containerType.eq(MContainerType.INDUCEMENT));
+        assertThat(inducementRow.targetRefTargetOid).isEqualTo(inducedRole2Oid);
+
+        and("the unrelated assignment row is preserved");
+        MAssignment assignmentRowAfter = selectOne(a,
+                a.ownerOid.eq(UUID.fromString(roleOid)), a.containerType.eq(MContainerType.ASSIGNMENT));
+        assertThat(assignmentRowAfter.cid).isEqualTo(originalAssignmentRow.cid);
+        assertThat(assignmentRowAfter.targetRefTargetOid).isEqualTo(archetypeOid);
+
+        and("getObject returns both containers complete");
+        PrismObject<RoleType> rolePrism = repositoryService.getObject(RoleType.class, roleOid, null, result);
+        assertThat(rolePrism.findContainer(RoleType.F_ASSIGNMENT).isIncomplete()).isFalse();
+        assertThat(rolePrism.findContainer(RoleType.F_INDUCEMENT).isIncomplete()).isFalse();
+        RoleType roleRetrieved = rolePrism.asObjectable();
+        assertThat(roleRetrieved.getAssignment()).hasSize(1);
+        assertThat(roleRetrieved.getAssignment().get(0).getTargetRef().getOid())
+                .isEqualTo(archetypeOid.toString());
+        assertThat(roleRetrieved.getInducement()).hasSize(1);
+        assertThat(roleRetrieved.getInducement().get(0).getTargetRef().getOid())
+                .isEqualTo(inducedRole2Oid.toString());
+    }
+
+    /** Mirror of {@link #test705ReplaceInducementDoesNotDeleteAssignment} in the opposite direction. */
+    @Test
+    public void test706ReplaceAssignmentDoesNotDeleteInducement()
+            throws SchemaException, ObjectAlreadyExistsException, ObjectNotFoundException {
+        OperationResult result = createOperationResult();
+
+        given("role is created with both a directly-assigned archetype and an inducement");
+        UUID archetype1Oid = UUID.randomUUID();
+        UUID archetype2Oid = UUID.randomUUID();
+        UUID inducedRoleOid = UUID.randomUUID();
+        var role = new RoleType().name("test706-role")
+                .assignment(new AssignmentType()
+                        .targetRef(archetype1Oid.toString(), ArchetypeType.COMPLEX_TYPE))
+                .inducement(new AssignmentType()
+                        .targetRef(inducedRoleOid.toString(), RoleType.COMPLEX_TYPE));
+        String roleOid = repositoryService.addObject(role.asPrismObject(), null, result);
+
+        QAssignment<?> a = QAssignmentMapping.getAssignmentMapping().defaultAlias();
+        MAssignment originalInducementRow = selectOne(a,
+                a.ownerOid.eq(UUID.fromString(roleOid)), a.containerType.eq(MContainerType.INDUCEMENT));
+        assertThat(originalInducementRow.targetRefTargetOid).isEqualTo(inducedRoleOid);
+
+        when("the assignment container is replaced");
+        ObjectDelta<RoleType> delta = prismContext.deltaFor(RoleType.class)
+                .item(RoleType.F_ASSIGNMENT)
+                .replace(new AssignmentType().targetRef(archetype2Oid.toString(), ArchetypeType.COMPLEX_TYPE))
+                .asObjectDelta(roleOid);
+        repositoryService.modifyObject(RoleType.class, roleOid, delta.getModifications(), result);
+
+        then("operation is successful");
+        assertThatOperationResult(result).isSuccess();
+
+        and("the assignment row reflects the replacement");
+        MAssignment assignmentRow = selectOne(a,
+                a.ownerOid.eq(UUID.fromString(roleOid)), a.containerType.eq(MContainerType.ASSIGNMENT));
+        assertThat(assignmentRow.targetRefTargetOid).isEqualTo(archetype2Oid);
+
+        and("the unrelated inducement row is preserved");
+        MAssignment inducementRowAfter = selectOne(a,
+                a.ownerOid.eq(UUID.fromString(roleOid)), a.containerType.eq(MContainerType.INDUCEMENT));
+        assertThat(inducementRowAfter.cid).isEqualTo(originalInducementRow.cid);
+        assertThat(inducementRowAfter.targetRefTargetOid).isEqualTo(inducedRoleOid);
+
+        and("getObject returns both containers complete");
+        PrismObject<RoleType> rolePrism = repositoryService.getObject(RoleType.class, roleOid, null, result);
+        assertThat(rolePrism.findContainer(RoleType.F_INDUCEMENT).isIncomplete()).isFalse();
+        assertThat(rolePrism.findContainer(RoleType.F_ASSIGNMENT).isIncomplete()).isFalse();
+        RoleType roleRetrieved = rolePrism.asObjectable();
+        assertThat(roleRetrieved.getInducement()).hasSize(1);
+        assertThat(roleRetrieved.getInducement().get(0).getTargetRef().getOid())
+                .isEqualTo(inducedRoleOid.toString());
+        assertThat(roleRetrieved.getAssignment()).hasSize(1);
+        assertThat(roleRetrieved.getAssignment().get(0).getTargetRef().getOid())
+                .isEqualTo(archetype2Oid.toString());
+    }
 
     // region precondition and modify dynamically
     @Test
