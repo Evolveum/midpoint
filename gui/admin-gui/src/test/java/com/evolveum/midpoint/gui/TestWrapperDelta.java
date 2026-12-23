@@ -8,28 +8,37 @@ package com.evolveum.midpoint.gui;
 
 import static org.testng.AssertJUnit.*;
 
+import static com.evolveum.midpoint.web.AdminGuiTestConstants.*;
+
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import jakarta.xml.bind.JAXBElement;
+import javax.xml.datatype.Duration;
+import javax.xml.datatype.XMLGregorianCalendar;
 import javax.xml.namespace.QName;
 
+import org.apache.commons.lang3.SerializationUtils;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
 
+import com.evolveum.midpoint.gui.api.factory.wrapper.ItemWrapperFactory;
 import com.evolveum.midpoint.gui.api.factory.wrapper.PrismObjectWrapperFactory;
 import com.evolveum.midpoint.gui.api.factory.wrapper.WrapperContext;
 import com.evolveum.midpoint.gui.api.prism.ItemStatus;
+import com.evolveum.midpoint.gui.api.prism.wrapper.ItemWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismContainerValueWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismContainerWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismObjectWrapper;
 import com.evolveum.midpoint.gui.api.prism.wrapper.PrismPropertyWrapper;
 import com.evolveum.midpoint.gui.api.util.ModelServiceLocator;
+import com.evolveum.midpoint.gui.api.util.WebPrismUtil;
 import com.evolveum.midpoint.gui.impl.factory.wrapper.ProfilingClassLoggerWrapperFactoryImpl;
 import com.evolveum.midpoint.gui.impl.prism.wrapper.PrismPropertyValueWrapper;
 import com.evolveum.midpoint.gui.test.TestMidPointSpringApplication;
@@ -42,6 +51,7 @@ import com.evolveum.midpoint.prism.path.ItemName;
 import com.evolveum.midpoint.prism.path.ItemPath;
 import com.evolveum.midpoint.prism.polystring.PolyString;
 import com.evolveum.midpoint.prism.util.PrismTestUtil;
+import com.evolveum.midpoint.prism.xml.XmlTypeConverter;
 import com.evolveum.midpoint.schema.constants.ObjectTypes;
 import com.evolveum.midpoint.schema.constants.SchemaConstants;
 import com.evolveum.midpoint.schema.result.OperationResult;
@@ -510,6 +520,252 @@ public class TestWrapperDelta extends AbstractInitializedGuiIntegrationTest {
         assertFalse(
                 "Deleted recipient filter expression should not be empty",
                 ExpressionUtil.isEmpty(deletedExpression));
+    }
+
+    @Test
+    public void test400AddNewEmptySynchronizationAction() throws Exception {
+        given("Resource with reaction without add focus action");
+        Task task = getTestTask();
+        WrapperContext ctx = createPageContext(task);
+        ctx.setConfigureMappingType(true);
+        PrismObjectWrapper<ResourceType> objectWrapper =
+                createObjectWrapper(createResourceWithSynchronizationReaction().asPrismObject(), ItemStatus.NOT_CHANGED, ctx);
+
+        PrismContainerWrapper<ResourceObjectTypeDefinitionType> objectType = objectWrapper.findContainer(
+                ItemPath.create(ResourceType.F_SCHEMA_HANDLING, SchemaHandlingType.F_OBJECT_TYPE));
+        PrismContainerWrapper<SynchronizationReactionType> reaction = objectType.getValues().get(0).findContainer(
+                ItemPath.create(ResourceObjectTypeDefinitionType.F_SYNCHRONIZATION, SynchronizationReactionsType.F_REACTION));
+        PrismContainerWrapper<SynchronizationActionsType> actions =
+                reaction.getValues().get(0).findContainer(SynchronizationReactionType.F_ACTIONS);
+        PrismContainerValueWrapper<SynchronizationActionsType> actionsValue = actions.getValues().get(0);
+        assertNull("Add focus wrapper should not exist yet", actionsValue.findContainer(SynchronizationActionsType.F_ADD_FOCUS));
+
+        when("Empty add focus action added as in actions drop-down");
+        PrismContainerWrapper<Containerable> addFocus = addEmptyAddFocusAction(actionsValue, task);
+        ObjectDelta<ResourceType> delta = objectWrapper.getObjectDelta();
+
+        then("Action found once and added to resource");
+        assertSame("Added wrapper should be found exactly once",
+                addFocus, actionsValue.findContainer(SynchronizationActionsType.F_ADD_FOCUS));
+        assertModificationsSize(delta, 1);
+        ItemDelta<?, ?> addFocusDelta = delta.getModifications().iterator().next();
+        assertTrue("Expected add modification but was " + addFocusDelta, addFocusDelta.isAdd());
+        assertEquals("Unexpected number of added values", 1, addFocusDelta.getValuesToAdd().size());
+        assertTrue("Unexpected added value " + addFocusDelta,
+                addFocusDelta.getValuesToAdd().iterator().next().getRealValue() instanceof AddFocusSynchronizationActionType);
+    }
+
+    @Test
+    public void test410ModifyPropertyInVirtualContainer() throws Exception {
+        given("User with description in virtual container");
+        Task task = getTestTask();
+
+        VirtualContainersSpecificationType virtualContainer = new VirtualContainersSpecificationType()
+                .identifier("test-virtual-container");
+        virtualContainer.beginItem().path(new ItemPathType(UserType.F_DESCRIPTION));
+        ContainerPanelConfigurationType panel = new ContainerPanelConfigurationType()
+                .identifier("test-panel");
+        panel.getContainer().add(virtualContainer);
+
+        WrapperContext ctx = createPageContext(task);
+        ctx.setDetailsPageTypeConfiguration(List.of(panel));
+        PrismObjectWrapper<UserType> objectWrapper =
+                createObjectWrapper(getUser(USER_ELAINE_OID), ItemStatus.NOT_CHANGED, ctx);
+
+        PrismContainerWrapper<Containerable> virtualContainerWrapper =
+                objectWrapper.getValue().findContainer("test-virtual-container");
+        assertNotNull("Unexpected null virtual container wrapper", virtualContainerWrapper);
+        List<VirtualContainerItemSpecificationType> virtualItems = virtualContainerWrapper.getValues().get(0).getVirtualItems();
+        assertEquals("Unexpected number of virtual container items", 1, virtualItems.size());
+        assertTrue("Virtual container should refer to description",
+                UserType.F_DESCRIPTION.equivalent(virtualItems.get(0).getPath().getItemPath()));
+
+        when("Description changed in virtual container");
+        PrismPropertyWrapper<String> description = objectWrapper.findProperty(UserType.F_DESCRIPTION);
+        description.getValue().setRealValue("Changed in virtual container");
+        ObjectDelta<UserType> delta = objectWrapper.getObjectDelta();
+
+        then("One modification of description");
+        assertModificationsSize(delta, 1);
+        assertModification(delta, UserType.F_DESCRIPTION, ModificationTypeType.REPLACE, "Changed in virtual container");
+    }
+
+    @Test
+    public void test420IgnoreDirectChangeOfPrismObjectAfterWrapperCreation() throws Exception {
+        given("User opened in form");
+        Task task = getTestTask();
+        PrismObjectWrapper<UserType> objectWrapper =
+                createObjectWrapper(getUser(USER_ELAINE_OID), ItemStatus.NOT_CHANGED, createPageContext(task));
+
+        when("Description changed directly in prism object after wrapper creation");
+        objectWrapper.getObject().asObjectable().setDescription("Changed directly");
+        ObjectDelta<UserType> delta = objectWrapper.getObjectDelta();
+
+        then("No modification");
+        assertModificationsSize(delta, 0);
+    }
+
+    @Test
+    public void test430NoDeltaForUntouchedObjects() throws Exception {
+        Task task = getTestTask();
+
+        when("User and system configuration opened as on details page");
+        ObjectDelta<UserType> userDelta =
+                createObjectWrapper(getUser(USER_JACK_OID), ItemStatus.NOT_CHANGED, createPageContext(task)).getObjectDelta();
+        ObjectDelta<SystemConfigurationType> systemConfigDelta = createObjectWrapper(
+                getSystemConfiguration().asPrismObject(), ItemStatus.NOT_CHANGED, createPageContext(task)).getObjectDelta();
+
+        then("No modification");
+        assertModificationsSize(userDelta, 0);
+        assertModificationsSize(systemConfigDelta, 0);
+    }
+
+    @Test
+    public void test440FillPropertyInMissingNestedContainers() throws Exception {
+        given("System configuration without cleanup policy");
+        Task task = getTestTask();
+        PrismObject<SystemConfigurationType> systemConfig = getSystemConfiguration().asPrismObject().clone();
+        systemConfig.removeContainer(SystemConfigurationType.F_CLEANUP_POLICY);
+        PrismObjectWrapper<SystemConfigurationType> objectWrapper =
+                createObjectWrapper(systemConfig, ItemStatus.NOT_CHANGED, createPageContext(task));
+
+        when("Max age of audit records filled");
+        PrismPropertyWrapper<Duration> maxAge = objectWrapper.findProperty(ItemPath.create(
+                SystemConfigurationType.F_CLEANUP_POLICY, CleanupPoliciesType.F_AUDIT_RECORDS, CleanupPolicyType.F_MAX_AGE));
+        maxAge.getValue().setRealValue(XmlTypeConverter.createDuration("P30D"));
+        ObjectDelta<SystemConfigurationType> delta = objectWrapper.getObjectDelta();
+
+        then("One add of whole cleanup policy");
+        assertModificationsSize(delta, 1);
+        ItemDelta<?, ?> cleanupDelta = delta.findItemDelta(SystemConfigurationType.F_CLEANUP_POLICY);
+        assertNotNull("Unexpected null cleanup policy delta", cleanupDelta);
+        assertTrue("Expected add modification but was " + cleanupDelta, cleanupDelta.isAdd());
+        CleanupPoliciesType added = (CleanupPoliciesType) cleanupDelta.getValuesToAdd().iterator().next().getRealValue();
+        assertNotNull("Audit records policy missing in " + added, added.getAuditRecords());
+        assertEquals("Unexpected max age", XmlTypeConverter.createDuration("P30D"), added.getAuditRecords().getMaxAge());
+    }
+
+    @Test
+    public void test450NewObjectContainsOnlyFilledNestedValues() throws Exception {
+        given("New user opened in form");
+        Task task = getTestTask();
+        PrismObject<UserType> newUser = getServiceLocator(task).getPrismContext().getSchemaRegistry()
+                .findObjectDefinitionByCompileTimeClass(UserType.class).instantiate();
+        WrapperContext ctx = createPageContext(task);
+        ctx.setObjectStatus(ItemStatus.ADDED);
+        PrismObjectWrapper<UserType> objectWrapper = createObjectWrapper(newUser, ItemStatus.ADDED, ctx);
+
+        when("Name and administrative status filled");
+        objectWrapper.findProperty(UserType.F_NAME).getValue().setRealValue(PrismTestUtil.createPolyString("lazy-new-user"));
+        objectWrapper.findProperty(ItemPath.create(UserType.F_ACTIVATION, ActivationType.F_ADMINISTRATIVE_STATUS))
+                .getValue().setRealValue(ActivationStatusType.DISABLED);
+        ObjectDelta<UserType> delta = objectWrapper.getObjectDelta();
+
+        then("Only filled values in added user, no empty containers");
+        assertTrue("Expected add delta but was " + delta, delta.isAdd());
+        UserType userToAdd = delta.getObjectToAdd().asObjectable();
+        assertEquals("Unexpected name", "lazy-new-user", userToAdd.getName().getOrig());
+        assertNotNull("Activation missing", userToAdd.getActivation());
+        assertEquals("Unexpected administrative status", ActivationStatusType.DISABLED,
+                userToAdd.getActivation().getAdministrativeStatus());
+        assertNull("Empty admin GUI configuration must not be added", userToAdd.getAdminGuiConfiguration());
+        assertNull("Empty credentials must not be added", userToAdd.getCredentials());
+    }
+
+    @Test
+    public void test460ReadOnlyAfterSerialization() throws Exception {
+        given("Read-only form of user without activation");
+        Task task = getTestTask();
+        WrapperContext ctx = createPageContext(task);
+        ctx.setReadOnly(true);
+        PrismObjectWrapper<UserType> objectWrapper =
+                createObjectWrapper(getUser(USER_EMPTY_OID), ItemStatus.NOT_CHANGED, ctx);
+
+        when("Page serialized, activation property opened");
+        PrismObjectWrapper<UserType> deserialized = SerializationUtils.clone(objectWrapper);
+        PrismPropertyWrapper<XMLGregorianCalendar> validFrom =
+                deserialized.findProperty(ItemPath.create(UserType.F_ACTIVATION, ActivationType.F_VALID_FROM));
+
+        then("Property still read-only");
+        assertNotNull("Unexpected null validFrom wrapper", validFrom);
+        assertTrue("Property in a container that did not exist must stay read-only", validFrom.isReadOnly());
+    }
+
+    @Test
+    public void test470SameDeltaAfterSerialization() throws Exception {
+        given("User without activation and its serialized copy");
+        Task task = getTestTask();
+        XMLGregorianCalendar validFrom = XmlTypeConverter.createXMLGregorianCalendar("2030-01-01T00:00:00Z");
+        PrismObjectWrapper<UserType> objectWrapper =
+                createObjectWrapper(getUser(USER_EMPTY_OID), ItemStatus.NOT_CHANGED, createPageContext(task));
+        PrismObjectWrapper<UserType> deserialized = SerializationUtils.clone(objectWrapper);
+
+        when("Valid from filled in both");
+        ItemPath validFromPath = ItemPath.create(UserType.F_ACTIVATION, ActivationType.F_VALID_FROM);
+        objectWrapper.<XMLGregorianCalendar>findProperty(validFromPath).getValue().setRealValue(validFrom);
+        deserialized.<XMLGregorianCalendar>findProperty(validFromPath).getValue().setRealValue(validFrom);
+
+        then("Same modification in both");
+        ObjectDelta<UserType> delta = objectWrapper.getObjectDelta();
+        ObjectDelta<UserType> deserializedDelta = deserialized.getObjectDelta();
+        assertModificationsSize(delta, 1);
+        assertTrue("Delta after serialization differs: " + deserializedDelta + " vs " + delta,
+                delta.equivalent(deserializedDelta));
+    }
+
+    @Test
+    public void test480NoResourceDeltaAfterSerialization() throws Exception {
+        given("Resource opened as on resource page");
+        Task task = getTestTask();
+        WrapperContext ctx = createPageContext(task);
+        ctx.setConfigureMappingType(true);
+        PrismObjectWrapper<ResourceType> objectWrapper = createObjectWrapper(
+                getObject(ResourceType.class, RESOURCE_DUMMY_OID), ItemStatus.NOT_CHANGED, ctx);
+
+        when("Page serialized, whole tree created");
+        PrismObjectWrapper<ResourceType> deserialized = SerializationUtils.clone(objectWrapper);
+        List<ItemWrapper> allWrappers = new ArrayList<>();
+        WebPrismUtil.collectWrappers(deserialized, allWrappers);
+
+        then("No modification");
+        assertModificationsSize(deserialized.getObjectDelta(), 0);
+    }
+
+    private WrapperContext createPageContext(Task task) {
+        WrapperContext ctx = new WrapperContext(task, task.getResult());
+        ctx.setCreateIfEmpty(true);
+        return ctx;
+    }
+
+    private PrismContainerWrapper<Containerable> addEmptyAddFocusAction(
+            PrismContainerValueWrapper<SynchronizationActionsType> actionsValue, Task task) throws Exception {
+        PrismContainer<Containerable> addFocusContainer =
+                actionsValue.getNewValue().findOrCreateContainer(SynchronizationActionsType.F_ADD_FOCUS);
+        ItemWrapperFactory<PrismContainerWrapper<Containerable>, ?, ?> factory = getServiceLocator(task).getRegistry()
+                .findWrapperFactory(addFocusContainer.getDefinition(), actionsValue.getNewValue());
+        PrismContainerWrapper<Containerable> addFocus =
+                factory.createWrapper(actionsValue, addFocusContainer, ItemStatus.ADDED, createPageContext(task));
+        if (addFocus.isMultiValue()) {
+            addFocus.getValues().add(getServiceLocator(task).createValueWrapper(
+                    addFocus, addFocusContainer.createNewValue(), ValueStatus.ADDED, createPageContext(task)));
+        }
+        actionsValue.addItem(addFocus);
+        return addFocus;
+    }
+
+    private ResourceType createResourceWithSynchronizationReaction() {
+        ResourceType resource = new ResourceType()
+                .name("resource with synchronization reaction");
+        ResourceObjectTypeDefinitionType objectType = resource.beginSchemaHandling()
+                .beginObjectType()
+                .kind(ShadowKindType.ACCOUNT)
+                .intent("default");
+        objectType.beginSynchronization()
+                .beginReaction()
+                .situation(SynchronizationSituationType.UNMATCHED)
+                .beginActions()
+                .beginLink();
+        return resource;
     }
 
     private PrismObjectWrapper<SystemConfigurationType> createMailTransportObjectWrapper(ExpressionType existingExpression)
