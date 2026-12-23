@@ -157,4 +157,12 @@ public class QContainerMapping<S extends Containerable, Q extends QContainer<R, 
     public boolean useDeltaApplyResults() {
         return false;
     }
+
+    public void deleteAllOwnedBy(JdbcSession jdbcSession, OR ownerRow) {
+        Q c = defaultAlias();
+        jdbcSession.newDelete(c)
+                .where(c.isOwnedBy(ownerRow))
+                .execute();
+    }
+
 }
