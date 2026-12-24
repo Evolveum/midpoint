@@ -41,7 +41,7 @@ When a root task is removed, all of its subtasks (that should be completed befor
 
 == Cleanup elements
 
-Element type for `cleanupPolicy` is documented in our https://evolveum.com/downloads/midpoint/4.4/midpoint-4.4-schemadoc/http---midpoint-evolveum-com-xml-ns-public-common-common-3/type/CleanupPoliciesType.html[schemadoc].
+Element type for `cleanupPolicy` is documented in our https://download.evolveum.com/midpoint/4.4/midpoint-4.4-schemadoc/http---midpoint-evolveum-com-xml-ns-public-common-common-3/type/CleanupPoliciesType.html[schemadoc].
 There are more `CleanupPolicyType` elements available in `cleanupPolicy`, not configured by default in the System Configuration object:
 
 * `auditRecords` to clean up audit records,
