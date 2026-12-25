@@ -94,6 +94,9 @@ class AuthenticationWrapper {
             AuthChannelRegistryImpl authChannelRegistry) {
         resolvePolicies(mpAuthentication, taskManager);
         initializeAuthenticationSequence(mpAuthentication, httpRequest, taskManager);
+        if (sequence == null) {
+            return this;
+        }
         initializeAuthenticationChannel(authChannelRegistry);
         initAuthenticationModule(mpAuthentication, httpRequest, taskManager);
         return this;
