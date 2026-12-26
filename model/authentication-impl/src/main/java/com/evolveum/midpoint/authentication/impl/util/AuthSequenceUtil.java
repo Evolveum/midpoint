@@ -6,6 +6,7 @@
  */
 package com.evolveum.midpoint.authentication.impl.util;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -21,6 +22,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.WebAttributes;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.util.UriUtils;
 import static com.evolveum.midpoint.authentication.impl.util.MidpointRequestMatchers.pathMatcher;
 
 import com.evolveum.midpoint.authentication.api.AuthenticationChannel;
@@ -82,9 +84,25 @@ public class AuthSequenceUtil {
         return LOCAL_PATH_AND_CHANNEL.get(path).equals(channel);
     }
 
+    /**
+     * Path of the request within the application, percent-decoded.
+     *
+     * Channel and sequence of the request have to be resolved from the same path as the one used
+     * by the servlet container and Wicket to select the page, and these work with the decoded path.
+     */
+    public static String getLocalPath(HttpServletRequest httpRequest) {
+        String rawPath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        try {
+            return UriUtils.decode(rawPath, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            // Invalid encoding (e.g. "%zz"), no page can be selected by such path.
+            return rawPath;
+        }
+    }
+
     public static AuthenticationSequenceType getSequenceByPath(HttpServletRequest httpRequest, AuthenticationsPolicyType authenticationPolicy,
             Collection<ObjectReferenceType> nodeGroups) {
-        String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        String localePath = getLocalPath(httpRequest);
         if (authenticationPolicy == null || authenticationPolicy.getSequence() == null
                 || authenticationPolicy.getSequence().isEmpty()) {
             return null;
@@ -194,12 +212,12 @@ public class AuthSequenceUtil {
     }
 
     public static String findChannelByRequest(HttpServletRequest httpRequest) {
-        String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        String localePath = getLocalPath(httpRequest);
         return searchChannelByPath(localePath);
     }
 
     private static AuthenticationSequenceType getSpecificSequence(HttpServletRequest httpRequest) {
-        String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        String localePath = getLocalPath(httpRequest);
         String channel = searchChannelByPath(localePath);
         if (SchemaConstants.CHANNEL_REST_URI.equals(channel)) {
             String header = httpRequest.getHeader("Authorization");
@@ -220,7 +238,7 @@ public class AuthSequenceUtil {
     }
 
     public static boolean isClusterSequence(HttpServletRequest httpRequest) {
-        String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        String localePath = getLocalPath(httpRequest);
         String channel = searchChannelByPath(localePath);
         if (SchemaConstants.CHANNEL_REST_URI.equals(channel)) {
             String header = httpRequest.getHeader("Authorization");
@@ -426,15 +444,15 @@ public class AuthSequenceUtil {
     }
 
     public static boolean isBasePathForSequence(HttpServletRequest httpRequest, AuthenticationSequenceType sequence) {
-        String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
-        if (!localePath.startsWith(ModuleWebSecurityConfigurationImpl.DEFAULT_PREFIX_OF_MODULE_WITH_SLASH)) {
+        String localPath = getLocalPath(httpRequest);
+        if (!localPath.startsWith(ModuleWebSecurityConfigurationImpl.DEFAULT_PREFIX_OF_MODULE_WITH_SLASH)) {
             return false;
         }
         String defaultPrefix = ModuleWebSecurityConfigurationImpl.DEFAULT_PREFIX_OF_MODULE_WITH_SLASH;
-        int startIndex = localePath.indexOf(defaultPrefix) + defaultPrefix.length();
-        localePath = localePath.substring(startIndex);
+        int startIndex = localPath.indexOf(defaultPrefix) + defaultPrefix.length();
+        localPath = localPath.substring(startIndex);
         return sequence != null && sequence.getChannel() != null && sequence.getChannel().getUrlSuffix() != null
-                && AuthUtil.stripSlashes(localePath).equals(AuthUtil.stripSlashes(sequence.getChannel().getUrlSuffix()));
+                && AuthUtil.stripSlashes(localPath).equals(AuthUtil.stripSlashes(sequence.getChannel().getUrlSuffix()));
     }
 
     public static boolean isRecordSessionLessAccessChannel(HttpServletRequest httpRequest) {
@@ -442,8 +460,8 @@ public class AuthSequenceUtil {
             if (isClusterSequence(httpRequest)) {
                 return true;
             }
-            String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
-            String channel = AuthSequenceUtil.searchChannelByPath(localePath);
+            String localPath = getLocalPath(httpRequest);
+            String channel = AuthSequenceUtil.searchChannelByPath(localPath);
             return SecurityUtil.isRecordSessionLessAccessChannel(channel);
         }
         return false;
@@ -508,7 +526,7 @@ public class AuthSequenceUtil {
     }
 
     public static boolean isUrlForAuthProcessing(HttpServletRequest httpRequest) {
-        String localPath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        String localPath = getLocalPath(httpRequest);
         return localPath.startsWith(SchemaConstants.AUTH_MODULE_PREFIX);
     }
 
