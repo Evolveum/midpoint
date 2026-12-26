@@ -94,6 +94,10 @@ class AuthenticationWrapper {
             AuthChannelRegistryImpl authChannelRegistry) {
         resolvePolicies(mpAuthentication, taskManager);
         initializeAuthenticationSequence(mpAuthentication, httpRequest, taskManager);
+        if (sequence == null) {
+            // Nothing to build the channel and modules from, the request is refused by the filter.
+            return this;
+        }
         initializeAuthenticationChannel(authChannelRegistry);
         initAuthenticationModule(mpAuthentication, httpRequest, taskManager);
         return this;
