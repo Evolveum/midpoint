@@ -36,7 +36,7 @@ Overall, midPoint 4.10 opens up the world of identity management and governance 
 
 == Changes With Respect To Version 4.10.7
 
-// TODO
+* Updated libraries
 
 == Changes With Respect To Version 4.10.6
 * Fixed download report file extension. See bug:MID-11312[].
