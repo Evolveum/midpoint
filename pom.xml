@@ -101,7 +101,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-dependencies</artifactId>
-        <version>4.1.2</version>
+        <version>4.1.3</version>
         <!-- This parent also declares dependencies listed here:
         https://docs.spring.io/spring-boot/docs/current/reference/html/appendix-dependency-versions.html
         -->
@@ -244,11 +244,7 @@
         <!-- START of Spring Boot dependencies overrides (temporary/security fixes, revise regularly!) -->
         <maven-javadoc-plugin.version>3.11.2</maven-javadoc-plugin.version>
         <log4j2.version>2.26.1</log4j2.version>
-        <rabbit-amqp-client.version>5.37.0</rabbit-amqp-client.version>
-        <!-- keep both aligned, they share jackson-annotations (2.21). Must match Prism. -->
-        <jackson-2-bom.version>2.21.8</jackson-2-bom.version>
-        <jackson-bom.version>3.1.8</jackson-bom.version>
-        <json-smart.version>2.6.1</json-smart.version>
+        <tomcat.version>11.0.29</tomcat.version>
         <artemis.version>2.57.0</artemis.version>
         <asm.version>9.11</asm.version>
         <!-- END of Spring Boot dependencies overrides -->
