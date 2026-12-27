@@ -34,6 +34,7 @@ import com.evolveum.midpoint.model.impl.simulation.ProcessedObjectImpl;
 import com.evolveum.midpoint.security.api.SecurityUtil;
 
 import org.apache.commons.lang3.Validate;
+import org.apache.ws.commons.schema.constants.Constants;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
@@ -315,6 +316,18 @@ public class ModelController implements ModelService, TaskService, CaseService, 
                         delta.checkConsistence();
                     }
                 });
+            }
+
+            for (final ObjectDelta<? extends ObjectType> delta : deltas) {
+                for (final ItemDelta<?, ?> modification : delta.getModifications()) {
+                    if (!SchemaConstants.PATH_PASSWORD_VALUE.equivalent(modification.getPath().removeIds())) {
+                        // Estimated old values are not meant to be sent by clients, so just remove them. MidPoint
+                        // can estimate old value by itself.
+                        // With just one exception - password change. In that case, midPoint can not estimate the old
+                        // value itself.
+                        modification.setEstimatedOldValues(null);
+                    }
+                }
             }
 
             if (ModelExecuteOptions.isRaw(options)) {
