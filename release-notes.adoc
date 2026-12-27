@@ -31,6 +31,7 @@ The {release-version} release brings security, stability and miscellaneous bug f
 == Changes With Respect To Version 4.8.16
 
 * Updated libraries
+* Security fixes
 
 == Changes with Respect To Version 4.8.15
 * Fixed an organization tree view in Role catalog after "Roles of teammate" was used. See bug:MID-13481[].
