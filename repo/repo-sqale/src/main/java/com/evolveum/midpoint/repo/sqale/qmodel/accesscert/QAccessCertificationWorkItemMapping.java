@@ -23,6 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import com.evolveum.midpoint.prism.PrismConstants;
 import com.evolveum.midpoint.prism.PrismContainer;
 import com.evolveum.midpoint.prism.PrismObject;
+import com.evolveum.midpoint.repo.sqale.SqaleUtils;
 import com.evolveum.midpoint.repo.sqale.SqaleRepoContext;
 import com.evolveum.midpoint.repo.sqale.mapping.ReferenceNameResolver;
 import com.evolveum.midpoint.repo.sqale.qmodel.common.QContainerMapping;
@@ -309,7 +310,7 @@ public class QAccessCertificationWorkItemMapping
 
         private void collectRefOid(ObjectReferenceType ref, Set<UUID> oids) {
             if (ref != null && ref.getOid() != null) {
-                oids.add(UUID.fromString(ref.getOid()));
+                oids.add(SqaleUtils.oidToUuidMandatory(ref.getOid()));
             }
         }
 
@@ -321,7 +322,7 @@ public class QAccessCertificationWorkItemMapping
             if (ref == null || ref.getOid() == null) {
                 return;
             }
-            UUID oid = UUID.fromString(ref.getOid());
+            UUID oid = SqaleUtils.oidToUuidMandatory(ref.getOid());
             ReferenceNameResolver.ResolvedNames resolved = sharedResolver.getResolvedNames(oid);
             if (resolved == null) {
                 return;

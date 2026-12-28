@@ -83,6 +83,7 @@ import com.evolveum.midpoint.util.MiscUtil;
 import com.evolveum.midpoint.util.exception.ObjectAlreadyExistsException;
 import com.evolveum.midpoint.util.exception.ObjectNotFoundException;
 import com.evolveum.midpoint.util.exception.SchemaException;
+import com.evolveum.midpoint.util.exception.SystemException;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 import com.evolveum.prism.xml.ns._public.types_3.PolyStringType;
 
@@ -136,6 +137,41 @@ public class SqaleRepoAddDeleteObjectTest extends SqaleRepoBaseTest {
                 .hasMessageContaining("Attempt to add object without name.");
 
         and("object count in the repository is not changed");
+        assertCount(QUser.class, baseCount);
+    }
+
+    @Test
+    public void test102AddUserWithShortOidFails() {
+        OperationResult result = createOperationResult();
+
+        given("user with OID written as short groups of hexadecimal digits");
+        long baseCount = count(QUser.class);
+        UserType userType = new UserType()
+                .name("user" + getTestNumber())
+                .oid("0-0-0-0-702");
+
+        expect("adding it to the repository fails and no row is created");
+        assertThatThrownBy(() -> repositoryService.addObject(userType.asPrismObject(), null, result))
+                .isInstanceOf(SystemException.class)
+                .hasMessageContaining("Cannot convert OID '0-0-0-0-702' to UUID");
+        assertCount(QUser.class, baseCount);
+    }
+
+    @Test
+    public void test103AddUserWithShortReferenceOidFails() {
+        OperationResult result = createOperationResult();
+
+        given("user with assignment target OID written as short groups of hexadecimal digits");
+        long baseCount = count(QUser.class);
+        UserType userType = new UserType()
+                .name("user" + getTestNumber())
+                .assignment(new AssignmentType()
+                        .targetRef("0-0-0-0-702", ArchetypeType.COMPLEX_TYPE));
+
+        expect("adding it to the repository fails and no row is created");
+        assertThatThrownBy(() -> repositoryService.addObject(userType.asPrismObject(), null, result))
+                .isInstanceOf(SystemException.class)
+                .hasMessageContaining("Cannot convert OID '0-0-0-0-702' to UUID");
         assertCount(QUser.class, baseCount);
     }
 

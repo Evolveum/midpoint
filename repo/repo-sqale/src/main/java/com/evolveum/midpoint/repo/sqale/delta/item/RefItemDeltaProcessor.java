@@ -6,7 +6,6 @@
 
 package com.evolveum.midpoint.repo.sqale.delta.item;
 
-import java.util.UUID;
 import java.util.function.Function;
 
 import com.querydsl.core.types.dsl.EnumPath;
@@ -43,7 +42,7 @@ public class RefItemDeltaProcessor extends ItemDeltaSingleValueProcessor<ObjectR
     @Override
     public void setValue(ObjectReferenceType value) {
         value = SqaleUtils.referenceWithTypeFixed(value);
-        var oid = value.getOid() != null ? UUID.fromString(value.getOid()) : null;
+        var oid = value.getOid() != null ? SqaleUtils.oidToUuidMandatory(value.getOid()) : null;
         // OID can be null in some references - (eg. filter is specified and resolution time is run)
         context.set(oidPath, oid);
         context.set(typePath, MObjectType.fromTypeQName(value.getType()));
