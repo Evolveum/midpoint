@@ -1,9 +1,9 @@
 ---
-release-version: '4.11.2'
+release-version: '4.11.3'
 ---
-= Installing MidPoint 4.11 "Čapek" - Update 2 From Binary Distribution
+= Installing MidPoint 4.11 "Čapek" - Update 3 From Binary Distribution
 :page-layout: release-install-4-9-and-later
-:release-version: 4.11.2
+:release-version: 4.11.3
 :page-nav-title: Installation Instructions
 :page-liquid:
 
