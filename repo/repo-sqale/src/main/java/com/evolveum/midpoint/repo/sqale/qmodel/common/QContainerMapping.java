@@ -150,6 +150,14 @@ public class QContainerMapping<S extends Containerable, Q extends QContainer<R, 
         return entityPath.cid.eq(container.asPrismContainerValue().getId());
     }
 
+    /**
+     * Predicate matching all rows in {@code entityPath} owned by {@code ownerRow}.
+     * Override when multiple container paths share the same physical table via a discriminator column.
+     */
+    public Predicate ownedByPredicate(Q entityPath, OR ownerRow) {
+        return entityPath.isOwnedBy(ownerRow);
+    }
+
     public int containerDepth() {
         return 1;
     }
