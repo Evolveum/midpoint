@@ -76,7 +76,7 @@ Use proper sql script based on the distribution you are using either stable or s
 
 For stable release check:
 
-- the latest midpoint link:http://www.evolveum.com/downloads/midpoint/3.4/[http://www.evolveum.com/downloads/midpoint/3.4/]
+- the latest midpoint link:https://download.evolveum.com/midpoint/3.4/[https://download.evolveum.com/midpoint/3.4/]
 - and download midpoint-3.4-dist.zip
 - Execute MySQL database script located in: `++*\midpoint-3.4-dist.zip\config\sql_all\mysql-3.4-all.sql++`
 
