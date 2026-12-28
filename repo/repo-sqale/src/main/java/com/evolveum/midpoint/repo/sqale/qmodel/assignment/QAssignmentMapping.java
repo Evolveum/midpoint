@@ -407,6 +407,15 @@ public class QAssignmentMapping<OR extends MObject>
         return orqAssignment.containerType.eq(this.containerType).and(super.allOwnedBy(orqAssignment, oidList));
     }
 
+
+    @Override
+    public void deleteAllOwnedBy(JdbcSession jdbcSession, OR ownerRow) {
+        QAssignment<OR> a = defaultAlias();
+        jdbcSession.newDelete(a)
+                .where(a.isOwnedBy(ownerRow), a.containerType.eq(containerType))
+                .execute();
+    }
+
     @Override
     public OrderSpecifier<?> orderSpecifier(QAssignment<OR> orqAssignment) {
         return new OrderSpecifier<>(Order.ASC, orqAssignment.cid);
