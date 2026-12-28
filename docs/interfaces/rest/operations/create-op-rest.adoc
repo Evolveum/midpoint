@@ -67,13 +67,13 @@ In case of create with the use of the *PUT* method please have a look at the fol
 links were you can find the options described:
 
 .Usable options for this type of operation
-https://download.evolveum.com/midpoint/master/midpoint-master-schemadoc/http---midpoint-evolveum-com-xml-ns-public-common-common-3/type/ModelExecuteOptionsType.html[ModelExecuteOptionsType]
+docref:/schemadoc/http---midpoint-evolveum-com-xml-ns-public-common-common-3/type/ModelExecuteOptionsType.html[ModelExecuteOptionsType]
 
 If you want to use the *POST* method please have a look at the following
 links were you can find the options described:
 
 .Usable options for this type of operation
-https://download.evolveum.com/midpoint/master/midpoint-master-schemadoc/http---midpoint-evolveum-com-xml-ns-public-common-common-3/type/ModelExecuteOptionsType.html[ModelExecuteOptionsType]
+docref:/schemadoc/http---midpoint-evolveum-com-xml-ns-public-common-common-3/type/ModelExecuteOptionsType.html[ModelExecuteOptionsType]
 
 include::../../rest/concepts/raw/outcome.adoc[]
 
