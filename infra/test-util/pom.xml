@@ -12,7 +12,7 @@
     <parent>
         <artifactId>infra</artifactId>
         <groupId>com.evolveum.midpoint.infra</groupId>
-        <version>4.8.17</version>
+        <version>4.8.18-SNAPSHOT</version>
     </parent>
 
     <artifactId>test-util</artifactId>
