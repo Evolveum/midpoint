@@ -1,5 +1,5 @@
-MidPoint 4.11 "Čapek" Update 3
-------------------------------
+MidPoint 4.11 Support Branch
+----------------------------
 
 General information:
 
