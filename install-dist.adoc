@@ -1,9 +1,9 @@
 ---
-release-version: '4.8.16'
+release-version: '4.8.17'
 ---
-= Installing MidPoint 4.8 "Curie" - Update 16 From Binary Distribution
+= Installing MidPoint 4.8 "Curie" - Update 17 From Binary Distribution
 :page-layout: release-install-configurable-password
-:release-version: 4.8.16
+:release-version: 4.8.17
 :page-nav-title: Installation Instructions
 :page-liquid:
 
