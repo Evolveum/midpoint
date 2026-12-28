@@ -185,6 +185,12 @@ public interface ModelService {
      * the underlying schema of the storage system or the schema enforced by the implementation.
      * </p>
      *
+     * TODO comment on mutability of the deltas and their content.
+     *  There are some operations on them during pre-processing; but even in the current code there can be immutable deltas
+     *  passed to this method (see e.g. TestObjectMarks). So we need to clarify what is expected from the caller and what
+     *  is guaranteed by the implementation.
+     *  Until clarified, please avoid passing immutable deltas to this method.
+     *
      * @param deltas
      *            Collection of object deltas to execute
      * @param options
