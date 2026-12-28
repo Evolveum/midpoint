@@ -168,7 +168,7 @@ sudo cp */midpoint-3.1-SNAPSHOT/war/midpoint.war /var/lib/tomcat7/webapps
 [NOTE]
 ====
 For stable release check:
-* the latest midpoint link:http://www.evolveum.com/downloads/midpoint/3.0/[http://www.evolveum.com/downloads/midpoint/3.0/]
+* the latest midpoint link:https://download.evolveum.com/midpoint/3.0/[https://download.evolveum.com/midpoint/3.0/]
 * and download midpoint-3.0-dist.zip
 
 For snapshot check:

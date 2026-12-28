@@ -206,7 +206,7 @@ development)
 
 | Interface documentation
 | *3.3*
-| link:http://www.evolveum.com/downloads/midpoint/3.3/midpoint-api-3.3-javadoc/com/evolveum/midpoint/model/api/ModelService.html[http://www.evolveum.com/downloads/midpoint/3.3/midpoint-api-3.3-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
+| link:https://download.evolveum.com/midpoint/3.3/midpoint-api-3.3-javadoc/com/evolveum/midpoint/model/api/ModelService.html[https://download.evolveum.com/midpoint/3.3/midpoint-api-3.3-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
 | Javadoc description of the interface
 
 
@@ -218,7 +218,7 @@ development)
 
 | Interface documentation
 | *3.2*
-| link:http://www.evolveum.com/downloads/midpoint/3.2/midpoint-api-3.2-javadoc/com/evolveum/midpoint/model/api/ModelService.html[http://www.evolveum.com/downloads/midpoint/3.2/midpoint-api-3.2-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
+| link:https://download.evolveum.com/midpoint/3.2/midpoint-api-3.2-javadoc/com/evolveum/midpoint/model/api/ModelService.html[https://download.evolveum.com/midpoint/3.2/midpoint-api-3.2-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
 | Javadoc description of the interface
 
 
@@ -230,7 +230,7 @@ development)
 
 | Interface documentation
 | *3.1.1*
-| link:http://www.evolveum.com/downloads/midpoint/3.1.1/midpoint-api-3.1.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[http://www.evolveum.com/downloads/midpoint/3.1.1/midpoint-api-3.1.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
+| link:https://download.evolveum.com/midpoint/3.1.1/midpoint-api-3.1.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[https://download.evolveum.com/midpoint/3.1.1/midpoint-api-3.1.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
 | Javadoc description of the interface
 
 
@@ -242,19 +242,19 @@ development)
 
 | Interface documentation
 | *3.1*
-| link:http://www.evolveum.com/downloads/midpoint/3.1/midpoint-api-3.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[http://www.evolveum.com/downloads/midpoint/3.1/midpoint-api-3.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
+| link:https://download.evolveum.com/midpoint/3.1/midpoint-api-3.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[https://download.evolveum.com/midpoint/3.1/midpoint-api-3.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
 | Javadoc description of the interface
 
 
 | Interface documentation
 | *3.0*
-| link:http://www.evolveum.com/downloads/midpoint/2.2.1/midpoint-api-2.2.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[http://www.evolveum.com/downloads/midpoint/3.0/midpoint-api-3.0-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
+| link:https://download.evolveum.com/midpoint/2.2.1/midpoint-api-2.2.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[https://download.evolveum.com/midpoint/3.0/midpoint-api-3.0-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
 | Javadoc description of the interface
 
 
 | Interface documentation
 | *2.2.1*
-| link:http://www.evolveum.com/downloads/midpoint/2.2.1/midpoint-api-2.2.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[http://www.evolveum.com/downloads/midpoint/2.2.1/midpoint-api-2.2.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
+| link:https://download.evolveum.com/midpoint/2.2.1/midpoint-api-2.2.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html[https://download.evolveum.com/midpoint/2.2.1/midpoint-api-2.2.1-javadoc/com/evolveum/midpoint/model/api/ModelService.html]
 | Javadoc description of the interface
 
 
