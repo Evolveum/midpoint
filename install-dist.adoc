@@ -1,9 +1,9 @@
 ---
-release-version: '4.10.7'
+release-version: '4.10.8'
 ---
-= Installing MidPoint 4.10 "Braille" - Update 7 From Binary Distribution
+= Installing MidPoint 4.10 "Braille" - Update 8 From Binary Distribution
 :page-layout: release-install-4-9-and-later
-:release-version: 4.10.7
+:release-version: 4.10.8
 :page-nav-title: Installation Instructions
 :page-liquid:
 
