@@ -20,7 +20,7 @@ The class is deliberately placed in the common package so that any component (mo
 
 == The Clock class documentation
 
-* https://download.evolveum.com/midpoint/4.10/midpoint-4.10-javadoc/com/evolveum/midpoint/common/Clock.html[Javadoc for the Clock class]
+* docref:/javadoc/com/evolveum/midpoint/common/Clock.html[Javadoc for the Clock class]
 * https://github.com/Evolveum/midpoint/blob/master/infra/common/src/main/java/com/evolveum/midpoint/common/Clock.java[Clock.java source]
 
 == Typical use cases

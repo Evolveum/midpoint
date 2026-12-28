@@ -12,7 +12,7 @@ The SchemaDoc system creates a nice human-readable documentation of the data mod
 
 ++++
 {% versionlinks
-since: "3.0"
+since: "4.0"
 development: true
 columns:
   - heading: Schemadoc
