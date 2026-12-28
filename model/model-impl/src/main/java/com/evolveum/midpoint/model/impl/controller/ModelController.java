@@ -320,12 +320,14 @@ public class ModelController implements ModelService, TaskService, CaseService, 
 
             for (final ObjectDelta<? extends ObjectType> delta : deltas) {
                 for (final ItemDelta<?, ?> modification : delta.getModifications()) {
-                    if (!SchemaConstants.PATH_PASSWORD_VALUE.equivalent(modification.getPath().removeIds())) {
-                        // Estimated old values are not meant to be sent by clients, so just remove them. MidPoint
-                        // can estimate old value by itself.
-                        // With just one exception - password change. In that case, midPoint can not estimate the old
-                        // value itself.
-                        modification.setEstimatedOldValues(null);
+                    if (modification.getEstimatedOldValues() != null) {
+                        if (!SchemaConstants.PATH_PASSWORD_VALUE.equivalent(modification.getPath().removeIds())) {
+                            // Estimated old values are not meant to be sent by clients, so just remove them. MidPoint
+                            // can estimate old value by itself.
+                            // With just one exception - password change. In that case, midPoint can not estimate the old
+                            // value itself.
+                            modification.setEstimatedOldValues(null);
+                        }
                     }
                 }
             }
