@@ -11,7 +11,7 @@
     <parent>
         <artifactId>infra</artifactId>
         <groupId>com.evolveum.midpoint.infra</groupId>
-        <version>4.10.8</version>
+        <version>4.10.9-SNAPSHOT</version>
     </parent>
 
     <artifactId>common</artifactId>
