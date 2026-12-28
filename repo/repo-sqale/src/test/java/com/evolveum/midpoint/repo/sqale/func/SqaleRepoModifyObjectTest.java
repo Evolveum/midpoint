@@ -4120,6 +4120,68 @@ public class SqaleRepoModifyObjectTest extends SqaleRepoBaseTest {
         repositoryService.modifyObject(RoleType.class, roleOid, deltas, result);
     }
 
+    @Test
+    public void test710ReplaceOfInducementsKeepsAssignments() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("role with archetype assignment (id 1) and inducement (id 2)");
+        String roleOid = addRoleWithAssignmentAndInducement("role-710", result);
+
+        when("inducements are replaced with a different one");
+        UUID newInducedOid = UUID.randomUUID();
+        repositoryService.modifyObject(RoleType.class, roleOid,
+                prismContext.deltaFor(RoleType.class)
+                        .item(RoleType.F_INDUCEMENT)
+                        .replace(new AssignmentType()
+                                .targetRef(newInducedOid.toString(), RoleType.COMPLEX_TYPE))
+                        .asItemDeltas(),
+                result);
+
+        then("operation is successful");
+        assertThatOperationResult(result).isSuccess();
+
+        and("assignment row is untouched, inducement row is replaced");
+        assertContainerRows(roleOid, MContainerType.ASSIGNMENT, 1L);
+        List<MAssignment> inducementRows = selectContainerRows(roleOid, MContainerType.INDUCEMENT);
+        assertThat(inducementRows).hasSize(1);
+        assertThat(inducementRows.get(0).targetRefTargetOid).isEqualTo(newInducedOid);
+
+        and("role read from repository still has its assignment");
+        RoleType role = repositoryService.getObject(RoleType.class, roleOid, null, result).asObjectable();
+        assertThat(role.asPrismObject().findContainer(RoleType.F_ASSIGNMENT).isIncomplete()).isFalse();
+        assertThat(role.getAssignment()).extracting(AssignmentType::getId).containsExactly(1L);
+        assertThat(role.getInducement()).hasSize(1);
+    }
+
+    @Test
+    public void test711ReplaceOfAssignmentsKeepsInducements() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("role with archetype assignment (id 1) and inducement (id 2)");
+        String roleOid = addRoleWithAssignmentAndInducement("role-711", result);
+
+        when("assignments are replaced with a different one");
+        UUID newTargetOid = UUID.randomUUID();
+        repositoryService.modifyObject(RoleType.class, roleOid,
+                prismContext.deltaFor(RoleType.class)
+                        .item(RoleType.F_ASSIGNMENT)
+                        .replace(new AssignmentType()
+                                .targetRef(newTargetOid.toString(), RoleType.COMPLEX_TYPE))
+                        .asItemDeltas(),
+                result);
+
+        then("operation is successful");
+        assertThatOperationResult(result).isSuccess();
+
+        and("inducement row is untouched");
+        assertContainerRows(roleOid, MContainerType.INDUCEMENT, 2L);
+        RoleType role = repositoryService.getObject(RoleType.class, roleOid, null, result).asObjectable();
+        assertThat(role.asPrismObject().findContainer(RoleType.F_INDUCEMENT).isIncomplete()).isFalse();
+        assertThat(role.getInducement()).extracting(AssignmentType::getId).containsExactly(2L);
+    }
+
+
+
 
     // region precondition and modify dynamically
     @Test
@@ -4141,6 +4203,31 @@ public class SqaleRepoModifyObjectTest extends SqaleRepoBaseTest {
         assertThatOperationResult(result).isSuccess();
         MUser row = selectObjectByOid(QUser.class, user1Oid);
         assertThat(row.emailAddress).isEqualTo(getTestNumber() + "@email.com");
+    }
+
+    @Test
+    public void test712ReplaceOfInducementsWithNoValueKeepsAssignments() throws Exception {
+        OperationResult result = createOperationResult();
+
+        given("role with archetype assignment (id 1) and inducement (id 2)");
+        String roleOid = addRoleWithAssignmentAndInducement("role-712", result);
+
+        when("inducements are replaced with no value (all inducements removed)");
+        repositoryService.modifyObject(RoleType.class, roleOid,
+                prismContext.deltaFor(RoleType.class)
+                        .item(RoleType.F_INDUCEMENT).replace()
+                        .asItemDeltas(),
+                result);
+
+        then("operation is successful");
+        assertThatOperationResult(result).isSuccess();
+
+        and("only inducement rows are gone");
+        assertThat(selectContainerRows(roleOid, MContainerType.INDUCEMENT)).isEmpty();
+        assertContainerRows(roleOid, MContainerType.ASSIGNMENT, 1L);
+        RoleType role = repositoryService.getObject(RoleType.class, roleOid, null, result).asObjectable();
+        assertThat(role.getAssignment()).extracting(AssignmentType::getId).containsExactly(1L);
+        assertThat(role.getInducement()).isEmpty();
     }
 
     @Test
@@ -4852,4 +4939,25 @@ public class SqaleRepoModifyObjectTest extends SqaleRepoBaseTest {
             }
         }
     }
+    private String addRoleWithAssignmentAndInducement(String name, OperationResult result)
+            throws Exception {
+        RoleType role = new RoleType().name(name)
+                .assignment(new AssignmentType().id(1L)
+                        .targetRef(UUID.randomUUID().toString(), ArchetypeType.COMPLEX_TYPE))
+                .inducement(new AssignmentType().id(2L)
+                        .targetRef(UUID.randomUUID().toString(), RoleType.COMPLEX_TYPE));
+        return repositoryService.addObject(role.asPrismObject(), null, result);
+    }
+
+    private void assertContainerRows(String ownerOid, MContainerType containerType, long expectedCid) {
+        assertThat(selectContainerRows(ownerOid, containerType))
+                .as("%s rows of %s", containerType, ownerOid)
+                .extracting(r -> r.cid)
+                .containsExactly(expectedCid);
+    }
+    private List<MAssignment> selectContainerRows(String ownerOid, MContainerType containerType) {
+        QAssignment<?> a = QAssignmentMapping.getAssignmentMapping().defaultAlias();
+        return select(a, a.ownerOid.eq(UUID.fromString(ownerOid)), a.containerType.eq(containerType));
+    }
+
 }
