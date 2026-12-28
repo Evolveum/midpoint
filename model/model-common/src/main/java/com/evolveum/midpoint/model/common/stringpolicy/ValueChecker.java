@@ -130,6 +130,24 @@ class ValueChecker {
         return label;
     }
 
+    /**
+     * Converts the label to a message, as poly strings used as message arguments are not translated in GUI operation
+     * results, and only their `orig` is kept when the message is serialized (REST, stored operation results).
+     *
+     * Labels with `lang` or with translation arguments cannot be converted without loss, so they are used as they are.
+     */
+    private static @NotNull Object asMessageArgument(@NotNull PolyStringType label) {
+        PolyStringTranslationType translation = label.getTranslation();
+        if (label.getLang() != null && !label.getLang().isEmpty()
+                || translation != null && !translation.getArgument().isEmpty()) {
+            return label;
+        }
+        return new LocalizableMessageBuilder()
+                .key(translation != null ? translation.getKey() : null)
+                .fallbackMessage(label.getOrig())
+                .build();
+    }
+
     boolean checkExpressionsAndProhibitions(@NotNull String value, @NotNull OperationResult result)
             throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
             CommunicationException, ConfigurationException, SecurityViolationException, SubscriptionComplianceException {
@@ -395,13 +413,10 @@ class ValueChecker {
             }
 
             if (isProhibitedBy(item, result)) {
-                String labelText = label.getOrig();
+                // No fallback message here: REST would return it instead of the translated one.
                 limResult.recordFailure(new LocalizableMessageBuilder()
                         .key(substring ? KEY_PROHIBITED_VALUE_SUBSTRING : KEY_PROHIBITED_VALUE_EQUALS)
-                        .arg(label)
-                        .fallbackMessage(substring
-                                ? "The value must not contain the value of '" + labelText + "'."
-                                : "The value must not be the same as the value of '" + labelText + "'.")
+                        .arg(asMessageArgument(label))
                         .build());
             }
             return limResult;

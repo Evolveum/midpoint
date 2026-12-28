@@ -687,11 +687,17 @@ public class TestPasswordPolicy extends AbstractInternalModelIntegrationTest {
         SingleLocalizableMessage message = singleMessage(familyName);
         assertThat(message.getKey()).as("message key").isEqualTo("ValuePolicy.prohibitedValue.substring");
         assertThat(message.getArgs()).as("message arguments").hasSize(1);
-        assertThat(((PolyStringType) message.getArgs()[0]).getOrig()).as("message argument").isEqualTo(FAMILY_NAME_LABEL);
+        assertThat(((SingleLocalizableMessage) message.getArgs()[0]).getFallbackMessage())
+                .as("message argument")
+                .isEqualTo(FAMILY_NAME_LABEL);
+        assertThat(message.getFallbackMessage()).as("message fallback (would hide the translation in REST)").isNull();
 
         and("full name without display is named by the item key, with the default help");
         StringLimitationResult fullName = findResult(results, PROHIBITED_ITEM_KEY_PREFIX + "fullName");
         assertThat(fullName.getName().getTranslation().getFallback()).as("full name fallback").isEqualTo("fullName");
+        assertThat(((SingleLocalizableMessage) singleMessage(fullName).getArgs()[0]).getKey())
+                .as("full name message argument key")
+                .isEqualTo(PROHIBITED_ITEM_KEY_PREFIX + "fullName");
         assertThat(fullName.getHelp().getTranslation().getKey())
                 .as("full name help key")
                 .isEqualTo("ValuePolicy.prohibitedValue.help.substring");
