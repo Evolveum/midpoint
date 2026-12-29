@@ -1470,7 +1470,7 @@ The `fireAfter` and `safetyMargin` parameters control timing.
 Customizes a trigger.
 
 // This is a part of another interface - @FunctionalInterface: https://github.com/Evolveum/midpoint/blob/445c2dd1934ebc4273a49a3e476f583d8c979577/model/model-api/src/main/java/com/evolveum/midpoint/model/api/expr/MidpointFunctions.java#L1611
-// so it is not among functions in https://evolveum.com/downloads/midpoint/4.10/midpoint-4.10-javadoc/com/evolveum/midpoint/model/api/expr/MidpointFunctions.html#hasLinkedAccount(java.lang.String)
+// so it is not among functions in https://download.evolveum.com/midpoint/4.10/midpoint-4.10-javadoc/com/evolveum/midpoint/model/api/expr/MidpointFunctions.html#hasLinkedAccount(java.lang.String)
 
 * parameters:
     ** `TriggerType trigger`

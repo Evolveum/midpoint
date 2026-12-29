@@ -4188,7 +4188,7 @@ public class TestModelServiceContract extends AbstractInitializedModelIntegratio
         String accountEnabled = null;
         if (account != null && account.asObjectable().getActivation() != null
                 && account.asObjectable().getActivation().getAdministrativeStatus() != null) {
-            accountEnabled = account.asObjectable().getActivation().getAdministrativeStatus().toString();
+            accountEnabled = getScriptAdministrativeStatus(account.asObjectable().getActivation().getAdministrativeStatus());
         }
         script.addArgSingle("acc", "account: " + accountEnabled);
 
@@ -4254,5 +4254,13 @@ public class TestModelServiceContract extends AbstractInitializedModelIntegratio
 
     boolean isCached() {
         return InternalsConfig.isShadowCachingFullByDefault();
+    }
+
+    /**
+     * Returns the administrative status as it appears in the `acc` argument of the dummy resource script run on account add.
+     * The default dummy resource computes that argument in MEL, which gives the schema value of the enum (e.g. `enabled`).
+     */
+    protected String getScriptAdministrativeStatus(ActivationStatusType status) {
+        return status.value();
     }
 }

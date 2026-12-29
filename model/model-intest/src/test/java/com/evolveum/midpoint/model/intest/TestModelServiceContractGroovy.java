@@ -12,6 +12,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.context.ContextConfiguration;
 
+import com.evolveum.midpoint.xml.ns._public.common.common_3.ActivationStatusType;
+
 /**
  * Uses dummy resource with Groovy expressions.
  *
@@ -24,6 +26,12 @@ public class TestModelServiceContractGroovy extends TestModelServiceContract {
     @Override
     protected File getResourceDummyFile() {
         return RESOURCE_DUMMY_GROOVY_FILE;
+    }
+
+    /** The Groovy script of this dummy resource renders the Java enum constant (e.g. `ENABLED`). */
+    @Override
+    protected String getScriptAdministrativeStatus(ActivationStatusType status) {
+        return status.toString();
     }
 
 }

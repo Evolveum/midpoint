@@ -106,7 +106,7 @@ public class AuthenticationSequenceModuleCreator<MA extends ModuleAuthentication
 
     private List<AuthModule<MA>> getSpecificModuleFilter(AuthModuleRegistryImpl authRegistry, String urlSuffix, HttpServletRequest httpRequest, Map<Class<?>, Object> sharedObjects,
             AuthenticationModulesType authenticationModulesType, CredentialsPolicyType credentialPolicy) {
-        String localePath = httpRequest.getRequestURI().substring(httpRequest.getContextPath().length());
+        String localePath = AuthSequenceUtil.getLocalPath(httpRequest);
         String channel = AuthSequenceUtil.searchChannelByPath(localePath);
         if (!AuthSequenceUtil.isPathForChannel("ws", channel)) {
             return null;

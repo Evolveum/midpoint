@@ -50,7 +50,7 @@ public record FunctionLibraryProfile(
                 AccessDecision.translate(
                         configNonNull(
                                 bean.getDecision(),
-                                () -> "No action decision in scripting profile at " + bean.asPrismContainerValue().getPath())),
+                                () -> "No decision in function library profile at " + bean.asPrismContainerValue().getPath())),
                 Collections.unmodifiableMap(functionProfileMap));
     }
 

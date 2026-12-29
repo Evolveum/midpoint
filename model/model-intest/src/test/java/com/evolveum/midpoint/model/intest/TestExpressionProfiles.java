@@ -175,7 +175,7 @@ public class TestExpressionProfiles extends AbstractEmptyModelIntegrationTest {
 
     private static final String DETAIL_REASON_MESSAGE_BOOM_RESTRICTED =
             "Access to Groovy method com.evolveum.midpoint.model.intest.TestExpressionProfiles#boom denied"
-                    + " (expression profile 'restricted')";
+                    + " (applied expression profile 'restricted')";
 
     private static final String MSG_GROOVY_IS_NOT_ALLOWED = "Script interpreter for language 'Groovy' is not allowed";
     private static final String MSG_SCRIPT_EXECUTION_PROHIBITED = "script execution prohibited";

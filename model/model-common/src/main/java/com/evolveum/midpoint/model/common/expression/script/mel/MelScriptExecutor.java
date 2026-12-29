@@ -24,6 +24,7 @@ import com.evolveum.midpoint.repo.api.CacheInvalidationEventSpecification;
 import com.evolveum.midpoint.repo.api.CacheInvalidationListener;
 import com.evolveum.midpoint.schema.constants.ExpressionConstants;
 import com.evolveum.midpoint.schema.constants.MidPointConstants;
+import com.evolveum.midpoint.schema.expression.ScriptLanguageExpressionProfile;
 import com.evolveum.midpoint.schema.expression.TypedValue;
 import com.evolveum.midpoint.schema.util.ExceptionUtil;
 import com.evolveum.midpoint.util.exception.*;
@@ -123,7 +124,7 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
 
     @Override
     protected CelAbstractSyntaxTree compileScript(String codeString, ScriptExecutionContext context)
-            throws ExpressionEvaluationException {
+            throws ExpressionEvaluationException, SecurityViolationException {
         CelValidationResult validationResult;
         try {
             validationResult = createCompiler(context).compile(codeString, context.getContextDescription());
@@ -133,9 +134,21 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
                             context.getContextDescription(), e.getMessage()), e);
         }
         if (validationResult.hasError()) {
+            String errors = validationResult.getErrorString();
+            var forbiddenLibraries = midPointCelExtensionManager.getForbiddenLibraryNames(
+                    context.getScriptLanguageExpressionProfile());
+            if (!forbiddenLibraries.isEmpty() && compilesWithAllLibraries(codeString, context)) {
+                throw new SecurityViolationException(
+                        ("Script uses a MEL library not allowed by the applied expression profile '%s'."
+                                + " Libraries not permitted by this profile: %s."
+                                + " Script location: %s. Compilation errors: %s").formatted(
+                                context.getExpressionProfile().getIdentifier(),
+                                String.join(", ", forbiddenLibraries),
+                                context.getContextDescription(),
+                                errors));
+            }
             throw new ExpressionEvaluationException(
-                    "Unexpected error during validation of script in %s: %s".formatted(
-                            context.getContextDescription(), validationResult.getErrorString()));
+                    "Compilation error in %s: %s".formatted(context.getContextDescription(), errors));
         }
         try {
             return validationResult.getAst();
@@ -143,6 +156,21 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
             throw new ExpressionEvaluationException(
                     "Unexpected error during validation of script in %s: %s".formatted(
                             context.getContextDescription(), e.getMessage()), e);
+        }
+    }
+
+    /**
+     * The compiler reports a library forbidden by the expression profile as an undeclared reference.
+     * Compiling the script again with all libraries tells a forbidden library from a mistake in the script.
+     */
+    private boolean compilesWithAllLibraries(String codeString, ScriptExecutionContext context) {
+        try {
+            return !createCompiler(context, ScriptLanguageExpressionProfile.full())
+                    .compile(codeString, context.getContextDescription())
+                    .hasError();
+        } catch (Exception e) {
+            LOGGER.trace("Cannot compile the script with all MEL libraries: {}", e.getMessage(), e);
+            return false;
         }
     }
 
@@ -177,14 +205,24 @@ public class MelScriptExecutor extends AbstractCachingScriptExecutor<CelRuntime,
         }
     }
 
-    private CelCompiler createCompiler(ScriptExecutionContext context) throws SecurityViolationException,
+    /** Creates the compiler for the language profile applied to the script. */
+    private CelCompiler createCompiler(ScriptExecutionContext context)
+            throws SecurityViolationException,
+            SchemaException, ExpressionEvaluationException, CommunicationException, ConfigurationException,
+            ObjectNotFoundException, SubscriptionComplianceException {
+        return createCompiler(context, context.getScriptLanguageExpressionProfile());
+    }
+
+    /** Creates the compiler with the libraries allowed by the given profile (not necessarily the applied one). */
+    private CelCompiler createCompiler(ScriptExecutionContext context, ScriptLanguageExpressionProfile languageProfile)
+            throws SecurityViolationException,
             SchemaException, ExpressionEvaluationException, CommunicationException, ConfigurationException,
             ObjectNotFoundException, SubscriptionComplianceException {
         CelCompilerBuilder builder = CelCompilerFactory.standardCelCompilerBuilder();
         builder.setOptions(celOptions);
         builder.setStandardMacros(CelStandardMacro.STANDARD_MACROS);
         builder.setTypeProvider(getTypeProvider());
-        builder.addLibraries(midPointCelExtensionManager.getCompilerLibraries(context.getScriptLanguageExpressionProfile()));
+        builder.addLibraries(midPointCelExtensionManager.getCompilerLibraries(languageProfile));
         addCompilerVariables(builder, context);
         addFunctionLibraryDeclarations(builder, context);
         builder.setResultType(determineResultType(context));

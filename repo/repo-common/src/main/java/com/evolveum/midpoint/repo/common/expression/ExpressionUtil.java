@@ -1261,10 +1261,12 @@ public class ExpressionUtil {
     public static void checkEvaluatorProfileSimple(ExpressionEvaluator<?> evaluator, ExpressionEvaluationContext context)
             throws SecurityViolationException {
         ExpressionEvaluatorProfile profile = context.getExpressionEvaluatorProfile();
-        if (profile.getDefaultDecision() != AccessDecision.ALLOW) {
+        AccessDecision decision = profile.getDefaultDecision();
+        if (decision != AccessDecision.ALLOW) {
             throw new SecurityViolationException(
-                    "Access to evaluator %s not allowed (expression profile: %s) in %s".formatted(
+                    "Access to evaluator %s %s (applied expression profile '%s') in %s".formatted(
                             evaluator.shortDebugDump(),
+                            decision == AccessDecision.DENY ? "denied" : "not allowed",
                             context.getExpressionProfile().getIdentifier(),
                             context.getContextDescription()));
         }
