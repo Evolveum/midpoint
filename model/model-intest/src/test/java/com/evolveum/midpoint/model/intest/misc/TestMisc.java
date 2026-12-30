@@ -20,7 +20,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.evolveum.midpoint.model.api.ActionService;
 import com.evolveum.midpoint.model.api.ModelService;
+import com.evolveum.midpoint.model.api.ServerInformation;
+import com.evolveum.midpoint.model.api.ServerInformation.Availability;
 import com.evolveum.midpoint.model.impl.controller.ModelController;
 import com.evolveum.midpoint.provisioning.api.ProvisioningService;
 import com.evolveum.midpoint.provisioning.impl.resourceobjects.ResourceObjectConverter;
@@ -98,6 +101,7 @@ public class TestMisc extends AbstractMiscTest {
     private static final int OBJECT_PROCESSING_DELAY = 100;
     private static final double SAFETY_MARGIN = 1.5;
 
+    @Autowired private ActionService actionService;
     @Autowired private CacheConfigurationManager cacheConfigurationManager;
 
     private String userCleanOid;
@@ -147,6 +151,62 @@ public class TestMisc extends AbstractMiscTest {
         TestUtil.assertSuccess("Repository self-test result", testResult);
 
         // TODO: check the number of tests, etc.
+    }
+
+    @Test
+    public void test120GetServerInformationAsAdministrator() throws Exception {
+        given();
+        Task task = getTestTask();
+        OperationResult result = task.getResult();
+        executeChanges(
+                deltaFor(SystemConfigurationType.class)
+                        .item(SystemConfigurationType.F_DEPLOYMENT_INFORMATION, DeploymentInformationType.F_NAME)
+                        .replace("test")
+                        .asObjectDelta(SystemObjectsType.SYSTEM_CONFIGURATION.value()),
+                null, task, result);
+
+        when();
+        ServerInformation info = actionService.getServerInformation(task, result);
+
+        then();
+        assertSuccess(result);
+
+        assertThat(info.build().value().version()).as("version").isNotBlank();
+        assertThat(info.cluster().value().nodes()).as("nodes").isNotEmpty();
+        assertThat(info.cluster().value().localNode().getNodeIdentifier())
+                .as("local node ID")
+                .isEqualTo(taskManager.getNodeId());
+        assertThat(info.deployment().value().getName()).as("deployment name").isEqualTo("test");
+        assertThat(info.subscription().value()).as("subscription").isNotNull();
+        assertThat(info.repository().value().getImplementationShortName()).as("repository").isNotBlank();
+        assertThat(info.currentUser().value().getOid()).as("current user OID").isEqualTo(USER_ADMINISTRATOR_OID);
+    }
+
+    @Test
+    public void test122GetServerInformationWithoutAuthorizations() throws Exception {
+        given();
+        login(USER_JACK_USERNAME);
+        try {
+            Task task = getTestTask();
+            OperationResult result = task.getResult();
+
+            when();
+            ServerInformation info = actionService.getServerInformation(task, result);
+
+            then();
+            result.computeStatus();
+            assertThat(result.isError()).as("is error").isFalse();
+
+            assertThat(info.build().value().version()).as("version").isNotBlank();
+            assertThat(info.currentUser().value().getOid()).as("current user OID").isEqualTo(USER_JACK_OID);
+            assertThat(List.of(info.cluster(), info.deployment(), info.subscription(), info.repository()))
+                    .allSatisfy(section -> {
+                        assertThat(section.availability()).as("availability").isEqualTo(Availability.NOT_AUTHORIZED);
+                        assertThat(section.value()).as("value").isNull();
+                    });
+        } finally {
+            login(USER_ADMINISTRATOR_USERNAME);
+        }
     }
 
     @Test
