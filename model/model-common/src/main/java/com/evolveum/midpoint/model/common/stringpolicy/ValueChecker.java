@@ -6,10 +6,15 @@
 
 package com.evolveum.midpoint.model.common.stringpolicy;
 
+import java.util.*;
+
+import org.apache.commons.lang3.mutable.MutableBoolean;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import com.evolveum.midpoint.model.api.validator.StringLimitationResult;
 import com.evolveum.midpoint.model.common.ModelCommonBeans;
 import com.evolveum.midpoint.prism.*;
-import com.evolveum.midpoint.prism.crypto.EncryptionException;
 import com.evolveum.midpoint.prism.crypto.Protector;
 import com.evolveum.midpoint.prism.path.ItemName;
 import com.evolveum.midpoint.prism.path.ItemPath;
@@ -18,7 +23,6 @@ import com.evolveum.midpoint.repo.common.expression.ExpressionUtil;
 import com.evolveum.midpoint.schema.ResultHandler;
 import com.evolveum.midpoint.schema.constants.ExpressionConstants;
 import com.evolveum.midpoint.schema.constants.SchemaConstants;
-import com.evolveum.midpoint.schema.expression.ExpressionProfile;
 import com.evolveum.midpoint.schema.expression.VariablesMap;
 import com.evolveum.midpoint.schema.result.OperationResult;
 import com.evolveum.midpoint.schema.util.LocalizationUtil;
@@ -29,18 +33,9 @@ import com.evolveum.midpoint.util.exception.*;
 import com.evolveum.midpoint.util.logging.Trace;
 import com.evolveum.midpoint.util.logging.TraceManager;
 import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
-
 import com.evolveum.prism.xml.ns._public.types_3.ItemPathType;
 import com.evolveum.prism.xml.ns._public.types_3.PolyStringTranslationType;
 import com.evolveum.prism.xml.ns._public.types_3.PolyStringType;
-import com.evolveum.prism.xml.ns._public.types_3.ProtectedStringType;
-
-import org.apache.commons.lang3.mutable.MutableBoolean;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.*;
-import java.util.function.Consumer;
 
 /**
  * Checks string values against the string policy.
@@ -55,6 +50,12 @@ class ValueChecker {
 
     private static final Trace LOGGER = TraceManager.getTrace(ValueChecker.class);
 
+    private static final String KEY_PROHIBITED_VALUE_EQUALS = "ValuePolicy.prohibitedValue.equals";
+    private static final String KEY_PROHIBITED_VALUE_SUBSTRING = "ValuePolicy.prohibitedValue.substring";
+    private static final String KEY_PROHIBITED_VALUE_HELP_EQUALS = "ValuePolicy.prohibitedValue.help.equals";
+    private static final String KEY_PROHIBITED_VALUE_HELP_SUBSTRING = "ValuePolicy.prohibitedValue.help.substring";
+    private static final String KEY_PROHIBITED_VALUE_ITEM_PREFIX = "ValuePolicy.prohibitedValue.item.";
+
     @NotNull private final StringPolicy stringPolicy;
 
     @Nullable private final ProhibitedValuesType prohibitedValues;
@@ -63,6 +64,12 @@ class ValueChecker {
     @NotNull private final Protector protector;
     @NotNull private final ExpressionFactory expressionFactory;
     @NotNull private final Task task;
+
+    @NotNull private final ProhibitedValueMatcherFactory prohibitedValueMatcherFactory;
+
+    /** Matchers created for the prohibited items, one per item, so that the configuration is read only once. */
+    @NotNull private final Map<ProhibitedValueItemType, ProhibitedValueMatcher> prohibitedValueMatchers =
+            new IdentityHashMap<>();
 
     ValueChecker(
             @NotNull StringPolicy stringPolicy,
@@ -79,6 +86,66 @@ class ValueChecker {
         this.protector = protector;
         this.expressionFactory = expressionFactory;
         this.task = task;
+        this.prohibitedValueMatcherFactory = new ProhibitedValueMatcherFactory(
+                protector, s -> PrismContext.get().getDefaultPolyStringNormalizer().normalize(s));
+    }
+
+    private @NotNull ProhibitedValueMatcher getProhibitedValueMatcher(@NotNull ProhibitedValueItemType item)
+            throws ConfigurationException {
+        ProhibitedValueMatcher matcher = prohibitedValueMatchers.get(item);
+        if (matcher == null) {
+            matcher = prohibitedValueMatcherFactory.create(
+                    item, prohibitedValues != null ? prohibitedValues.getDefaultMatching() : null);
+            prohibitedValueMatchers.put(item, matcher);
+        }
+        return matcher;
+    }
+
+    private @NotNull ItemPath getItemPath(@NotNull ProhibitedValueItemType item) throws SchemaException {
+        ItemPathType itemPathType = item.getPath();
+        if (itemPathType == null) {
+            throw new SchemaException("No item path defined in prohibited item in " + shortDesc);
+        }
+        return itemPathType.getItemPath();
+    }
+
+    /**
+     * Name of the item shown to the user: `display/label` if set, otherwise the localization key
+     * `ValuePolicy.prohibitedValue.item.<last path segment>` with the segment itself as the fallback.
+     */
+    private @NotNull PolyStringType getItemLabel(@NotNull ProhibitedValueItemType item) throws SchemaException {
+        DisplayType display = item.getDisplay();
+        if (display != null && display.getLabel() != null) {
+            return display.getLabel();
+        }
+        ItemPath itemPath = getItemPath(item);
+        ItemName lastName = itemPath.lastName();
+        String segment = lastName != null ? lastName.getLocalPart() : itemPath.toString();
+
+        PolyStringType label = new PolyStringType(segment);
+        PolyStringTranslationType translation = new PolyStringTranslationType();
+        translation.setKey(KEY_PROHIBITED_VALUE_ITEM_PREFIX + segment);
+        translation.setFallback(segment);
+        label.setTranslation(translation);
+        return label;
+    }
+
+    /**
+     * Converts the label to a message, as poly strings used as message arguments are not translated in GUI operation
+     * results, and only their `orig` is kept when the message is serialized (REST, stored operation results).
+     *
+     * Labels with `lang` or with translation arguments cannot be converted without loss, so they are used as they are.
+     */
+    private static @NotNull Object asMessageArgument(@NotNull PolyStringType label) {
+        PolyStringTranslationType translation = label.getTranslation();
+        if (label.getLang() != null && !label.getLang().isEmpty()
+                || translation != null && !translation.getArgument().isEmpty()) {
+            return label;
+        }
+        return new LocalizableMessageBuilder()
+                .key(translation != null ? translation.getKey() : null)
+                .fallbackMessage(label.getOrig())
+                .build();
     }
 
     boolean checkExpressionsAndProhibitions(@NotNull String value, @NotNull OperationResult result)
@@ -126,7 +193,7 @@ class ValueChecker {
                 LOGGER.trace("Check expression returned false for value in {}", shortDesc);
                 return false;
             }
-            if (!checkProhibitedValues(null, result)) {
+            if (!checkProhibitedValues(result)) {
                 LOGGER.trace("Value is prohibited in {}", shortDesc);
                 return false;
             }
@@ -151,72 +218,54 @@ class ValueChecker {
             return resultList;
         }
 
-        private <R extends ObjectType> boolean checkProhibitedValues(
-                Consumer<ProhibitedValueItemType> failAction, OperationResult result)
+        /** Returns false if the value is prohibited by any of the items. Used by the quick check. */
+        private boolean checkProhibitedValues(OperationResult result)
                 throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
                 CommunicationException, ConfigurationException, SecurityViolationException, SubscriptionComplianceException {
 
             if (prohibitedValues == null || originResolver == null) {
                 return true;
             }
-
-            MutableBoolean isAcceptable = new MutableBoolean(true);
-
-            for (ProhibitedValueItemType prohibitedValue : prohibitedValues.getItem()) {
-
-                ItemPathType itemPathType = prohibitedValue.getPath();
-                if (itemPathType == null) {
-                    throw new SchemaException("No item path defined in prohibited item in " + shortDesc);
+            for (ProhibitedValueItemType item : prohibitedValues.getItem()) {
+                if (isProhibitedBy(item, result)) {
+                    return false;
                 }
-                ItemPath itemPath = itemPathType.getItemPath();
-
-                ResultHandler<R> handler = (object, lResult) -> {
-
-                    // Not providing own operation result, as the processing is minimal here.
-
-                    PrismProperty<Object> objectProperty = object.findProperty(itemPath);
-                    if (objectProperty == null) {
-                        return true;
-                    }
-
-                    if (isMatching(value, objectProperty)) {
-                        if (failAction != null) {
-                            failAction.accept(prohibitedValue);
-                        }
-                        isAcceptable.setValue(false);
-                        return false;
-                    }
-
-                    return true;
-                };
-                originResolver.resolve(prohibitedValue, handler, shortDesc, task, result);
             }
-
-            return isAcceptable.booleanValue();
+            return true;
         }
 
-        private boolean isMatching(String value, PrismProperty<Object> objectProperty) {
-            for (Object objectRealValue: objectProperty.getRealValues()) {
-                if (objectRealValue instanceof String) {
-                    if (value.equals(objectRealValue)) {
-                        return true;
-                    }
-                } else if (objectRealValue instanceof ProtectedStringType) {
-                    ProtectedStringType newPasswordPs = new ProtectedStringType().clearValue(value);
-                    try {
-                        if (protector.compareCleartext(newPasswordPs, (ProtectedStringType) objectRealValue)) {
-                            return true;
-                        }
-                    } catch (SchemaException | EncryptionException e) {
-                        throw new SystemException(e);
-                    }
-                } else {
-                    if (value.equals(objectRealValue.toString())) {
-                        return true;
-                    }
+        /** Whether the value matches any value of the item, on any of the objects given by the item origin. */
+        private <R extends ObjectType> boolean isProhibitedBy(ProhibitedValueItemType item, OperationResult result)
+                throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
+                CommunicationException, ConfigurationException, SecurityViolationException, SubscriptionComplianceException {
+
+            assert originResolver != null;
+
+            ItemPath itemPath = getItemPath(item);
+            ProhibitedValueMatcher matcher = getProhibitedValueMatcher(item);
+            MutableBoolean prohibited = new MutableBoolean(false);
+
+            ResultHandler<R> handler = (object, lResult) -> {
+
+                // Not providing own operation result, as the processing is minimal here.
+
+                PrismProperty<Object> objectProperty = object.findProperty(itemPath);
+                if (objectProperty == null) {
+                    return true;
                 }
-            }
-            return false;
+
+                if (matcher.matches(value, objectProperty.getRealValues())) {
+                    // The value itself must never get into the log.
+                    LOGGER.trace("Value is prohibited by item {} ({}) in {}", itemPath, item.getOrigin(), shortDesc);
+                    prohibited.setValue(true);
+                    return false;
+                }
+
+                return true;
+            };
+            originResolver.resolve(item, handler, shortDesc, task, result);
+
+            return prohibited.booleanValue();
         }
 
         /** See also {@link #testCharacterClass(StringPolicy.CharacterClassLimitation)}. */
@@ -283,6 +332,11 @@ class ValueChecker {
             addResult(limResult);
         }
 
+        /**
+         * Items without matching configuration (legacy) are reported together as one limitation with a generic message,
+         * as before 4.12. Each item with matching configuration is reported as its own limitation named after the item,
+         * so that the user knows which attribute the value must not be equal to or contain.
+         */
         private void testProhibitedValues(OperationResult result)
                 throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
                 CommunicationException, ConfigurationException, SecurityViolationException, SubscriptionComplianceException {
@@ -290,6 +344,29 @@ class ValueChecker {
             if (prohibitedValues == null || originResolver == null) {
                 return;
             }
+
+            List<ProhibitedValueItemType> legacyItems = new ArrayList<>();
+            List<StringLimitationResult> itemResults = new ArrayList<>();
+
+            for (ProhibitedValueItemType item : prohibitedValues.getItem()) {
+                if (getProhibitedValueMatcher(item) instanceof ConfiguredProhibitedValueMatcher configured) {
+                    itemResults.add(testProhibitedValueItem(item, configured, result));
+                } else {
+                    legacyItems.add(item);
+                }
+            }
+
+            // Without any configured item, the result is the same as before 4.12 (even for no items at all).
+            if (!legacyItems.isEmpty() || itemResults.isEmpty()) {
+                addResult(testLegacyProhibitedValueItems(legacyItems, result));
+            }
+            itemResults.forEach(this::addResult);
+        }
+
+        private StringLimitationResult testLegacyProhibitedValueItems(
+                List<ProhibitedValueItemType> items, OperationResult result)
+                throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
+                CommunicationException, ConfigurationException, SecurityViolationException, SubscriptionComplianceException {
 
             StringLimitationResult limResult = new StringLimitationResult();
             PolyStringType name = new PolyStringType("prohibited value");
@@ -303,13 +380,46 @@ class ValueChecker {
             help.setTranslation(helpTranslation);
             limResult.setHelp(help);
 
-            checkProhibitedValues(
-                    item -> limResult.recordFailure(new LocalizableMessageBuilder()
+            for (ProhibitedValueItemType item : items) {
+                if (isProhibitedBy(item, result)) {
+                    limResult.recordFailure(new LocalizableMessageBuilder()
                             .key("ValuePolicy.prohibitedValue")
-                            .build()),
-                    result);
+                            .build());
+                }
+            }
+            return limResult;
+        }
 
-            addResult(limResult);
+        private StringLimitationResult testProhibitedValueItem(
+                ProhibitedValueItemType item, ConfiguredProhibitedValueMatcher matcher, OperationResult result)
+                throws SchemaException, ObjectNotFoundException, ExpressionEvaluationException,
+                CommunicationException, ConfigurationException, SecurityViolationException, SubscriptionComplianceException {
+
+            PolyStringType label = getItemLabel(item);
+            boolean substring = matcher.isSubstring();
+
+            StringLimitationResult limResult = new StringLimitationResult();
+            limResult.setName(label);
+
+            DisplayType display = item.getDisplay();
+            if (display != null && display.getHelp() != null) {
+                limResult.setHelp(display.getHelp());
+            } else {
+                PolyStringType help = new PolyStringType("");
+                PolyStringTranslationType helpTranslation = new PolyStringTranslationType();
+                helpTranslation.setKey(substring ? KEY_PROHIBITED_VALUE_HELP_SUBSTRING : KEY_PROHIBITED_VALUE_HELP_EQUALS);
+                help.setTranslation(helpTranslation);
+                limResult.setHelp(help);
+            }
+
+            if (isProhibitedBy(item, result)) {
+                // No fallback message here: REST would return it instead of the translated one.
+                limResult.recordFailure(new LocalizableMessageBuilder()
+                        .key(substring ? KEY_PROHIBITED_VALUE_SUBSTRING : KEY_PROHIBITED_VALUE_EQUALS)
+                        .arg(asMessageArgument(label))
+                        .build());
+            }
+            return limResult;
         }
 
         private boolean isCommonPassword() {

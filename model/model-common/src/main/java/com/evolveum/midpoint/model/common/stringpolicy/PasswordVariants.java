@@ -88,7 +88,11 @@ final class PasswordVariants {
         return variants;
     }
 
-    private static String undoLeetspeak(String value, char replacementOfOne) {
+    /**
+     * Reverses the leetspeak substitutions in the value. The digit 1 is replaced by the given letter.
+     * Also used by {@link ConfiguredProhibitedValueMatcher}, so that both checks use the same substitutions.
+     */
+    static String undoLeetspeak(String value, char replacementOfOne) {
         StringBuilder result = new StringBuilder();
         value.codePoints().forEach(codePoint -> {
             if (codePoint == '1') {
