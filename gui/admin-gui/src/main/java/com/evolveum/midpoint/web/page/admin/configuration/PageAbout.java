@@ -27,6 +27,7 @@ import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.PropertyModel;
+import org.apache.wicket.spring.injection.annot.SpringBean;
 
 import com.evolveum.midpoint.authentication.api.authorization.AuthorizationAction;
 import com.evolveum.midpoint.authentication.api.authorization.PageDescriptor;
@@ -34,11 +35,13 @@ import com.evolveum.midpoint.authentication.api.authorization.Url;
 import com.evolveum.midpoint.authentication.api.util.AuthConstants;
 import com.evolveum.midpoint.gui.api.model.LoadableModel;
 import com.evolveum.midpoint.gui.api.util.WebComponentUtil;
-import com.evolveum.midpoint.gui.api.util.WebModelServiceUtils;
 import com.evolveum.midpoint.init.StartupConfiguration;
+import com.evolveum.midpoint.model.api.ActionService;
 import com.evolveum.midpoint.model.api.ActivitySubmissionOptions;
+import com.evolveum.midpoint.model.api.ServerInformation;
+import com.evolveum.midpoint.model.api.ServerInformation.BuildInformation;
+import com.evolveum.midpoint.model.api.ServerInformation.Section;
 import com.evolveum.midpoint.prism.PrismContext;
-import com.evolveum.midpoint.prism.PrismObject;
 import com.evolveum.midpoint.prism.query.ObjectQuery;
 import com.evolveum.midpoint.prism.xml.XmlTypeConverter;
 import com.evolveum.midpoint.repo.common.subscription.JarSignatureHolder;
@@ -82,14 +85,14 @@ public class PageAbout extends PageAdminConfiguration {
     private static final String DOT_CLASS = PageAbout.class.getName() + ".";
     private static final String OPERATION_TEST_REPOSITORY = DOT_CLASS + "testRepository";
     private static final String OPERATION_TEST_REPOSITORY_CHECK_ORG_CLOSURE = DOT_CLASS + "testRepositoryCheckOrgClosure";
-    private static final String OPERATION_GET_REPO_DIAG = DOT_CLASS + "getRepoDiag";
     private static final String OPERATION_SUBMIT_REINDEX = DOT_CLASS + "submitReindex";
 
     private static final String OPERATION_SUBMIT_REPARTITION = DOT_CLASS + "submitRepartition";
     private static final String OPERATION_GET_PROVISIONING_DIAG = DOT_CLASS + "getProvisioningDiag";
     private static final String OPERATION_DELETE_ALL_OBJECTS = DOT_CLASS + "deleteAllObjects";
-    private static final String OPERATION_LOAD_NODE = DOT_CLASS + "loadNode";
+    private static final String OPERATION_LOAD_SERVER_INFORMATION = DOT_CLASS + "loadServerInformation";
 
+    private static final String ID_VERSION = "version";
     private static final String ID_BUILD_TIMESTAMP = "buildTimestamp";
     private static final String ID_BUILD = "build";
     private static final String ID_BRANCH = "branch";
@@ -127,10 +130,11 @@ public class PageAbout extends PageAdminConfiguration {
             "java.home", "java.vendor", "java.vendor.url", "java.version", "line.separator", "os.arch",
             "os.name", "os.version", "path.separator", "user.dir", "user.home", "user.name" };
 
-    private IModel<RepositoryDiag> repoDiagModel;
-    private IModel<ProvisioningDiag> provisioningDiagModel;
+    @SpringBean(name = "actionServiceImpl")
+    private ActionService actionService;
 
-    private IModel<NodeType> nodeModel;
+    private IModel<ServerInformation> serverInformationModel;
+    private IModel<ProvisioningDiag> provisioningDiagModel;
 
     public PageAbout() {
         initModels();
@@ -138,14 +142,14 @@ public class PageAbout extends PageAdminConfiguration {
     }
 
     private void initModels() {
-        repoDiagModel = new LoadableModel<>(false) {
+        serverInformationModel = new LoadableDetachableModel<>() {
 
             @Serial
             private static final long serialVersionUID = 1L;
 
             @Override
-            protected RepositoryDiag load() {
-                return loadRepoDiagModel();
+            protected ServerInformation load() {
+                return loadServerInformation();
             }
         };
         provisioningDiagModel = new LoadableModel<>(false) {
@@ -158,49 +162,13 @@ public class PageAbout extends PageAdminConfiguration {
                 return loadProvisioningDiagModel();
             }
         };
-        nodeModel = new LoadableDetachableModel<>() {
-
-            @Override
-            protected NodeType load() {
-                String nodeId = getTaskManager().getNodeId();
-                OperationResult result = new OperationResult(OPERATION_LOAD_NODE);
-                List<PrismObject<NodeType>> nodes = WebModelServiceUtils.searchObjects(NodeType.class,
-                        getPrismContext().queryFor(NodeType.class)
-                                .item(NodeType.F_NODE_IDENTIFIER).eq(nodeId)
-                                .build(),
-                        result, PageAbout.this);
-
-                if (nodes.isEmpty()) {
-                    throw new IllegalArgumentException("Couldn't find NodeType with identifier '" + nodeId + "'");
-                }
-
-                if (nodes.size() > 1) {
-                    throw new IllegalArgumentException("Found more as one NodeType with identifier '" + nodeId + "'");
-                }
-
-                PrismObject<NodeType> node = nodes.get(0);
-
-                if (node == null) {
-                    throw new IllegalArgumentException("Found NodeType with identifier '" + nodeId + "' is null");
-                }
-
-                return node.asObjectable();
-            }
-        };
     }
 
     private void initLayout() {
-        Label branch = new Label(ID_BRANCH, createStringResource("midpoint.system.branch"));
-        branch.setRenderBodyOnly(true);
-        add(branch);
-
-        Label revision = new Label(ID_BUILD, createStringResource("midpoint.system.build"));
-        revision.setRenderBodyOnly(true);
-        add(revision);
-
-        Label build = new Label(ID_BUILD_TIMESTAMP, createStringResource("midpoint.system.buildTimestamp"));
-        build.setRenderBodyOnly(true);
-        add(build);
+        addLabel(ID_VERSION, ServerInformation::build, BuildInformation::version);
+        addLabel(ID_BRANCH, ServerInformation::build, BuildInformation::branch);
+        addLabel(ID_BUILD, ServerInformation::build, BuildInformation::revision);
+        addLabel(ID_BUILD_TIMESTAMP, ServerInformation::build, BuildInformation::timestamp);
 
         boolean jarSignatureValid = JarSignatureHolder.isJarSignatureValid();
         boolean overlay = JarSignatureHolder.isOverlayDetected();
@@ -234,14 +202,14 @@ public class PageAbout extends PageAdminConfiguration {
         };
         add(listSystemItems);
 
-        addLabel(ID_IMPLEMENTATION_SHORT_NAME, rd -> rd.getImplementationShortName());
-        addLabel(ID_IMPLEMENTATION_DESCRIPTION, rd -> rd.getImplementationDescription());
-        addLabel(ID_DRIVER_SHORT_NAME, rd -> rd.getDriverShortName());
-        addLabel(ID_DRIVER_VERSION, rd -> rd.getDriverVersion());
-        addLabel(ID_REPOSITORY_URL, rd -> rd.getRepositoryUrl());
+        addLabel(ID_IMPLEMENTATION_SHORT_NAME, ServerInformation::repository, RepositoryDiag::getImplementationShortName);
+        addLabel(ID_IMPLEMENTATION_DESCRIPTION, ServerInformation::repository, RepositoryDiag::getImplementationDescription);
+        addLabel(ID_DRIVER_SHORT_NAME, ServerInformation::repository, RepositoryDiag::getDriverShortName);
+        addLabel(ID_DRIVER_VERSION, ServerInformation::repository, RepositoryDiag::getDriverVersion);
+        addLabel(ID_REPOSITORY_URL, ServerInformation::repository, RepositoryDiag::getRepositoryUrl);
 
         ListView<LabeledString> additionalDetails = new ListView<>(ID_ADDITIONAL_DETAILS,
-                new PropertyModel<>(repoDiagModel, "additionalDetails")) {
+                () -> getValue(ServerInformation::repository, RepositoryDiag::getAdditionalDetails)) {
 
             @Serial
             private static final long serialVersionUID = 1L;
@@ -282,17 +250,11 @@ public class PageAbout extends PageAdminConfiguration {
         };
         add(provisioningAdditionalDetails);
 
-        Label nodeName = new Label(ID_NODE_NAME, () -> WebComponentUtil.getName(nodeModel.getObject()));
-        nodeName.setRenderBodyOnly(true);
-        add(nodeName);
-
-        Label nodeIdValue = new Label(ID_NODE_ID, () -> nodeModel.getObject().getNodeIdentifier());
-        nodeIdValue.setRenderBodyOnly(true);
-        add(nodeIdValue);
-
-        Label nodeUrl = new Label(ID_NODE_URL, () -> nodeModel.getObject().getUrl());
-        nodeUrl.setRenderBodyOnly(true);
-        add(nodeUrl);
+        addLabel(ID_NODE_NAME, ServerInformation::cluster, cluster -> WebComponentUtil.getName(cluster.localNode()));
+        addLabel(ID_NODE_ID, ServerInformation::cluster,
+                cluster -> cluster.localNode() != null ? cluster.localNode().getNodeIdentifier() : null);
+        addLabel(ID_NODE_URL, ServerInformation::cluster,
+                cluster -> cluster.localNode() != null ? cluster.localNode().getUrl() : null);
 
         Label jvmProperties = new Label(ID_JVM_PROPERTIES, new LoadableModel<String>(false) {
 
@@ -327,10 +289,18 @@ public class PageAbout extends PageAdminConfiguration {
         return StartupConfiguration.maskSensitiveArgument(argument);
     }
 
-    private void addLabel(String id, SerializableFunction<RepositoryDiag, String> valueFunction) {
-        Label label = new Label(id, () -> valueFunction.apply(repoDiagModel.getObject()));
+    private <T> void addLabel(String id, SerializableFunction<ServerInformation, Section<T>> section,
+            SerializableFunction<T, String> valueFunction) {
+        Label label = new Label(id, () -> getValue(section, valueFunction));
         label.setRenderBodyOnly(true);
         add(label);
+    }
+
+    /** Returns a value from the given section of server information, or null if the section is not available. */
+    private <T, V> V getValue(SerializableFunction<ServerInformation, Section<T>> section,
+            SerializableFunction<T, V> valueFunction) {
+        T sectionValue = section.apply(serverInformationModel.getObject()).value();
+        return sectionValue != null ? valueFunction.apply(sectionValue) : null;
     }
 
     private void initButtons() {
@@ -439,41 +409,35 @@ public class PageAbout extends PageAdminConfiguration {
     }
 
     private String getEnvironmentInfo() {
+        Integer numberOfNodes = getValue(ServerInformation::cluster, cluster -> cluster.nodes().size());
+        String version = getValue(ServerInformation::build, BuildInformation::version);
+        String driver = getValue(ServerInformation::repository, rd -> rd.getDriverShortName() + " " + rd.getDriverVersion());
         String nodesCount = createStringResource("PageAbout.environmentInfo.nodesCount",
-                WebModelServiceUtils.countObjects(NodeType.class, null, PageAbout.this)).getString();
+                numberOfNodes != null ? numberOfNodes : 0).getString();
         Runtime runtime = Runtime.getRuntime();
         String processorsCount = createStringResource("PageAbout.environmentInfo.processorsCount", runtime.availableProcessors()).getString();
         String totalMemory = createStringResource("PageAbout.environmentInfo.totalMemory", runtime.totalMemory()).getString();
         String javaVersion = createStringResource("PageAbout.environmentInfo.javaVersion", System.getProperty("java.version")).getString();
         String tomcatVersion = createStringResource("PageAbout.environmentInfo.tomcatVersion", ServerInfo.getServerInfo()).getString();
-        String mpVersion = createStringResource("PageAbout.environmentInfo.mpVersion",
-                createStringResource("midpoint.system.version").getString()).getString();
-        String dbInfo = createStringResource("PageAbout.environmentInfo.databaseInfo",
-                repoDiagModel.getObject().getDriverShortName() + " " + repoDiagModel.getObject().getDriverVersion()).getString();
+        String mpVersion = createStringResource("PageAbout.environmentInfo.mpVersion", version).getString();
+        String dbInfo = createStringResource("PageAbout.environmentInfo.databaseInfo", driver).getString();
         String osInfo = createStringResource("PageAbout.environmentInfo.osInfo",
                 System.getProperty("os.name") + " " + System.getProperty("os.version")).getString();
         return nodesCount + processorsCount + totalMemory + javaVersion + tomcatVersion + mpVersion + dbInfo + osInfo;
     }
 
-    private RepositoryDiag loadRepoDiagModel() {
-        OperationResult result = new OperationResult(OPERATION_GET_REPO_DIAG);
-        RepositoryDiag diag = null;
-        try {
-            Task task = createSimpleTask(OPERATION_GET_REPO_DIAG);
-            diag = getModelDiagnosticService().getRepositoryDiag(task, result);
+    private ServerInformation loadServerInformation() {
+        Task task = createSimpleTask(OPERATION_LOAD_SERVER_INFORMATION);
+        OperationResult result = task.getResult();
 
-            result.recordSuccessIfUnknown();
-        } catch (Exception ex) {
-            LoggingUtils.logUnexpectedException(LOGGER, "Couldn't get repo diagnostics", ex);
-            result.recordFatalError(getString("PageAbout.message.loadRepoDiagModel.fatalError"), ex);
-        }
-        result.recomputeStatus();
+        ServerInformation serverInformation = actionService.getServerInformation(task, result);
+        result.computeStatusIfUnknown();
 
         if (!WebComponentUtil.isSuccessOrHandledError(result)) {
             showResult(result);
         }
 
-        return diag;
+        return serverInformation;
     }
 
     private ProvisioningDiag loadProvisioningDiagModel() {
