@@ -59,8 +59,6 @@ public class RestrictedResourceReferenceMapperTest {
                 // jQuery bundled in Wicket, in the version Wicket uses by default
                 { "wicket/resource/" + JQueryResourceReference.class.getName() + "/"
                         + JQueryResourceReference.getV3().getName() },
-                // allowed location reached by walking up from the scope
-                { WICKET_SCOPE_ROOT + "/org/apache/wicket/ajax/res/js/wicket-ajax-jquery.js" },
         };
     }
 
@@ -73,6 +71,9 @@ public class RestrictedResourceReferenceMapperTest {
                 { "wicket/resource/com.evolveum.midpoint.web.security.MidPointApplication/x" },
                 { "wicket/resource/com.evolveum.midpoint.web.security.Nope/x" },
                 // walking up from allowed scope
+                { WICKET_SCOPE_ROOT + "/org/apache/wicket/ajax/res/js/wicket-ajax-jquery.js" },
+                { "wicket/resource/org.apache.wicket.Application/::/::/::/org/apache/wicket/ajax/res/js/wicket-ajax-jquery.js" },
+                { CHARTJS_SCOPE_ROOT + "/webjars/chartjs/" + CHARTJS_VERSION + "/dist/chart.umd.js" },
                 { WICKET_SCOPE_ROOT },
                 { WICKET_SCOPE_ROOT + "/$-$/$-$" },
                 { WICKET_SCOPE_ROOT + "/META-INF/MANIFEST.MF" },
@@ -81,7 +82,6 @@ public class RestrictedResourceReferenceMapperTest {
                 // servable files outside of allowed locations
                 { WICKET_SCOPE_ROOT + "/org/wicketstuff/select2/res/bootstrap/select2-bootstrap.css" },
                 { CHARTJS_SCOPE_ROOT + "/webjars/select2/" + SELECT2_VERSION + "/dist/js/select2.js" },
-                { WEBJARS_SCOPE + "/webjars/chartjs/" + CHARTJS_VERSION + "/dist/chart.umd.js" },
                 { CHARTJS_SCOPE_ROOT + "/META-INF/MANIFEST.MF" },
                 // missing file in allowed scope
                 { "wicket/resource/org.apache.wicket.Application/nope.js" },
@@ -159,7 +159,8 @@ public class RestrictedResourceReferenceMapperTest {
     }
 
     /**
-     * Chart panel takes chart.js from webjar by a reference that walks up from the panel package.
+     * Chart panel takes chart.js from webjar by a reference that walks up from the panel package,
+     * the generated URL must not contain the walk.
      * The reference is taken from the rendered panel, so the test follows the library.
      */
     @Test
@@ -186,6 +187,7 @@ public class RestrictedResourceReferenceMapperTest {
 
             Url url = tester.getApplication().getRootRequestMapper().mapHandler(
                     new ResourceReferenceRequestHandler(chartLibrary.get()));
+            Assert.assertTrue(url.toString().startsWith(WEBJARS_SCOPE + "/webjars/chartjs/"), "Unexpected URL: " + url);
             tester.getRequest().setUrl(url);
             Assert.assertTrue(tester.processRequest(), "Not handled: " + url);
             Assert.assertNull(exception.get(), "Exception for " + url);
@@ -224,7 +226,6 @@ public class RestrictedResourceReferenceMapperTest {
 
     private WicketTester newTester(AtomicReference<Exception> exception) {
         WicketTester tester = new WicketTester();
-        tester.getApplication().getResourceSettings().setParentFolderPlaceholder("$-$");
         RestrictedResourceReferenceMapper.install(tester.getApplication());
         WicketWebjars.install(tester.getApplication());
         tester.getApplication().getRequestCycleListeners().add(new IRequestCycleListener() {

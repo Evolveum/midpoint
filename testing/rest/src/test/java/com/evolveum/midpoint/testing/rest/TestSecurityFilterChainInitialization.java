@@ -72,8 +72,8 @@ public class TestSecurityFilterChainInitialization extends RestServiceInitialize
             "/wicket/resource/org.apache.wicket.ajax.AbstractDefaultAjaxBehavior/res/js/wicket-ajax-jquery.js",
             "/wicket/resource/jp.try0.wicket.honeypot.behavior.HoneypotBehavior/HoneypotBehavior.min.js",
             // chart.js for chart panels, taken from webjar
-            "/wicket/resource/com.evolveum.wicket.chartjs.ChartJsPanel/$-$/$-$/$-$/$-$/webjars/chartjs/"
-                    + webjarVersion("org.webjars", "chartjs") + "/dist/chart.umd.js",
+            "/wicket/resource/de.agilecoders.wicket.webjars.request.resource.WebjarsJavaScriptResourceReference"
+                    + "/webjars/chartjs/" + webjarVersion("org.webjars", "chartjs") + "/dist/chart.umd.js",
             // language file of select2 components, taken from webjar
             "/wicket/resource/de.agilecoders.wicket.webjars.request.resource.WebjarsJavaScriptResourceReference"
                     + "/webjars/select2/" + webjarVersion("org.webjars.npm", "select2") + "/dist/js/i18n/en.js",

@@ -238,7 +238,6 @@ public class MidPointApplication extends AuthenticatedWebApplication implements 
         updateDeploymentInfo(getSystemConfigurationIfAvailable());
 
         ResourceSettings resourceSettings = getResourceSettings();
-        resourceSettings.setParentFolderPlaceholder("$-$");
         resourceSettings.setHeaderItemComparator(new PriorityFirstComparator(true));
         SecurePackageResourceGuard guard = (SecurePackageResourceGuard) resourceSettings.getPackageResourceGuard();
         guard.addPattern("+*.woff2");
