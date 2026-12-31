@@ -25,7 +25,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
  */
 @PageDescriptor(
         urls = {
-                @Url(mountUrl = "/admin/workItemsAttorney")
+                @Url(mountUrl = "/self/workItemsAttorney")
         },
         encoder = OnePageParameterEncoder.class,
         action = {

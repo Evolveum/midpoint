@@ -49,8 +49,8 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.UserType;
  */
 @PageDescriptor(
         urls = {
-                @Url(mountUrl = "/admin/attorneyWorkItems",
-                        matchUrlForSecurity = "/admin/attorneyWorkItems")
+                @Url(mountUrl = "/self/attorneyWorkItems",
+                        matchUrlForSecurity = "/self/attorneyWorkItems")
         },
         action = {
                 @AuthorizationAction(actionUri = AuthorizationConstants.AUTZ_UI_WORK_ITEMS_ALL_URL,
