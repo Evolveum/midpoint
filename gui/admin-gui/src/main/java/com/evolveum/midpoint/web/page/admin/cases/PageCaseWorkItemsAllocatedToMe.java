@@ -24,7 +24,7 @@ import static com.evolveum.midpoint.xml.ns._public.common.common_3.AbstractWorkI
  */
 @PageDescriptor(
         urls = {
-                @Url(mountUrl = "/admin/myWorkItems", matchUrlForSecurity = "/admin/myWorkItems")
+                @Url(mountUrl = "/self/myWorkItems", matchUrlForSecurity = "/self/myWorkItems")
         },
         action = {
         @AuthorizationAction(actionUri = AuthorizationConstants.AUTZ_UI_MY_WORK_ITEMS_URL,

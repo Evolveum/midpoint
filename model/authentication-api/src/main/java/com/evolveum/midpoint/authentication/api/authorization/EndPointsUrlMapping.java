@@ -111,7 +111,7 @@ public enum EndPointsUrlMapping {
                     "PageAdminResources.authUri.resourcesAll.label", "PageAdminResources.authUri.resourcesAll.description"),
             new AuthorizationActionValue(AUTZ_GUI_ALL_URL,
                     "PageAdminRoles.authUri.rolesAll.label", "PageAdminRoles.authUri.guiAll.description")),
-    WORK_ITEM_DETAILS("/admin/workItem/**",
+    WORK_ITEM_DETAILS("/self/workItem/**",
             new AuthorizationActionValue(AUTZ_UI_WORK_ITEM_URL,
                     "PageCaseWorkItem.authUri.workItemDetails.label", "PageCaseWorkItem.authUri.workItemDetails.description"),
             new AuthorizationActionValue(AUTZ_UI_WORK_ITEMS_ALL_URL,

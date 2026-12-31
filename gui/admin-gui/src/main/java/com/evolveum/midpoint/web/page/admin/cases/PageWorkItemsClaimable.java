@@ -42,7 +42,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.CaseWorkItemType;
  */
 @PageDescriptor(
         urls = {
-                @Url(mountUrl = "/admin/claimableWorkItems", matchUrlForSecurity = "/admin/claimableWorkItems")
+                @Url(mountUrl = "/self/claimableWorkItems", matchUrlForSecurity = "/self/claimableWorkItems")
         },
         action = {
                 @AuthorizationAction(actionUri = AuthorizationConstants.AUTZ_UI_WORK_ITEMS_ALL_URL,

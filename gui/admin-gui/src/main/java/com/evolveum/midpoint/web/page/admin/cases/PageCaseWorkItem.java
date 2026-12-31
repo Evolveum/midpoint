@@ -42,7 +42,7 @@ import com.evolveum.midpoint.xml.ns._public.common.common_3.*;
 
 @PageDescriptor(
         urls = {
-                @Url(mountUrl = "/admin/workItem", matchUrlForSecurity = "/admin/workItem")
+                @Url(mountUrl = "/self/workItem", matchUrlForSecurity = "/self/workItem")
         },
         encoder = OnePageParameterEncoder.class,
         action = {

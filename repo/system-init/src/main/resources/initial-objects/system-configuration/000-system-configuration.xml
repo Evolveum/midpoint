@@ -313,7 +313,7 @@
                         </icon>
                     </display>
                     <target>
-                        <targetUrl>/admin/myWorkItems</targetUrl>
+                        <targetUrl>/self/myWorkItems</targetUrl>
                     </target>
                 </action>
                 <panelType>myWorkItems</panelType>
